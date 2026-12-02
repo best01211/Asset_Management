@@ -20,8 +20,9 @@ const sections = [
   { id: 'budgets', label: '예산', mark: '◔', href: '/demo/budgets' },
   { id: 'recurring', label: '정기 결제', mark: '↻', href: '/recurring-payments' },
   { id: 'accounts', label: '계좌·카드', mark: '▣', href: '/demo/accounts' },
+  { id: 'statements', label: '카드 명세서·납부', mark: '▤', href: '/card-statements?mode=demo' },
   { id: 'investments', label: '투자·외화', mark: '↗', href: '/investments?mode=demo' },
-  { id: 'reports', label: '결산·보고서', mark: '▤', href: '/ledger-summary' },
+  { id: 'reports', label: '결산·보고서', mark: '▤', href: '/monthly-reports?mode=demo' },
 ]
 
 export default function Dashboard({ page = 'overview', embedded = false, initialReviewId }: {
@@ -82,7 +83,7 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
   const pending = data.purchases.filter((purchase) => purchase.status === 'pending')
   const approvedThisMonth = approved.filter((purchase) => purchase.date.startsWith(month))
   const balances = data.accounts.map((account) => ({
-    ...account, balance: accountBalance(account, approved.filter((purchase) => purchase.date <= todayDate)),
+    ...account, balance: accountBalance(account, approved.filter((purchase) => purchase.date <= todayDate), finance.cardPayments?.filter(p=>p.date<=todayDate)),
   }))
   const budget = data.categories.reduce((sum, category) => sum + category.budget, 0)
   const spent = total(approvedThisMonth)
@@ -292,7 +293,7 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
         </div>
         <nav id="demo-main-menu" aria-label="메인 메뉴">
           {sections.map((section) => section.href ? <a key={section.id} href={page !== 'overview' && section.href.startsWith('#') ? '/demo' : section.href}
-            aria-label={section.label} title={section.label + (section.id === 'reports' ? ' · 연결된 원장' : '')}
+            aria-label={section.label} title={section.label}
             aria-current={page === section.id ? 'page' : undefined}>
             <span aria-hidden="true">{section.mark}</span><span className="nav-label">{section.label}</span>
           </a> : <span className="demo-nav-disabled" key={section.id} aria-disabled="true"

@@ -13,12 +13,12 @@ import './transactions.css'
 export const metadata: Metadata = { title: '거래 | 개인 금융 관리' }
 
 export default async function TransactionsPage({ searchParams }: {
-  searchParams: Promise<{ tab?: string; id?: string; mode?: string; month?: string; category?: string }>
+  searchParams: Promise<{ tab?: string; id?: string; mode?: string; month?: string; category?: string; year?: string; type?: string }>
 }) {
   const query = await searchParams
   const demo = query.mode === 'demo' || (query.mode !== 'connected' && !await createClient())
   const range = isBudgetMonth(query.month)
-    ? { from: query.month + '-01', to: monthEnd(query.month + '-01') } : defaultRange()
+    ? { from: query.month + '-01', to: monthEnd(query.month + '-01') } : query.year && /^\d{4}$/.test(query.year) && query.year>='1900' && query.year<='9998' ? {from:query.year+'-01-01',to:query.year+'-12-31'} : defaultRange()
   const nav = demo ? demoNavigation : connectedNavigation
   return <div className="shell demo-dashboard transactions-shell">
     <aside className="sidebar">
@@ -34,7 +34,7 @@ export default async function TransactionsPage({ searchParams }: {
       </header>
       <TransactionsWorkspace demo={demo} explicitConnected={query.mode === 'connected'} tab={query.tab === 'review' ? 'review' : 'history'}
         reviewId={typeof query.id === 'string' ? query.id : undefined}
-        range={range} category={typeof query.category === 'string' ? query.category : ''} />
+        range={range} initialType={query.type==='income'||query.type==='expense'?query.type:''} category={typeof query.category === 'string' ? query.category : ''} />
     </main>
   </div>
 }

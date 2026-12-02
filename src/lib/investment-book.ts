@@ -174,6 +174,7 @@ export function replay(book: Book) {
   }
   return {
     stocks: [...stocks.values()].filter((x) => x.units > 0n),
+    wonCash: [...cash.values()].filter(x => x.currency === 'KRW').reduce((n,x)=>n+x.units,0n),
     cash: [...cash.values()].filter((x) => x.units !== 0n && x.currency !== 'KRW'),
     realized,
     fxGain,

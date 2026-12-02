@@ -53,7 +53,7 @@ export default async function CardInstallmentsPage({ searchParams }: {
           <h2 id="installment-schedule">{month} 예상 청구액</h2>
           {schedule ? <>
             <p><strong>{formatWon(String(total))}</strong> · 계획 원금과 예상 수수료 합계</p>
-            <p>실제 청구·납부는 카드 명세서와 원장에서 확인합니다.</p>
+            <p><Link href={'/card-statements?month='+month}>실제 청구·납부 명세서 보기</Link></p>
             {schedule.length === 0 ? <p>이 달의 할부 계획이 없습니다.</p> :
               <ul className="summary-list">{schedule.map((item) => <li key={item.purchase_id}>
                 <div><a href={'/card-installments?' + new URLSearchParams({ month, purchase_id: item.purchase_id })}>{item.merchant}</a>

@@ -58,8 +58,8 @@ function TransactionTags({ tags }: { tags?: string[] }) {
   </ul>
 }
 
-export default function HistoryWorkspace({ demo, range, category: initialCategory, tabs }: {
-  demo: boolean; range: { from: string; to: string }; category: string; tabs?: ReactNode
+export default function HistoryWorkspace({ demo, range, category: initialCategory, initialType, tabs }: {
+  demo: boolean; range: { from: string; to: string }; category: string; initialType?: string; tabs?: ReactNode
 }) {
   const [result, setResult] = useState<HistoryData | null>(null)
   const [period, setPeriod] = useState(range)
@@ -67,7 +67,7 @@ export default function HistoryWorkspace({ demo, range, category: initialCategor
   const [rangeError, setRangeError] = useState('')
   const [revision, setRevision] = useState(0)
   const [search, setSearch] = useState('')
-  const [type, setType] = useState('')
+  const [type, setType] = useState(initialType||'')
   const [category, setCategory] = useState(initialCategory)
   const [account, setAccount] = useState('')
   const [amounts, setAmounts] = useState({ min: '', max: '' })

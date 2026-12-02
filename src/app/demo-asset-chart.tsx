@@ -170,7 +170,7 @@ export default function DemoAssetChart({ data, approved, date }: { data: Finance
     let assets = 0n
     let liabilities = 0n
     accounts = data.accounts.map((account) => {
-      const amount = BigInt(accountBalance(account, posted))
+      const amount = BigInt(accountBalance(account, posted, data.cardPayments?.filter(p=>p.date<=day)))
       const kind = account.kind === 'credit' ? 'liability' : 'asset'
       if (kind === 'liability') liabilities += amount
       else assets += amount

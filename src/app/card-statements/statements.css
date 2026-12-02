@@ -1,0 +1,119 @@
+.cs-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(270px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.cs-page table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.cs-page th,
+.cs-page td {
+  padding: 12px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.cs-page th {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+.cs-page tr[aria-selected='true'] {
+  background: var(--primary-light);
+}
+.cs-page td small {
+  display: block;
+}
+.cs-select {
+  background: transparent;
+  color: var(--primary);
+  border: 0;
+  padding: 2px 0;
+  font-weight: 650;
+}
+.cs-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.cs-alerts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cs-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.cs-fields label {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+}
+.cs-fields input,
+.cs-fields select {
+  min-width: 0;
+  max-width: 100%;
+}
+.cs-wide {
+  grid-column: 1/-1;
+}
+.cs-dialog {
+  width: min(740px, 94vw);
+  max-height: 88dvh;
+  overflow: auto;
+}
+.cs-lines {
+  max-height: 38vh;
+  overflow: auto;
+  margin: 10px 0;
+}
+.cs-lines summary {
+  padding: 8px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--border);
+}
+@media (max-width: 880px) {
+  .cs-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .cs-fields {
+    grid-template-columns: 1fr;
+  }
+  .cs-page td,
+  .cs-page th {
+    padding: 8px 4px;
+  }
+  .cs-page .iv-header input {
+    max-width: 100%;
+  }
+  .cs-page .iv-panel {
+    min-width: 0;
+  }
+  .cs-page table {
+    font-size: 0.8rem;
+  }
+}
+.cs-bars {
+  display: flex;
+  gap: 12px;
+  height: 112px;
+  align-items: end;
+  margin-block: 16px;
+}
+.cs-bars > div {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+}
+.cs-bars span {
+  width: 55%;
+  background: var(--primary);
+  border-radius: 3px 3px 0 0;
+}

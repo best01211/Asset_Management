@@ -233,6 +233,8 @@ merchant,amount_minor,occurred_at,payment_method,payment_account_id,category_id
 ## 카드 명세서 정산
 
 - `GET /api/card-statements?month=YYYY-MM`은 카드사 실제 청구액, 입력된 실제 혜택, 연결된 납부액과 미납액을 조회한다.
+- 같은 경로의 `view=workspace`는 카드 계좌·명세서·실제 납부 후보를 제공한다. `analysis=1`이면 6개월 비교와 향후 할부 잔액을 포함한다. `view=sources`는 `card`, `start`, `end`를 받아 원거래 대조 자료를 제공한다.
+- POST의 `save`는 버전 확인 후 명세서와 항목을 한 번에 저장한다. `manual`은 요청 UUID로 수동 납부 전표를 기록하고 일부 또는 전액을 배정한다. 기존 납부의 연결과 해제에는 `allocate`를 사용한다.
 - `POST /api/card-statements`의 `action: "register"`는 `card_id`, `month`, `due_on`, `billed_minor`, 선택적 `benefit_minor`, `source`를 받는다. 동일 카드·월의 동일 입력을 다시 보내면 기존 명세서 ID를 반환한다.
 - `action: "allocate"`는 `statement_id`, 기존 카드 납부 전표의 `payment_id`, 원 단위 문자열 `amount_minor`를 받는다. 0은 연결 해제다. 명세서 청구액과 기존 납부액을 초과해서 배분할 수 없다. 연결 기록은 생활비나 카드 납부를 다시 분개하지 않는다.
 
@@ -244,7 +246,7 @@ merchant,amount_minor,occurred_at,payment_method,payment_account_id,category_id
 
 ## 월간 보고서
 
-`GET /api/monthly-reports?month=YYYY-MM&format=csv|xlsx|pdf`는 월 지출·예산·원화 계좌 잔액과 카드 명세서를 다운로드한다. `version`을 지정하면 원장·예산·잔액은 해당 결산 버전으로 출력된다. 카드 명세서는 조회 시점의 상태임을 보고서에 표시한다.
+`GET /api/monthly-reports?month=YYYY-MM&format=csv|xlsx|pdf`는 월 지출·예산·원화 계좌 잔액과 카드 명세서를 다운로드한다. `version`을 지정하면 원장·예산·잔액과 카드 명세서를 해당 버전의 스냅샷에서 출력한다. 카드 자료가 없는 과거 결산에는 미보관으로 표시한다.
 
 ## 최종 안전 조건
 1. 익명 RPC는 모두 거절한다.

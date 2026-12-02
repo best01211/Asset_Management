@@ -15,6 +15,9 @@ export type Purchase = {
   status: 'pending' | 'approved'
 }
 export type Finance = {
+  statements?: import('./card-statements').Statement[]
+  cardPayments?: import('./card-statements').Payment[]
+  statementRevisions?: import('./card-statements').Statement[]
   accounts: Account[]
   categories: Category[]
   purchases: Purchase[]
@@ -108,11 +111,12 @@ export function readDemoFinance(storage: Pick<Storage, 'getItem'>): Finance {
   }
 }
 
-export function accountBalance(account: Account, approved: Purchase[]) {
+export function accountBalance(account: Account, approved: Purchase[], payments: NonNullable<Finance['cardPayments']> = []) {
   const purchases = approved
     .filter((purchase) => purchase.accountId === account.id)
     .reduce((total, purchase) => total + purchase.amount, 0)
-  return account.opening + (account.kind === 'credit' ? purchases : -purchases)
+  const paid = payments.filter(p=>p.bank===account.id || p.card_id===account.id).reduce((v,p)=>v+Number(p.amount),0)
+  return account.opening + (account.kind === 'credit' ? purchases : -purchases) - paid
 }
 
 export function amount(value: FormDataEntryValue | null, minimum = 0) {

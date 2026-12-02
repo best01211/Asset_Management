@@ -38,7 +38,7 @@ async function readCsv(body: ReadableStream<Uint8Array> | null) {
   }
 }
 
-function records(text: string) {
+export function records(text: string) {
   const rows: string[][] = []
   let row: string[] = []
   let field = ''

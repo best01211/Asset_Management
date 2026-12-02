@@ -25,29 +25,65 @@ function rpcError(error: { message: string; code: string }) {
 export async function GET(request: NextRequest) {
   const month = request.nextUrl.searchParams.get('month')
   const input = request.nextUrl.searchParams.get('version')
-  if (!isBudgetMonth(month) || (input !== null && (!/^[1-9]\d{0,9}$/.test(input) || Number(input) > 2147483647))) {
+  if (
+    (!isBudgetMonth(month) && !/^\d{4}$/.test(month ?? '')) ||
+    (input !== null && (!/^[1-9]\d{0,9}$/.test(input) || Number(input) > 2147483647))
+  ) {
     return reply({ error: 'INVALID_INPUT' }, 400)
   }
   const { supabase, response } = await authorize()
   if (!supabase) return response
-  const { data, error } = await supabase.rpc('get_monthly_financial_closing', {
-    p_month: month + '-01', p_version: input === null ? null : Number(input),
-  })
-  return error ? rpcError(error) : reply(data)
+  const { data, error } =
+    month?.length === 4
+      ? await supabase.rpc('year_closing', { p_year: Number(month), p_version: input ? Number(input) : null })
+      : await supabase.rpc('get_monthly_financial_closing', {
+          p_month: month + '-01',
+          p_version: input === null ? null : Number(input),
+        })
+  if (error) return rpcError(error)
+  if (input && Number(input) !== data.latest_version) {
+    const annual = month?.length === 4
+    const latest = await supabase
+      .from(annual ? 'annual_financial_closings' : 'monthly_financial_closings')
+      .select('snapshot')
+      .eq(annual ? 'closing_year' : 'closing_month', annual ? Number(month) : month + '-01')
+      .eq('version', data.latest_version)
+      .single()
+    if (latest.error) return rpcError(latest.error)
+    data.latest_changed = JSON.stringify(data.current) !== JSON.stringify(latest.data.snapshot)
+  }
+  return reply(data)
 }
 
 export async function POST(request: NextRequest) {
   let body: unknown
-  try { body = await request.json() } catch { return reply({ error: 'INVALID_JSON' }, 400) }
+  try {
+    body = await request.json()
+  } catch {
+    return reply({ error: 'INVALID_JSON' }, 400)
+  }
   const input = body as Record<string, unknown> | null
-  if (!input || !isBudgetMonth(input.month) || typeof input.expected_version !== 'number'
-    || !Number.isInteger(input.expected_version) || input.expected_version < 0 || input.expected_version > 2147483647) {
+  if (
+    !input ||
+    (!isBudgetMonth(input.month) && !(typeof input.month === 'string' && /^\d{4}$/.test(input.month))) ||
+    typeof input.expected_version !== 'number' ||
+    !Number.isInteger(input.expected_version) ||
+    input.expected_version < 0 ||
+    input.expected_version > 2147483647
+  ) {
     return reply({ error: 'INVALID_INPUT' }, 400)
   }
   const { supabase, response } = await authorize()
   if (!supabase) return response
-  const { data, error } = await supabase.rpc('save_monthly_financial_closing', {
-    p_month: input.month + '-01', p_expected_version: input.expected_version,
-  })
+  const { data, error } =
+    input.month.length === 4
+      ? await supabase.rpc('year_closing', {
+          p_year: Number(input.month),
+          p_expected: input.expected_version,
+        })
+      : await supabase.rpc('save_monthly_financial_closing', {
+          p_month: input.month + '-01',
+          p_expected_version: input.expected_version,
+        })
   return error ? rpcError(error) : reply(data)
 }

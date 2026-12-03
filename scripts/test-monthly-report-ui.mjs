@@ -6,7 +6,8 @@ const local = createRequire(import.meta.url)
 const { chromium } = local(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge' })
 try {
-  const page = await browser.newPage()
+  const context = await browser.newContext()
+  const page = await context.newPage()
   page.setDefaultNavigationTimeout(240000)
   page.setDefaultTimeout(90000)
   await page.goto(
@@ -70,6 +71,9 @@ try {
   }
   for (const fmt of ['csv', 'xlsx', 'pdf']) {
     const bytes = await generate(fmt)
+    const insight = /식비 지출은 3,000원입니다/
+    if (fmt === 'csv') assert.match(bytes.toString(), insight)
+    if (fmt === 'xlsx') assert.match(strFromU8(unzipSync(bytes)['xl/worksheets/sheet1.xml']), insight)
     if (fmt === 'csv') assert.match(bytes.toString(), /정산 카드 납부.*2000/)
     if (fmt === 'xlsx')
       assert.match(strFromU8(unzipSync(bytes)['xl/worksheets/sheet1.xml']), /정산 카드 납부.*?2000/)
@@ -81,6 +85,7 @@ try {
       for (let i = 1; i <= pdf.numPages; i++)
         content += (await (await pdf.getPage(i)).getTextContent()).items.map((x) => x.str).join(' ')
       assert.match(content, /정산 카드 납부\s+2000/)
+      assert.match(content, insight)
       await task.destroy()
     }
   }
@@ -99,6 +104,12 @@ try {
   await page.getByRole('button', { name: 'AI 인사이트', exact: true }).click()
   await page.getByRole('heading', { name: '금융 결산 인사이트' }).waitFor()
   assert.match(await page.locator('.mr-stories').innerText(), /식비 지출은 3,000원/)
+  const budgetUrl = await page.getByRole('link', {name:'이번 달 샘플 예산 설정 →'}).getAttribute('href')
+  assert.equal(budgetUrl, '/demo/budgets')
+  const budgetPage = await page.context().newPage()
+  await budgetPage.goto(new URL(budgetUrl, page.url()).href)
+  await budgetPage.getByRole('heading', {name:'카테고리·예산 설정', exact:true}).waitFor()
+  await budgetPage.close()
   await page.getByRole('button', { name: '수입·지출', exact: true }).click()
   await page.getByRole('button', { name: '수입', exact: true }).click()
   await page.getByText('조회 기간의 확정 수입 항목이 없습니다.').waitFor()

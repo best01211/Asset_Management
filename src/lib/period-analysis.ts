@@ -169,6 +169,40 @@ export function analyze(period: string, s: Snapshot) {
     end,
   }
 }
+export function closingInsights(snapshot: Snapshot, a: ReturnType<typeof analyze>, previous?: Snapshot) {
+  const top = snapshot.ledger.categories.reduce<(typeof snapshot.ledger.categories)[number] | undefined>(
+    (best, item) => BigInt(item.amount_minor) > BigInt(best?.amount_minor ?? '0') ? item : best, undefined)
+  const hasPrior = previous && (previous.accounts.some(c => c.balance_minor !== null) ||
+    previous.ledger.categories.some(c => BigInt(c.amount_minor) !== 0n))
+  let spending = '전체 소비는 ' + won(a.expense) + '입니다. 직전 기간과의 비교 자료가 부족합니다.'
+  if (hasPrior) {
+    const delta = BigInt(a.expense) - BigInt(previous.ledger.spending_minor)
+    spending = delta === 0n ? '전체 소비는 직전 기간과 같은 ' + won(a.expense) + '입니다.'
+      : '전체 소비는 직전 기간 ' + won(previous.ledger.spending_minor) + '에서 ' + won(a.expense) +
+        '으로 ' + won(String(delta < 0n ? -delta : delta)) + (delta > 0n ? ' 늘었습니다.' : ' 줄었습니다.')
+  }
+  const overBudget = a.budget !== null && BigInt(a.budget) < 0n
+  return {
+    spending: {
+      category: top?.id || top?.name || '',
+      title: top ? top.name + '에 가장 많이 썼습니다' : '확정 지출 집계',
+      text: (top ? top.name + ' 지출은 ' + won(top.amount_minor) + '입니다. ' : '양수인 카테고리 지출이 없습니다. ') + spending,
+    },
+    budget: {
+      title: a.budget === null ? '예산 기준 미설정' : overBudget ? '소비가 예산을 초과했습니다' : '예산 잔여액',
+      text: a.budget === null ? '확정 소비는 ' + won(a.expense) + '입니다. 전체 예산 자료가 부족해 사용률을 계산할 수 없습니다.'
+        : '전체 예산 ' + won(snapshot.budget.total?.amount_minor) + ' 중 ' + won(a.expense) + '을 사용했습니다. ' +
+          (overBudget ? '초과 금액은 ' + won(a.budget.slice(1)) : '남은 예산은 ' + won(a.budget)) + '입니다.',
+    },
+    assets: {
+      title: a.change === null ? '평가 자료 검토 필요' : '기간 순자산 변화',
+      text: a.change === null ? '순자산 변화를 계산하려면 기초와 기말의 자산·부채 평가액이 모두 필요합니다. 자산 상세에서 잔액과 투자 시세를 확인하세요.'
+        : '기초 순자산 ' + won(diff(a.after, a.change)) + '에서 기말 ' + won(a.after) + '으로 바뀌었습니다.' +
+          (a.surplus === null ? '' : ' 같은 기간 수입에서 소비를 뺀 금액은 ' + won(a.surplus) + '입니다.'),
+    },
+  }
+}
+
 export const sections = [
   '핵심 금융 요약',
   '수입·지출 분석',
@@ -219,7 +253,8 @@ export function documentRows(
   for (const [label, val] of Object.entries(a.performance || {})) put(5, label, val)
   if (!a.performance) put(5, '투자 성과', null)
   put(6, '직전 기간 대비 소비 증감', diff(a.expense, previous?.ledger.spending_minor))
-  put(7, '예산 잔여액', a.budget)
-  put(7, '순자산 변화 확인', a.change === null ? '자료 부족' : '기초·기말 확인')
+  if (chosen.includes(7)) {
+    for (const insight of Object.values(closingInsights(s, a, previous))) put(7, insight.title, insight.text)
+  }
   return rows
 }

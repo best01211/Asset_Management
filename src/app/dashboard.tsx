@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { accountBalance, amount, demoFinance, demoRecoveryEvents, readDemoFinance, storageKey, today } from '@/lib/local-finance'
+import { accountBalance, amount, demoFinance, demoMonthlyPayments, demoRecurringHref, demoRecoveryEvents, readDemoFinance, storageKey, today } from '@/lib/local-finance'
 import type { Account, Finance, Purchase } from '@/lib/local-finance'
 import DemoAssetChart from './demo-asset-chart'
 import { EditorialHome, RecurringPayments, ReviewPanel, homeWon } from './editorial-home'
@@ -18,7 +18,7 @@ const sections = [
   { id: 'overview', label: '금융 현황', mark: '◫', href: '#overview' },
   { id: 'transactions', label: '거래', mark: '≡', href: '/transactions?mode=demo' },
   { id: 'budgets', label: '예산', mark: '◔', href: '/demo/budgets' },
-  { id: 'recurring', label: '정기 결제', mark: '↻', href: '/recurring-payments' },
+  { id: 'recurring', label: '정기 결제', mark: '↻', href: '/recurring-payments?mode=demo' },
   { id: 'accounts', label: '계좌·카드', mark: '▣', href: '/demo/accounts' },
   { id: 'statements', label: '카드 명세서·납부', mark: '▤', href: '/card-statements?mode=demo' },
   { id: 'investments', label: '투자·외화', mark: '↗', href: '/investments?mode=demo' },
@@ -85,13 +85,8 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
   const balances = data.accounts.map((account) => ({
     ...account, balance: accountBalance(account, approved.filter((purchase) => purchase.date <= todayDate), finance.cardPayments?.filter(p=>p.date<=todayDate)),
   }))
-  const budget = data.categories.reduce((sum, category) => sum + category.budget, 0)
-  const spent = total(approvedThisMonth)
-  const approvedIds = new Set(approved.map((purchase) => purchase.id))
-  const remainingPayments = (data.recurring ?? [])
-    .filter((item) => item.due.startsWith(month) && (!item.purchaseId || !approvedIds.has(item.purchaseId)))
-    .sort((left, right) => left.due.localeCompare(right.due) || left.name.localeCompare(right.name, 'ko'))
-  const scheduled = remainingPayments.reduce((sum, item) => sum + item.amount, 0)
+  const { budget, spent, remaining, scheduled } = demoMonthlyPayments(data, month)
+  const remainingPayments = remaining.map(item => ({ ...item, href: demoRecurringHref(month, item.id) }))
   const categoryTotals = new Map<string, number>()
   for (const purchase of approvedThisMonth) {
     categoryTotals.set(purchase.categoryId, (categoryTotals.get(purchase.categoryId) ?? 0) + purchase.amount)
@@ -198,7 +193,7 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
         </div>
       </div>
       <EditorialHome
-        budget={<BudgetSummary budget={BigInt(budget)} spent={BigInt(spent)} scheduled={BigInt(scheduled)} href="/demo/budgets" />}
+        budget={<BudgetSummary budget={budget} spent={spent} scheduled={scheduled} href="/demo/budgets" />}
         assets={<DemoAssetChart data={data} approved={approved} date={todayDate} />}
         review={<ReviewPanel href="/transactions?mode=demo&tab=review" count={pending.length} amount={BigInt(total(pending))}>
           {recoveryCount > 0 && <a className="home-review-status" href="/notification-recovery">알림 복구 필요 {recoveryCount}건</a>}
@@ -207,8 +202,8 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
             <b>{homeWon(purchase.amount)}</b>
           </li>)}</ul>}
         </ReviewPanel>}
-        recurring={<RecurringPayments payments={remainingPayments} date={todayDate} />}
-        categories={<CategorySpending entries={categorySpending} total={BigInt(spent)} />}
+        recurring={<RecurringPayments payments={remainingPayments} date={todayDate} href={demoRecurringHref(month)} />}
+        categories={<CategorySpending entries={categorySpending} total={spent} />}
       />
     </section>}
     <div className="feedback" role="status">{storageWarning || notice}</div>

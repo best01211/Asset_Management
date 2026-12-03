@@ -3,7 +3,7 @@ import { useEffect, useState, useMemo } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { isBudgetMonth } from '@/lib/monthly-budget'
 import { today } from '@/lib/local-finance'
-import { analyze, won, diff, percent, shiftMonth, documentRows } from '@/lib/period-analysis'
+import { analyze, won, diff, percent, shiftMonth, closingInsights, documentRows } from '@/lib/period-analysis'
 import { CategoryRing, sliceColor } from './category-ring'
 import { Archive } from './archive'
 import { PeriodComparison } from './comparison'
@@ -137,6 +137,7 @@ export default function Reports({ demo }: { demo: boolean }) {
       live = false
     }
   }, [demo, prior, revision])
+  const insightsBudgetMonth = annual ? (month === today().slice(0, 4) ? today().slice(0, 7) : month + '-12') : month
   const previous = priorData?.period === prior ? priorData.s : undefined
   const a = useMemo(() => (snapshot ? analyze(month, snapshot) : null), [month, snapshot])
   const items = (flow === '지출' ? snapshot?.ledger.categories : a?.incomeBuckets) || []
@@ -150,20 +151,7 @@ export default function Reports({ demo }: { demo: boolean }) {
           : 0,
     )
   const category = ranked.find((c) => (c.id || c.name) === selected) || ranked[0]
-  const topSpend = snapshot?.ledger.categories
-    .filter((c) => BigInt(c.amount_minor) > 0n)
-    .sort((x, y) =>
-      BigInt(x.amount_minor) > BigInt(y.amount_minor)
-        ? -1
-        : BigInt(x.amount_minor) < BigInt(y.amount_minor)
-          ? 1
-          : 0,
-    )[0]
-  const comparable =
-    previous &&
-    (previous.accounts.some((c) => c.balance_minor !== null) ||
-      previous.ledger.categories.some((c) => BigInt(c.amount_minor) !== 0n))
-  const spendChange = comparable ? diff(a?.expense, previous?.ledger.spending_minor) : null
+  const insights = view === 'AI 인사이트' && snapshot && a ? closingInsights(snapshot, a, previous) : null
   const selectCategory = (key: string) => {
     pick(key)
     showDetail(true)
@@ -631,7 +619,7 @@ export default function Reports({ demo }: { demo: boolean }) {
                   version={version}
                 />
               )}
-              {view === 'AI 인사이트' && (
+              {insights && (
                 <section className="iv-panel">
                   <h2>금융 결산 인사이트</h2>
                   <small>
@@ -640,29 +628,14 @@ export default function Reports({ demo }: { demo: boolean }) {
                   <div className="mr-stories">
                     <article>
                       <small>소비 구성</small>
-                      <h3>{topSpend ? topSpend.name + '에 가장 많이 썼습니다' : '확정 지출 집계'}</h3>
-                      <p>
-                        {topSpend
-                          ? topSpend.name + ' 지출은 ' + won(topSpend.amount_minor) + '입니다.'
-                          : '이 기간에는 양수인 카테고리 지출이 없습니다.'}{' '}
-                        {spendChange !== null
-                          ? '전체 소비는 직전 기간 ' +
-                            won(previous!.ledger.spending_minor) +
-                            '에서 ' +
-                            won(a.expense) +
-                            '으로 ' +
-                            (BigInt(spendChange) === 0n
-                              ? '같습니다.'
-                              : won(spendChange.replace('-', '')) +
-                                (BigInt(spendChange) > 0n ? ' 늘었습니다.' : ' 줄었습니다.'))
-                          : '전체 소비는 ' + won(a.expense) + '입니다. 직전 기간과의 비교 자료가 부족합니다.'}
-                      </p>
+                      <h3>{insights.spending.title}</h3>
+                      <p>{insights.spending.text}</p>
                       <button
                         className="mr-link"
                         onClick={() => {
                           setView('수입·지출')
                           setFlow('지출')
-                          pick(topSpend?.id || topSpend?.name || '')
+                          pick(insights.spending.category)
                         }}
                       >
                         카테고리별 지출 보기 →
@@ -670,44 +643,16 @@ export default function Reports({ demo }: { demo: boolean }) {
                     </article>
                     <article>
                       <small>예산 점검</small>
-                      <h3>
-                        {a.budget === null
-                          ? '예산 기준 미설정'
-                          : BigInt(a.budget) < 0n
-                            ? '소비가 예산을 초과했습니다'
-                            : '예산 잔여액'}
-                      </h3>
-                      <p>
-                        {a.budget === null
-                          ? '확정 소비는 ' +
-                            won(a.expense) +
-                            '입니다. 이 기간에 설정한 전체 예산이 없어 예산 사용률을 계산할 수 없습니다.'
-                          : '전체 예산 ' +
-                            won(snapshot.budget.total?.amount_minor) +
-                            ' 중 ' +
-                            won(a.expense) +
-                            '을 사용했습니다. ' +
-                            (BigInt(a.budget) < 0n
-                              ? '초과 금액은 ' + won(a.budget.slice(1))
-                              : '남은 예산은 ' + won(a.budget)) +
-                            '입니다.'}
-                      </p>
-                      <a href={path('budgets')}>예산 확인 →</a>
+                      <h3>{insights.budget.title}</h3>
+                      <p>{insights.budget.text}</p>
+                      <a href={demo ? '/demo/budgets' : '/budgets?month=' + insightsBudgetMonth}>
+                        {demo ? '이번 달 샘플 예산 설정' : insightsBudgetMonth + ' 예산 확인'} →
+                      </a>
                     </article>
                     <article>
                       <small>자산 점검</small>
-                      <h3>{a.change === null ? '평가 자료 검토 필요' : '기간 순자산 변화'}</h3>
-                      <p>
-                        {a.change === null
-                          ? '순자산 변화를 계산하려면 기초와 기말의 자산·부채 평가액이 모두 필요합니다. 자산 상세에서 자료 부족으로 표시된 잔액과 투자 시세를 확인하세요.'
-                          : '기초 순자산 ' +
-                            won(diff(a.after, a.change)) +
-                            '에서 기말 ' +
-                            won(a.after) +
-                            '으로 바뀌었습니다. 같은 기간 수입에서 소비를 뺀 금액은 ' +
-                            won(a.surplus) +
-                            '입니다.'}
-                      </p>
+                      <h3>{insights.assets.title}</h3>
+                      <p>{insights.assets.text}</p>
                       <button className="mr-link" onClick={() => setView('자산·부채')}>
                         자산·부채 비교 →
                       </button>

@@ -109,8 +109,9 @@ export async function POST(request: NextRequest) {
     snapshot = b.version ? state.saved!.snapshot : state.current
   try {
     let previous: Snapshot | undefined
-    if (b.sections.includes(6) && Number(b.period.slice(0, 4)) > 1900) {
-      const cmp = await source(annual ? String(Number(b.period) - 1) : shiftMonth(b.period, -1), null)
+    const prior = annual ? String(Number(b.period) - 1) : shiftMonth(b.period, -1)
+    if ((b.sections.includes(6) || b.sections.includes(7)) && prior >= '1900') {
+      const cmp = await source(prior, null)
       if (cmp.error) return financeRpcError(cmp.error, 'REPORT_READ_FAILED')
       previous = normalizeClosing(cmp.data).current
     }

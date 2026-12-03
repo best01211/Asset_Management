@@ -42,6 +42,26 @@ function atDate(date: string, monthsAgo: number, day: number) {
   return new Date(Date.UTC(year, month - 1 - monthsAgo, day)).toISOString().slice(0, 10)
 }
 
+export function demoRecurringHref(month: string, id?: string) {
+  const query = new URLSearchParams({ mode: 'demo', month })
+  if (id) query.set('id', id)
+  return '/recurring-payments?' + query
+}
+
+export function demoMonthlyPayments(data: Finance, month: string) {
+  const approved = data.purchases.filter(p => p.status === 'approved')
+  const approvedIds = new Set(approved.map(p => p.id))
+  const payments = (data.recurring ?? [])
+    .filter(item => item.due.startsWith(month))
+    .sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name, 'ko'))
+    .map(item => ({ ...item, paid: !!item.purchaseId && approvedIds.has(item.purchaseId) }))
+  const remaining = payments.filter(item => !item.paid)
+  const scheduled = remaining.reduce((sum, item) => sum + BigInt(item.amount), 0n)
+  const spent = approved.filter(p => p.date.startsWith(month)).reduce((sum,p) => sum + BigInt(p.amount), 0n)
+  const budget = data.categories.reduce((sum,c) => sum + BigInt(c.budget), 0n)
+  return { payments, remaining, scheduled, spent, budget }
+}
+
 export function demoRecurringPayments(date: string): RecurringPayment[] {
   const month = date.slice(0, 7)
   return [

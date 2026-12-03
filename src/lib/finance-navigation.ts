@@ -8,6 +8,6 @@ export const connectedNavigation = [
 export const demoNavigation = [
   ['/card-statements?mode=demo', '▤', '카드 명세서·납부'],
   ['/demo', '◫', '금융 현황'], ['/transactions?mode=demo', '≡', '거래'],
-  ['/demo/budgets', '◔', '예산'], ['/recurring-payments', '↻', '정기 결제'], ['/demo/accounts', '▣', '계좌·카드'],
+  ['/demo/budgets', '◔', '예산'], ['/recurring-payments?mode=demo', '↻', '정기 결제'], ['/demo/accounts', '▣', '계좌·카드'],
   ['/investments?mode=demo', '↗', '투자·외화'], ['/monthly-reports?mode=demo', '▤', '결산·보고서'],
 ] as const

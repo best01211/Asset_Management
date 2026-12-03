@@ -1,0 +1,26 @@
+import { Suspense } from 'react'
+import { createClient } from '@/lib/supabase/server'
+import FinanceSidebar from '../finance-sidebar'
+import Assets from './workspace'
+import '../dashboard.css'
+import '../investments/investments.css'
+import '../card-statements/statements.css'
+import './assets.css'
+
+export const metadata = { title: '자산·부채 | 개인 금융 관리' }
+export const dynamic = 'force-dynamic'
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ mode?: string }> }) {
+  const { mode } = await searchParams
+  const demo = mode === 'demo' || (mode !== 'connected' && !(await createClient()))
+  return (
+    <div className="shell demo-dashboard iv-shell">
+      <FinanceSidebar demo={demo} current="assets" />
+      <main className="content">
+        <Suspense fallback={<p role="status">자산·부채를 불러오는 중입니다.</p>}>
+          <Assets demo={demo} />
+        </Suspense>
+      </main>
+    </div>
+  )
+}

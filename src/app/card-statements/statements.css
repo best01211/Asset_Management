@@ -20,14 +20,14 @@
   font-weight: 500;
 }
 .cs-page tr[aria-selected='true'] {
-  background: var(--primary-light);
+  background: var(--accent-light);
 }
 .cs-page td small {
   display: block;
 }
 .cs-select {
   background: transparent;
-  color: var(--primary);
+  color: var(--brand-primary);
   border: 0;
   padding: 2px 0;
   font-weight: 650;
@@ -114,6 +114,6 @@
 }
 .cs-bars span {
   width: 55%;
-  background: var(--primary);
+  background: var(--brand-primary);
   border-radius: 3px 3px 0 0;
 }

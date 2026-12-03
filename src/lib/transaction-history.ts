@@ -21,12 +21,13 @@ export const kindLabels: Record<string, string> = {
   purchase_credit: '지출', purchase_debit: '지출', purchase_cash: '지출',
   transfer_fee: '수수료', own_transfer: '이체', card_payment: '카드 대금 납부',
   purchase_refund: '환불', purchase_reversal: '정정', balance_adjustment: '잔액 조정', income: '수입',
+  loan_repayment: '대출 원금 상환', loan_interest: '대출 이자',
 }
 export const isPurchase = (kind: string) => ['purchase_credit', 'purchase_debit', 'purchase_cash'].includes(kind)
 export function transactionType(kind: string) {
-  if (isPurchase(kind) || kind === 'transfer_fee') return 'expense'
+  if (isPurchase(kind) || kind === 'transfer_fee' || kind === 'loan_interest') return 'expense'
   if (kind === 'income') return 'income'
-  if (kind === 'own_transfer' || kind === 'card_payment') return 'transfer'
+  if (kind === 'own_transfer' || kind === 'card_payment' || kind === 'loan_repayment') return 'transfer'
   return 'other'
 }
 

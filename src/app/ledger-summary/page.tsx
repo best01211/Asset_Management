@@ -71,7 +71,7 @@ export default async function LedgerSummaryPage({
               <thead><tr><th scope="col">거래일</th><th scope="col">거래</th><th scope="col" className="numeric">카테고리 반영 금액</th></tr></thead>
               <tbody>{result.transactions.map((item) => <tr key={item.id}>
                 <td><time dateTime={item.date}>{formatSeoulTime(item.date)}</time></td>
-                <th scope="row">{item.description}{item.kind === 'purchase_refund' ? ' · 환불' : item.kind === 'transfer_fee' ? ' · 이체 수수료' : ''}</th>
+                <th scope="row">{item.description}{item.kind === 'purchase_refund' ? ' · 환불' : item.kind === 'transfer_fee' ? ' · 이체 수수료' : item.kind === 'loan_interest' ? ' · 대출 이자' : ''}</th>
                 <td className="numeric">{formatWon(item.amount)}</td>
               </tr>)}</tbody>
             </table></div> : <p>이 카테고리에 해당하는 거래가 없습니다.</p>}
@@ -79,7 +79,7 @@ export default async function LedgerSummaryPage({
           <section className="metric primary" aria-labelledby="ledger-purchases-title">
             <h2 id="ledger-purchases-title">월 순지출</h2>
             <strong>{formatWon(summary.spending_minor)}</strong>
-            <p>구매 {formatWon(summary.gross_spending_minor)} · 환불 {formatWon(summary.refund_minor)} · 이체 수수료 {formatWon(summary.fee_minor)}</p>
+            <p>구매 {formatWon(summary.gross_spending_minor)} · 환불 {formatWon(summary.refund_minor)} · 수수료·대출 이자 {formatWon(summary.fee_minor)}</p>
           </section>
           <div className="detail-grid">
             <section className="panel" aria-labelledby="ledger-categories-title">

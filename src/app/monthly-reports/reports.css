@@ -27,7 +27,7 @@
 }
 .mr-shell summary {
   cursor: pointer;
-  color: var(--primary);
+  color: var(--brand-primary);
 }
 
 .mr-shell .iv-page {

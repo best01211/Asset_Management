@@ -17,7 +17,7 @@
 .cb-progress i {
   display: block;
   height: 100%;
-  background: var(--primary);
+  background: var(--brand-primary);
   border-radius: inherit;
 }
 .cb-ask {
@@ -45,8 +45,8 @@
   border-radius: 12px;
 }
 .cb-picks li.best {
-  border-color: var(--primary);
-  background: var(--primary-light);
+  border-color: var(--brand-primary);
+  background: var(--accent-light);
 }
 .cb-picks li div {
   display: grid;

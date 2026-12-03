@@ -33,7 +33,7 @@ export async function loadLedgerCategory(supabase: SupabaseClient, userId: strin
   const rows = (exported.data as ExportedTransaction[]).filter((row) => row[4] === 'KRW')
   const purchases = rows.filter((row) => ['purchase_cash', 'purchase_credit', 'purchase_debit'].includes(row[1])).map((row) => row[0])
   const refunds = rows.filter((row) => row[1] === 'purchase_refund')
-  const fees = rows.filter((row) => row[1] === 'transfer_fee').map((row) => row[0])
+  const fees = rows.filter((row) => row[1] === 'transfer_fee' || row[1] === 'loan_interest').map((row) => row[0])
   const reporting = await supabase.from('reporting_purchase_categories').select('transaction_id').limit(0)
   const splitTable = reporting.error ? 'transaction_splits' : 'reporting_purchase_categories'
   const refundTable = reporting.error ? 'refund_allocations' : 'reporting_refund_categories'

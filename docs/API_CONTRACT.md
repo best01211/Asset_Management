@@ -208,6 +208,32 @@ merchant,amount_minor,occurred_at,payment_method,payment_account_id,category_id
 - `action: "performance"`는 `card_id`, `month`(YYYY-MM), `amount_minor`, `source`를 받아 카드사 인정 실적을 저장한다. `amount_minor: null`은 입력값을 삭제한다. 이 값은 다음 달 실적 구간 판단에만 쓰며 변경 이력은 감사 로그에 남는다.
 - 계산 규칙: 결제일에 유효한 약관을 적용한다. 전월 실적은 카드사 인정 실적이 있으면 그 값, 없으면 제외 업종을 뺀 해당 카드의 원장 결제−환불이다. 원장 시작 전의 달은 산정 보류이며, 1구간 기준액이 0원이면 실적과 무관하게 1구간을 적용한다. 한 결제에는 대상 업종이 맞는 규칙 중 혜택률이 가장 높은 하나를 적용하고, 원 단위 내림 후 규칙 한도와 구간 월 통합 한도를 차례로 적용한다. 환불은 원구매 혜택을 금액 비율로 차감하며 사용한 한도는 되돌리지 않는다.
 
+### 자산·부채와 대출
+
+- `GET /api/assets?view=workspace`는 `asset_workspace()` 결과를 반환한다.
+  - `accounts`: 계좌별 잔액. 대출 부채 계정은 `loan: true`로 표시한다.
+  - `loans`: 대출 정보, 초기 잔액(`opening_minor`, `opening_at`), 현재 잔액(`balance_minor`).
+  - `payments`: 상환 이력.
+  - `categories`: 사용 중인 지출 카테고리.
+  - `closings`: 월별 최신 결산 버전의 순자산(`net_minor`).
+- `GET /api/assets?view=forecast&from=YYYY-MM`은 `from`부터 12개월의 확정 지출 후보를 반환한다.
+  - 응답 형태: `months: [{ month, installments: [{ label, detail, amount_minor }], recurring: [{ label, due_on, currency, amount_minor }] }]`.
+  - 할부는 `list_card_installments`, 정기 결제는 `read_recurring_month`와 같은 기준이다.
+  - 재확인이 필요한 할부의 금액은 `null`이다. 건너뛰었거나 남은 금액이 없는 정기 결제 회차는 제외한다.
+  - 대출 상환 일정은 클라이언트의 `src/lib/assets.ts`가 계산한다.
+- `POST /api/assets`의 `action: "loan"`은 `loan` 객체를 받아 `register_loan`을 호출한다.
+  - 필드: `request_id`(UUID), `name`, `lender`, `original_principal_minor`, `balance_minor`(남은 원금, 원금 이하), `balance_at`(남은 원금 기준 시각), `annual_rate`(소수점 넷째 자리까지의 % 문자열), `method`(`equal_payment`, `equal_principal`, `bullet`), `start_date`, `term_months`(1~600), `payment_day`(1~31), `repayment_account_id`, `interest_category_id`.
+  - 대출마다 비활성 부채 계정을 만들고, 남은 원금을 기준 시각의 초기 잔액으로 기록한다.
+- `POST /api/assets`의 `action: "payment"`는 `payment` 객체를 받아 `record_loan_payment`를 호출한다.
+  - 필드: `request_id`, `loan_id`, `paid_at`, `installment`(회차 또는 `null`), `from_account_id`, `principal_minor`, `interest_minor`. 둘 중 하나는 0보다 커야 한다.
+  - 원금은 `loan_repayment`(차변 대출 부채, 대변 출금 계좌)로, 이자는 `loan_interest`(차변 이자 카테고리 비용, 대변 출금 계좌)로 기록한다.
+  - 이자는 확정 지출, 예산, 결산, 수수료 보고에서 비용으로 집계한다.
+- 같은 요청 ID에 같은 내용을 보내면 기존 결과를 반환한다. 오류 응답은 다음과 같다.
+  - `409`: `LOAN_REQUEST_CONFLICT`(같은 요청 ID에 다른 내용), `LOAN_NAME_TAKEN`.
+  - `404`: `LOAN_NOT_FOUND`.
+  - `422`: `REPAYMENT_ACCOUNT_INVALID`, `INTEREST_CATEGORY_INVALID`, `LOAN_PRINCIPAL_EXCEEDS_BALANCE`, `LOAN_PAYMENT_BEFORE_BALANCE`.
+- `loans`와 `loan_payments`는 사용자 본인만 조회할 수 있고 수정·삭제할 수 없다.
+
 ### 월말 결산 버전
 
 - `GET /api/monthly-closings?month=YYYY-MM`은 가장 최근에 저장한 결산과 현재 원장 기준 결산을 반환한다. `version`을 지정하면 해당 버전을 현재 값과 비교한다.

@@ -3,7 +3,7 @@
 import { useId, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { daysBetween, monthEnd, monthsBefore } from '@/lib/home-dates'
-import { accountBalance } from '@/lib/local-finance'
+import { accountBalance, postedIncomes } from '@/lib/local-finance'
 import type { Finance, Purchase } from '@/lib/local-finance'
 import { homeWon } from './editorial-home'
 
@@ -170,7 +170,7 @@ export default function DemoAssetChart({ data, approved, date }: { data: Finance
     let assets = 0n
     let liabilities = 0n
     accounts = data.accounts.map((account) => {
-      const amount = BigInt(accountBalance(account, posted, data.cardPayments?.filter(p=>p.date<=day)))
+      const amount = BigInt(accountBalance(account, posted, data.cardPayments?.filter(p=>p.date<=day), postedIncomes(data, day)))
       const kind = account.kind === 'credit' ? 'liability' : 'asset'
       if (kind === 'liability') liabilities += amount
       else assets += amount

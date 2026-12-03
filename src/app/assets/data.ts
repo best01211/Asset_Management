@@ -1,4 +1,5 @@
-import { accountBalance, readDemoFinance, storageKey, type Finance } from '@/lib/local-finance'
+import { accountBalance, postedIncomes, readDemoFinance, storageKey, today as seoulToday, type Finance } from '@/lib/local-finance'
+import { expectedIncome, type IncomeRecord, type RecurringIncome } from '@/lib/income'
 import { addMonths, schedule, seoulDay, type BalanceRow, type FlowItem, type Loan, type LoanInput, type LoanPayment } from '@/lib/assets'
 import { holdings, replay, scale } from '@/lib/investment-book'
 import { readBook } from '../investments/portfolio-data'
@@ -85,7 +86,7 @@ export function demoData(f: AssetDemo): Omit<AssetData, 'investments' | 'investm
           .reduce((sum, p) => sum + BigInt(p.principal_minor) + BigInt(p.interest_minor), 0n)
         return {
           id: account.id, name: account.name, kind: account.kind === 'credit' ? 'liability' as const : 'asset' as const,
-          balance_minor: (BigInt(Math.round(accountBalance(account, approved, f.cardPayments))) - paid).toString(),
+          balance_minor: (BigInt(Math.round(accountBalance(account, approved, f.cardPayments, postedIncomes(f)))) - paid).toString(),
         }
       }),
       ...loans.map((loan) => ({ id: loan.account_id, name: loan.name, kind: 'liability' as const, balance_minor: loan.balance_minor, loan: true })),
@@ -112,6 +113,9 @@ export async function load(demo: boolean): Promise<AssetData> {
 
 /** Committed outflows other than loans: card installments and unpaid recurring payments (KRW only). */
 export async function forecast(demo: boolean, from: string): Promise<{ items: FlowItem[]; foreign: number }> {
+  const today = seoulToday()
+  const incomeItems = (plans: RecurringIncome[], records: IncomeRecord[]) =>
+    expectedIncome(plans, records, from, 12, today).map((item) => ({ ...item, source: 'income' as const }))
   if (demo) {
     const f = readDemoFinance(localStorage)
     // Sample recurring payments repeat monthly on the same day; this month's paid ones are already in the ledger.
@@ -120,11 +124,15 @@ export async function forecast(demo: boolean, from: string): Promise<{ items: Fl
         month, source: 'recurring' as const, label: item.name, amount: BigInt(Math.round(item.amount)),
         detail: Number(item.due.slice(8)) + '일 결제 예정',
       })))
-    return { items, foreign: 0 }
+    return { items: [...incomeItems(f.recurringIncomes ?? [], f.incomes ?? []), ...items], foreign: 0 }
   }
-  const { months } = await api('?' + new URLSearchParams({ view: 'forecast', from }))
+  const [{ months }, income] = await Promise.all([
+    api('?' + new URLSearchParams({ view: 'forecast', from })),
+    // Without the income tables the forecast still shows outflows.
+    fetch('/api/income?month=' + today.slice(0, 7), { cache: 'no-store' }).then((res) => res.ok ? res.json() : null).catch(() => null),
+  ])
   let foreign = 0
-  const items: FlowItem[] = []
+  const items: FlowItem[] = income ? incomeItems(income.recurring, income.records) : []
   for (const m of months as { month: string; installments: { label: string; detail: string; amount_minor: string | null }[]; recurring: { label: string; due_on: string; currency: string; amount_minor: string }[] }[]) {
     for (const item of m.installments) if (item.amount_minor !== null) items.push({ month: m.month, source: 'installment', label: item.label, detail: item.detail, amount: BigInt(item.amount_minor) })
     for (const item of m.recurring) {

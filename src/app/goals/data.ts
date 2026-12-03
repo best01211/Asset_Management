@@ -1,6 +1,7 @@
 import { readDemoFinance, storageKey, today as seoulToday, type Finance } from '@/lib/local-finance'
 import { lastDay, schedule, seoulDay, type Loan, type LoanPayment } from '@/lib/assets'
 import { addMonths, type Contribution, type Goal, type GoalInput, type GoalStatus, type SavingsAccount, type SpendingMonth } from '@/lib/goals'
+import type { IncomeRecord } from '@/lib/income'
 import { demoData } from '../assets/data'
 
 export type GoalData = {
@@ -10,6 +11,8 @@ export type GoalData = {
   settings: { income: bigint | null; version: number }
   spending: SpendingMonth[]
   loanPrincipal: bigint
+  /** Ledger income receipts; once a month with receipts has finished, their average replaces the entered income. */
+  incomes: IncomeRecord[]
 }
 type GoalDemo = Finance & {
   loans?: Loan[]; loanPayments?: LoanPayment[]
@@ -92,16 +95,19 @@ export async function load(demo: boolean): Promise<GoalData> {
       accounts: assets.accounts.filter((a) => a.kind === 'asset').map(({ id, name, balance_minor }) => ({ id, name, balance_minor })),
       settings: { income: settings.income === null ? null : BigInt(settings.income), version: settings.version },
       loanPrincipal: nextPrincipal(assets.loans, assets.payments, today),
+      incomes: f.incomes ?? [],
     }
   }
-  const [ws, assets] = await Promise.all([
+  const [ws, assets, income] = await Promise.all([
     api('/api/goals?month=' + today.slice(0, 7)),
     api('/api/assets?view=workspace').catch(() => ({ loans: [], payments: [] })),
+    api('/api/income?month=' + today.slice(0, 7)).catch(() => ({ records: [] })),
   ])
   return {
     goals: ws.goals, contributions: ws.contributions, accounts: ws.accounts, spending: ws.spending,
     settings: { income: ws.settings?.monthly_income_minor == null ? null : BigInt(ws.settings.monthly_income_minor), version: ws.settings?.version ?? 0 },
     loanPrincipal: nextPrincipal(assets.loans, assets.payments, today),
+    incomes: income.records,
   }
 }
 

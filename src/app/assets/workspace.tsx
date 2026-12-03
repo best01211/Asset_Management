@@ -11,7 +11,7 @@ import { forecast, load, recordPayment, registerLoan, type AssetData, type Payme
 
 const tabs = ['순자산', '대출', '미래 현금흐름'] as const
 type Tab = (typeof tabs)[number]
-const sourceLabels: Record<FlowItem['source'], string> = { loan: '대출 상환', installment: '카드 할부', recurring: '정기 결제' }
+const sourceLabels: Record<FlowItem['source'], string> = { loan: '대출 상환', installment: '카드 할부', recurring: '정기 결제', income: '정기 수입' }
 const monthText = (month: string) => month.slice(0, 4) + '년 ' + Number(month.slice(5)) + '월'
 const percent = (part: bigint, whole: bigint) => (whole > 0n ? Math.min(100, Number((part * 1000n) / whole) / 10) : 0)
 
@@ -228,7 +228,7 @@ export default function Assets({ demo }: { demo: boolean }) {
             <div>
               <span>이번 달 예정 지출</span>
               <b>{months ? won(months[0].total) : flowError ? '조회 실패' : '계산 중'}</b>
-              <small>대출 상환·카드 할부·정기 결제</small>
+              <small>{months && months[0].income > 0n ? '남은 정기 수입 ' + won(months[0].income) + ' · ' : ''}대출 상환·카드 할부·정기 결제</small>
             </div>
           </section>
           <nav className="iv-tabs" aria-label="자산·부채 메뉴">
@@ -361,18 +361,20 @@ export default function Assets({ demo }: { demo: boolean }) {
           {tab === '미래 현금흐름' && (
             <div className="cs-grid">
               <section className="iv-panel">
-                <h2>앞으로 12개월 예정 지출</h2>
+                <h2>앞으로 12개월 현금흐름</h2>
                 {flowError && <p role="alert">{flowError}</p>}
-                {!months ? !flowError && <p role="status">예정 지출을 계산하는 중입니다.</p> : (
+                {!months ? !flowError && <p role="status">현금흐름을 계산하는 중입니다.</p> : (
                   <div className="cs-scroll">
-                    <table aria-label="월별 예정 지출">
-                      <thead><tr><th>월</th><th className="numeric">대출 상환</th><th className="numeric">카드 할부</th><th className="numeric">정기 결제</th><th className="numeric">합계</th></tr></thead>
+                    <table aria-label="월별 현금흐름">
+                      <thead><tr><th>월</th><th className="numeric">정기 수입</th><th className="numeric">대출 상환</th><th className="numeric">카드 할부</th><th className="numeric">정기 결제</th><th className="numeric">예정 지출</th><th className="numeric">수입 − 지출</th></tr></thead>
                       <tbody>
                         {months.map((m) => (
                           <tr key={m.month} aria-selected={m.month === selectedMonth}>
                             <td><button className="as-link" onClick={() => setSelectedMonth(m.month)}>{monthText(m.month)}</button></td>
+                            <td className="numeric">{won(m.income)}</td>
                             <td className="numeric">{won(m.loan)}</td><td className="numeric">{won(m.installment)}</td><td className="numeric">{won(m.recurring)}</td>
                             <td className="numeric"><div className="as-total"><b>{won(m.total)}</b><Bar value={percent(m.total, peak)} label={monthText(m.month) + ' 예정 지출 비교'} /></div></td>
+                            <td className={'numeric' + (m.net < 0n ? ' as-negative' : '')}>{(m.net > 0n ? '+' : '') + won(m.net)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -380,7 +382,7 @@ export default function Assets({ demo }: { demo: boolean }) {
                   </div>
                 )}
                 <small>
-                  이미 정해진 지출만 더합니다. 수입과 변동 지출은 포함하지 않으며, 정기 결제는 이번 달 남은 회차부터 반영합니다.
+                  이미 정해진 지출과 등록한 정기 수입만 더합니다. 변동 지출과 비정기 수입은 포함하지 않으며, 정기 결제와 정기 수입은 이번 달 남은 회차부터 반영합니다.
                   {flows && flows.foreign > 0 && ' 외화 정기 결제 ' + flows.foreign + '건은 환산 기준이 없어 제외했습니다.'}
                 </small>
               </section>
@@ -392,11 +394,12 @@ export default function Assets({ demo }: { demo: boolean }) {
                     {m.items.length ? (
                       <ul className="summary-list">
                         {m.items.map((item, i) => (
-                          <li key={i}><div><strong>{item.label}</strong><small>{sourceLabels[item.source]}{item.detail ? ' · ' + item.detail : ''}</small></div><strong>{won(item.amount)}</strong></li>
+                          <li key={i}><div><strong>{item.label}</strong><small>{sourceLabels[item.source]}{item.detail ? ' · ' + item.detail : ''}</small></div><strong>{(item.source === 'income' ? '+' : '') + won(item.amount)}</strong></li>
                         ))}
                       </ul>
-                    ) : <p>이 달에 정해진 지출이 없습니다.</p>}
+                    ) : <p>이 달에 정해진 수입·지출이 없습니다.</p>}
                     <p className="as-links">
+                      <Link href={'/income?tab=' + encodeURIComponent('정기 수입') + (demo ? '&mode=demo' : '')}>정기 수입</Link>
                       <Link href={'/recurring-payments' + (demo ? '?mode=demo' : '?month=' + m.month)}>정기 결제</Link>
                       {!demo && <Link href={'/card-installments?month=' + m.month}>카드 할부</Link>}
                     </p>

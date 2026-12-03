@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { accountBalance, amount, demoFinance, demoMonthlyPayments, demoRecurringHref, demoRecoveryEvents, readDemoFinance, storageKey, today } from '@/lib/local-finance'
+import { accountBalance, postedIncomes, amount, demoFinance, demoMonthlyPayments, demoRecurringHref, demoRecoveryEvents, readDemoFinance, storageKey, today } from '@/lib/local-finance'
 import type { Account, Finance, Purchase } from '@/lib/local-finance'
 import DemoAssetChart from './demo-asset-chart'
 import { EditorialHome, RecurringPayments, ReviewPanel, homeWon } from './editorial-home'
@@ -76,7 +76,7 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
   const pending = data.purchases.filter((purchase) => purchase.status === 'pending')
   const approvedThisMonth = approved.filter((purchase) => purchase.date.startsWith(month))
   const balances = data.accounts.map((account) => ({
-    ...account, balance: accountBalance(account, approved.filter((purchase) => purchase.date <= todayDate), finance.cardPayments?.filter(p=>p.date<=todayDate)),
+    ...account, balance: accountBalance(account, approved.filter((purchase) => purchase.date <= todayDate), finance.cardPayments?.filter(p=>p.date<=todayDate), postedIncomes(finance, todayDate)),
   }))
   const { budget, spent, remaining, scheduled } = demoMonthlyPayments(data, month)
   const remainingPayments = remaining.map(item => ({ ...item, href: demoRecurringHref(month, item.id) }))

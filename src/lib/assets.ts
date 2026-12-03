@@ -147,16 +147,17 @@ export function netWorth(accounts: BalanceRow[], investments: bigint | null): Ne
   return { cash, investments, cards, loans, assets, liabilities, net: assets - liabilities, unknown }
 }
 
-export type FlowItem = { month: string; source: 'loan' | 'installment' | 'recurring'; label: string; amount: bigint; detail?: string }
-export type FlowMonth = { month: string; loan: bigint; installment: bigint; recurring: bigint; total: bigint; items: FlowItem[] }
-/** Group committed outflows by month, starting at `from` for `months` months. */
+export type FlowItem = { month: string; source: 'loan' | 'installment' | 'recurring' | 'income'; label: string; amount: bigint; detail?: string }
+export type FlowMonth = { month: string; income: bigint; loan: bigint; installment: bigint; recurring: bigint; total: bigint; net: bigint; items: FlowItem[] }
+/** Group expected recurring income and committed outflows by month; `total` is outflows only, `net` is income minus them. */
 export function cashFlow(items: FlowItem[], from: string, months: number): FlowMonth[] {
   return Array.from({ length: months }, (_, i) => {
     const month = addMonths(from, i)
     const mine = items.filter((item) => item.month === month)
     const sum = (source: FlowItem['source']) => mine.filter((item) => item.source === source).reduce((n, item) => n + item.amount, 0n)
-    const loan = sum('loan'), installment = sum('installment'), recurring = sum('recurring')
-    return { month, loan, installment, recurring, total: loan + installment + recurring, items: mine }
+    const income = sum('income'), loan = sum('loan'), installment = sum('installment'), recurring = sum('recurring')
+    const total = loan + installment + recurring
+    return { month, income, loan, installment, recurring, total, net: income - total, items: mine }
   })
 }
 export function loanFlows(loans: Loan[], payments: LoanPayment[], today: string): FlowItem[] {

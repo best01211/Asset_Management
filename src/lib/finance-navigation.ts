@@ -1,6 +1,6 @@
 // One menu definition for every sidebar. `demo: null` means the screen has no sample mode yet.
 export type NavId =
-  | 'home' | 'assets' | 'goals' | 'transactions' | 'budgets' | 'recurring' | 'accounts' | 'statements' | 'installments'
+  | 'home' | 'assets' | 'goals' | 'transactions' | 'income' | 'budgets' | 'recurring' | 'accounts' | 'statements' | 'installments'
   | 'benefits' | 'investments' | 'ledger' | 'reports' | 'settings'
 
 type NavEntry = { id: NavId; mark: string; label: string; href: string; demo: string | null; demoLabel?: string }
@@ -10,6 +10,7 @@ const entries: NavEntry[] = [
   { id: 'assets', mark: '⊞', label: '자산·부채', href: '/assets', demo: '/assets?mode=demo' },
   { id: 'goals', mark: '◎', label: '목표·저축', href: '/goals', demo: '/goals?mode=demo' },
   { id: 'transactions', mark: '≡', label: '거래', href: '/transactions', demo: '/transactions?mode=demo' },
+  { id: 'income', mark: '↓', label: '수입', href: '/income', demo: '/income?mode=demo' },
   { id: 'budgets', mark: '◔', label: '월별 예산', href: '/budgets', demo: '/demo/budgets' },
   { id: 'recurring', mark: '↻', label: '정기 결제', href: '/recurring-payments', demo: '/recurring-payments?mode=demo' },
   { id: 'accounts', mark: '▣', label: '계좌 잔액', href: '/account-balances', demo: '/demo/accounts', demoLabel: '계좌·카드' },

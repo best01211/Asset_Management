@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { amountWithin, defaultRange, formatMinor, kindLabels, transactionType, validRange } from '@/lib/transaction-history'
 import type { Annotation, HistoryData, HistoryRow, Option } from '@/lib/transaction-history'
-import { readDemoFinance } from '@/lib/local-finance'
+import { postedIncomes, readDemoFinance } from '@/lib/local-finance'
+import { demoIncomeCategories, seoulDay } from '@/lib/income'
 import { canLeaveDraft } from './draft'
 import HistoryDetail from './history-detail'
 
@@ -31,15 +32,25 @@ function demoHistory(from: string, to: string): HistoryData {
   const confirmed = data.purchases.filter((item) => item.status === 'approved')
   const monthly = confirmed.filter((item) => item.date.startsWith(month))
   const spent = monthly.reduce((sum, item) => sum + BigInt(item.amount), 0n).toString()
+  const incomes = postedIncomes(data)
+  const earned = incomes.filter((item) => seoulDay(item.received_at).startsWith(month)).reduce((sum, item) => sum + BigInt(item.amount_minor), 0n)
+  const purchases: HistoryRow[] = confirmed.filter((item) => item.date >= from && item.date <= to).map((item) => ({
+    id: item.id, name: item.merchant, date: item.date, amount: String(item.amount), currency: 'KRW',
+    kind: 'purchase_cash', categories: data.categories.filter((category) => category.id === item.categoryId),
+    accounts: data.accounts.filter((account) => account.id === item.accountId), source: '샘플 거래',
+    annotation: data.annotations?.[item.id],
+  }))
+  const received: HistoryRow[] = incomes.filter((item) => seoulDay(item.received_at) >= from && seoulDay(item.received_at) <= to).map((item) => ({
+    id: item.id, name: item.payer || (demoIncomeCategories.find((c) => c.id === item.category_id)?.name ?? '수입'), date: item.received_at,
+    amount: item.amount_minor, currency: 'KRW', kind: 'income',
+    categories: demoIncomeCategories.filter((c) => c.id === item.category_id).map(({ id, name }) => ({ id, name })),
+    accounts: data.accounts.filter((account) => account.id === item.account_id), source: '수입 기록', annotation: data.annotations?.[item.id],
+  }))
   return {
     annotations: true,
-    summary: { month, count: monthly.length, expense: spent, income: '0', net: spent },
-    rows: confirmed.filter((item) => item.date >= from && item.date <= to).map((item) => ({
-      id: item.id, name: item.merchant, date: item.date, amount: String(item.amount), currency: 'KRW',
-      kind: 'purchase_cash', categories: data.categories.filter((category) => category.id === item.categoryId),
-      accounts: data.accounts.filter((account) => account.id === item.accountId), source: '샘플 거래',
-      annotation: data.annotations?.[item.id],
-    })),
+    summary: { month, count: monthly.length + incomes.filter((item) => seoulDay(item.received_at).startsWith(month)).length,
+      expense: spent, income: earned.toString(), net: spent },
+    rows: [...purchases, ...received].sort((a, b) => b.date.localeCompare(a.date)),
   }
 }
 

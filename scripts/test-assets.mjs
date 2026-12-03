@@ -87,12 +87,17 @@ const flows = cashFlow([
   ...loanFlows([loan], [], '2024-03-05'),
   { month: '2024-03', source: 'installment', label: '노트북', amount: 100000n },
   { month: '2024-04', source: 'recurring', label: '음악', amount: 10900n },
+  { month: '2024-04', source: 'income', label: '월급', amount: 3000000n },
 ], '2024-03', 3)
 assert.deepEqual(flows.map((f) => f.month), ['2024-03', '2024-04', '2024-05'])
 assert.equal(flows[0].loan, level * 2n)
 assert.equal(flows[0].installment, 100000n)
 assert.equal(flows[1].recurring, 10900n)
 assert.equal(flows[1].total, level + 10900n)
+// Expected income is kept apart from outflows.
+assert.equal(flows[1].income, 3000000n)
+assert.equal(flows[1].net, 3000000n - level - 10900n)
+assert.equal(flows[0].income, 0n)
 assert.ok(flows[0].items.some((i) => i.detail.includes('납부 확인 필요')))
 
 // Registration input.

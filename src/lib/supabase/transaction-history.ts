@@ -97,7 +97,9 @@ export async function loadHistory(supabase: SupabaseClient, userId: string, from
       id: row.id, name: row.merchant, date: row.occurred_at, amount: row.amount_minor, currency: row.currency,
       kind: income(row) > 0n ? 'income' : row.kind, payment: row.pending ? paymentLabels[row.pending.payment_method] : undefined,
       accounts: uniqueOptions(row.entries.filter(({ account }) => account.kind === 'asset' || account.kind === 'liability').map(({ account }) => account)),
+      // An income account is named after its income category.
       categories: uniqueOptions([...direct.map((category) => resolved(row.id, category)),
+        ...row.entries.filter(({ account }) => account.kind === 'income').map(({ account }) => account),
         ...refund.map(({ category }) => resolved(row.movement?.original?.id ?? row.id, category))]),
       categoryAssignments: eligible && overrides ? direct.map((category) => {
         const current = resolved(row.id, category)

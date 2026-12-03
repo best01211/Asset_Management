@@ -1,5 +1,6 @@
 import type { RecoveryEvent } from './notification-recovery'
 import type { Annotation } from './transaction-history'
+import { seoulDay, type IncomeRecord, type RecurringIncome } from './income'
 
 export type AccountKind = 'asset' | 'credit'
 export type Account = { id: string; name: string; kind: AccountKind; opening: number; openedOn?: string }
@@ -25,6 +26,8 @@ export type Finance = {
   recurring?: RecurringPayment[]
   ledgerStartsOn?: string
   annotations?: Record<string, Annotation>
+  incomes?: IncomeRecord[]
+  recurringIncomes?: RecurringIncome[]
 }
 
 export const storageKey = 'asset-management:demo:v1'
@@ -72,10 +75,33 @@ export function demoRecurringPayments(date: string): RecurringPayment[] {
   ]
 }
 
+// Sample salary lands on the living account; the pay day is never after today so this month's salary is already in.
+export function demoIncomeSeed(date: string): Pick<Finance, 'incomes' | 'recurringIncomes'> {
+  const month = date.slice(0, 7)
+  const payDay = Math.min(Number(date.slice(8)), 10)
+  const base = { memo: '', reversed: false, reversal_reason: null }
+  return {
+    recurringIncomes: [{ id: 'demo-salary', name: '월급', category_id: 'salary', account_id: 'bank', amount_minor: '3500000',
+      day_of_month: payDay, starts_on: month + '-01', active: true, version: 1 }],
+    incomes: [
+      { ...base, id: 'demo-income-salary', category_id: 'salary', account_id: 'bank', amount_minor: '3500000', payer: '회사',
+        received_at: atDate(date, 0, payDay) + 'T09:00:00+09:00', recurring_id: 'demo-salary', recurring_month: month },
+      { ...base, id: 'demo-income-used', category_id: 'used', account_id: 'cash', amount_minor: '45000', payer: '중고 거래',
+        received_at: atDate(date, 0, Math.min(Number(date.slice(8)), 2)) + 'T18:00:00+09:00', recurring_id: null, recurring_month: null },
+    ],
+  }
+}
+
+/** Received, not reversed sample incomes up to and including `until` (a Seoul day). */
+export function postedIncomes(data: Finance, until = '9999-12-31') {
+  return (data.incomes ?? []).filter((income) => !income.reversed && seoulDay(income.received_at) <= until)
+}
+
 export function demoFinance(): Finance {
   const date = today()
   const day = Number(date.slice(8))
   return {
+    ...demoIncomeSeed(date),
     recurring: demoRecurringPayments(date),
     ledgerStartsOn: date.slice(0, 7) + '-01',
     accounts: [
@@ -121,6 +147,7 @@ export function readDemoFinance(storage: Pick<Storage, 'getItem'>): Finance {
   const defaultPayments = demoRecurringPayments(date)
   const recurring = original.recurring?.filter((item) => item.due.startsWith(date.slice(0, 7)))
   return {
+    ...(original.incomes ? {} : demoIncomeSeed(date)),
     ...original,
     accounts: original.accounts.map((account) => account.openedOn || sampleAccountIds.has(account.id)
       ? account : { ...account, openedOn: date }),
@@ -131,12 +158,13 @@ export function readDemoFinance(storage: Pick<Storage, 'getItem'>): Finance {
   }
 }
 
-export function accountBalance(account: Account, approved: Purchase[], payments: NonNullable<Finance['cardPayments']> = []) {
+export function accountBalance(account: Account, approved: Purchase[], payments: NonNullable<Finance['cardPayments']> = [], incomes: IncomeRecord[] = []) {
   const purchases = approved
     .filter((purchase) => purchase.accountId === account.id)
     .reduce((total, purchase) => total + purchase.amount, 0)
   const paid = payments.filter(p=>p.bank===account.id || p.card_id===account.id).reduce((v,p)=>v+Number(p.amount),0)
-  return account.opening + (account.kind === 'credit' ? purchases : -purchases) - paid
+  const received = incomes.filter((income) => !income.reversed && income.account_id === account.id).reduce((v, income) => v + Number(income.amount_minor), 0)
+  return account.opening + (account.kind === 'credit' ? purchases : -purchases) - paid + received
 }
 
 export function amount(value: FormDataEntryValue | null, minimum = 0) {

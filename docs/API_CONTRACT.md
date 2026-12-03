@@ -260,6 +260,28 @@ merchant,amount_minor,occurred_at,payment_method,payment_account_id,category_id
   - `422`: `GOAL_ACCOUNT_INVALID`, `GOAL_NOT_ACTIVE`, `GOAL_WITHDRAWAL_EXCEEDS_SAVED`.
 - 세 테이블은 사용자 본인만 조회할 수 있다. 저축 기록은 수정·삭제할 수 없고, 목표와 설정은 RPC로만 바꾼다.
 
+### 수입
+
+- `GET /api/income?month=YYYY-MM`은 `income_workspace(month)` 결과를 반환한다.
+  - `categories`: 사용 중인 수입 분류(`id`, `name`, `group`).
+  - `accounts`: 입금할 수 있는 사용 중인 원화 예금 계좌. 대출 계좌는 빠진다.
+  - `recurring`: 정기 수입 전체. `amount_minor`, `day_of_month`, `starts_on`(월 1일), `active`, `version`을 포함한다.
+  - `records`: 조회 월까지 12개월의 수입 기록(한국 시간 기준). 취소한 기록은 `reversed: true`와 `reversal_reason`을 포함한다. `recurring_month`는 `YYYY-MM`이다.
+- `POST /api/income`의 `action: "record"`는 `income` 객체를 받는다.
+  - 필드: `request_id`(UUID), `category_id`(수입 분류), `account_id`(입금 계좌), `amount_minor`(1원 이상 정수 문자열), `received_at`(지금까지의 시각), `payer`(100자 이하), `memo`(200자 이하), `recurring_id`와 `recurring_month`(정기 수입 입금분이면 둘 다, `YYYY-MM-01`).
+  - 입금 계좌 차변, 수입 분류의 수입 계정 대변으로 분개한다. 수입 계정은 분류마다 처음 기록할 때 분류 이름으로 만든다.
+  - 같은 정기 수입의 같은 달에 취소하지 않은 기록이 있으면 거부한다.
+- `action: "reverse"`는 `request_id`, `income_id`, `reason`(1~200자)을 받는다. 원래 입금일에 반대 분개(`income_reversal`)를 남기며 한 기록은 한 번만 취소할 수 있다.
+- `action: "recurring"`은 정기 수입을 만들거나 바꾼다.
+  - 만들기: `request_id`, `name`, `category_id`, `account_id`, `amount_minor`, `day_of_month`(1~31), `starts_on`(`YYYY-MM-01`).
+  - 수정: `id`, `expected_version`(문자열), `name`, `category_id`, `account_id`, `amount_minor`, `day_of_month`, `active`.
+  - 사용 중인 정기 수입끼리 이름(대소문자 무시)이 겹치면 거부한다. 정기 수입은 원장에 분개하지 않는다.
+- 같은 요청 ID에 같은 내용을 보내면 기존 결과를 반환한다. 오류 응답은 다음과 같다.
+  - `409`: `INCOME_REQUEST_CONFLICT`, `INCOME_ALREADY_RECEIVED`, `INCOME_ALREADY_REVERSED`, `RECURRING_INCOME_NAME_TAKEN`, `RECURRING_INCOME_VERSION_CONFLICT`.
+  - `404`: `INCOME_NOT_FOUND`, `RECURRING_INCOME_NOT_FOUND`.
+  - `422`: `INCOME_ACCOUNT_INVALID`, `INCOME_CATEGORY_INVALID`.
+- 네 테이블(`income_records`, `income_reversals`, `recurring_incomes`, `income_category_accounts`)은 사용자 본인만 조회할 수 있다. 수입 기록과 취소는 수정·삭제할 수 없고, 정기 수입은 RPC로만 바꾼다.
+
 ### 월말 결산 버전
 
 - `GET /api/monthly-closings?month=YYYY-MM`은 가장 최근에 저장한 결산과 현재 원장 기준 결산을 반환한다. `version`을 지정하면 해당 버전을 현재 값과 비교한다.

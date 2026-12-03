@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import FinanceSidebar from '../finance-sidebar'
 import { monthEnd } from '@/lib/home-dates'
@@ -23,7 +24,7 @@ export default async function TransactionsPage({ searchParams }: {
     <main className="content">
       <header className="transactions-heading">
         <h1>거래</h1>
-        <div className="transactions-heading-actions">{demo && <p>샘플 데이터</p>}<SettingsWindow demo={demo} /></div>
+        <div className="transactions-heading-actions">{demo && <p>샘플 데이터</p>}<Link className="button outline" href={demo ? '/income?mode=demo' : '/income'}>수입 기록</Link><SettingsWindow demo={demo} /></div>
       </header>
       <TransactionsWorkspace demo={demo} explicitConnected={query.mode === 'connected'} tab={query.tab === 'review' ? 'review' : 'history'}
         reviewId={typeof query.id === 'string' ? query.id : undefined}

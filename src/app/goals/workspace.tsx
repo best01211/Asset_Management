@@ -8,6 +8,7 @@ import {
   allocations, goalProgress, monthlyContributions, savingsPlan, stateLabels, statusLabels, validateGoal,
   type Goal, type GoalInput, type GoalStatus,
 } from '@/lib/goals'
+import { averageIncome } from '@/lib/income'
 import { createGoal, load, recordContribution, saveIncome, updateGoal, type GoalData } from './data'
 
 const tabs = ['목표', '저축 계획'] as const
@@ -191,7 +192,9 @@ export default function Goals({ demo }: { demo: boolean }) {
 
   const progress = new Map((data?.goals ?? []).map((g) => [g.id, goalProgress(g, data!.contributions, today)]))
   const open = (data?.goals ?? []).filter((g) => g.status !== 'closed')
-  const plan = data ? savingsPlan(data.settings.income, data.spending, data.loanPrincipal, open.map((g) => progress.get(g.id)!), today) : null
+  // Recorded income wins over the entered estimate as soon as a month with receipts has finished.
+  const actual = data ? averageIncome(data.incomes, today) : { average: null, months: [] }
+  const plan = data ? savingsPlan(actual.average ?? data.settings.income, data.spending, data.loanPrincipal, open.map((g) => progress.get(g.id)!), today) : null
   const accounts = data ? allocations(data.accounts, data.goals) : []
   const history = data ? monthlyContributions(data.contributions, today, 6) : []
   const goal = data?.goals.find((g) => g.id === selected) ?? open[0] ?? data?.goals[0] ?? null
@@ -244,7 +247,7 @@ export default function Goals({ demo }: { demo: boolean }) {
             <div>
               <span>월 저축 가능액</span>
               <b>{plan.capacity === null ? '계산 불가' : won(plan.capacity)}</b>
-              <small>{plan.capacity === null ? (plan.income === null ? '월 예상 수입을 입력하세요' : '확정 지출 기록이 없습니다') : (plan.partial ? '이번 달 지출 기준 · ' : '') + (plan.left! < 0n ? '필요액보다 ' + won(-plan.left!) + ' 부족' : '필요액을 빼고 ' + won(plan.left!) + ' 여유')}</small>
+              <small>{plan.capacity === null ? (plan.income === null ? '수입을 기록하거나 월 예상 수입을 입력하세요' : '확정 지출 기록이 없습니다') : (plan.partial ? '이번 달 지출 기준 · ' : '') + (plan.left! < 0n ? '필요액보다 ' + won(-plan.left!) + ' 부족' : '필요액을 빼고 ' + won(plan.left!) + ' 여유')}</small>
             </div>
           </section>
           <nav className="iv-tabs" aria-label="목표·저축 메뉴">
@@ -354,11 +357,16 @@ export default function Goals({ demo }: { demo: boolean }) {
             <div className="cs-grid">
               <section className="iv-panel">
                 <h2>월 저축 계획</h2>
-                <IncomeForm key={data.settings.version} data={data} demo={demo} done={done} />
+                {actual.average === null ? <IncomeForm key={data.settings.version} data={data} demo={demo} done={done} /> : (
+                  <p className="as-hint">수입 기록 {actual.months.map(shortMonth).join('·')} 평균을 씁니다. 직접 입력한 월 예상 수입{data.settings.income === null ? '' : '(' + won(data.settings.income) + ')'}은 수입 기록이 없을 때만 씁니다.</p>
+                )}
                 <div className="cs-scroll">
                   <table aria-label="월 저축 계획">
                     <tbody>
-                      <tr><th>월 예상 수입</th><td className="numeric">{plan.income === null ? '입력 필요' : won(plan.income)}</td></tr>
+                      <tr>
+                        <th>{actual.average === null ? '월 예상 수입' : '월 평균 수입'}<small>{actual.average === null ? '직접 입력 · 지난달까지의 수입 기록이 없을 때' : actual.months.map(shortMonth).join('·') + ' 수입 기록 평균'}</small></th>
+                        <td className="numeric">{plan.income === null ? '입력 필요' : won(plan.income)}</td>
+                      </tr>
                       <tr>
                         <th>평균 지출<small>{!plan.spendingMonths.length ? '지출 기록 없음' : plan.partial ? '이번 달 지금까지 (지난달 기록 없음)' : plan.spendingMonths.map(shortMonth).join('·') + ' 확정 원장 평균'}</small></th>
                         <td className="numeric">{plan.spending === null ? '−' : '−' + won(plan.spending)}</td>
@@ -373,8 +381,9 @@ export default function Goals({ demo }: { demo: boolean }) {
                   </table>
                 </div>
                 {plan.left !== null && plan.left < 0n && <p className="as-hint">지금 계획으로는 목표일을 모두 지키기 어렵습니다. 목표일을 늦추거나 목표 금액, 예산을 조정해 보세요.</p>}
-                <small>평균 지출에는 카드 결제, 정기 결제, 수수료, 대출 이자가 이미 들어 있습니다. 월 예상 수입은 직접 입력한 값이며 원장에 기록되지 않습니다.</small>
+                <small>평균 지출에는 카드 결제, 정기 결제, 수수료, 대출 이자가 이미 들어 있습니다. 수입은 지난달까지 기록한 수입의 최근 3개월 평균이고, 기록이 없으면 직접 입력한 값을 씁니다.</small>
                 <p className="as-links">
+                  <Link href={'/income' + (demo ? '?mode=demo' : '')}>수입</Link>
                   <Link href={demo ? '/demo/budgets' : '/budgets'}>월별 예산</Link>
                   <Link href={'/assets?tab=' + encodeURIComponent('미래 현금흐름') + (demo ? '&mode=demo' : '')}>미래 현금흐름</Link>
                 </p>

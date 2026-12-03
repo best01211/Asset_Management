@@ -1,0 +1,15 @@
+.in-page .in-month { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.in-page .in-month h2 { margin: 0; flex: 1; }
+.in-page .in-month h2 small { color: var(--text-secondary); font-weight: 500; margin-left: 6px; }
+.in-page .in-month button { min-width: 2.4rem; padding-inline: 8px; }
+.in-page table td small { display: block; color: var(--text-secondary); font-size: .8rem; }
+.in-page .in-amount { color: #067647; font-weight: 600; white-space: nowrap; }
+.in-page .in-reversed { opacity: .6; }
+.in-page .in-reversed .in-amount, .in-page li.in-reversed strong { text-decoration: line-through; }
+.in-page .summary-list .numeric { display: grid; justify-items: end; gap: 4px; }
+.in-page li.in-overdue small { color: #b54708; }
+.in-page li.in-received small { color: #067647; }
+.in-page .gl-months li[aria-current] span button { font-weight: 700; }
+.in-page .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.in-page .gl-toggle { align-self: end; }
+.in-page .cs-scroll { position: relative; }

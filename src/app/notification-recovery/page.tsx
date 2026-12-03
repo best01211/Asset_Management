@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { createClient } from '@/lib/supabase/server'
 import { purchaseOptions } from '@/lib/supabase/purchase-options'
 import type { PurchaseOptions } from '@/lib/supabase/purchase-options'
+import FinancePage from '../finance-page'
 import RecoveryWorkspace from './recovery-workspace'
 
 export const metadata: Metadata = { title: '알림 복구 | 개인 금융 관리' }
@@ -23,25 +24,15 @@ export default async function NotificationRecoveryPage({
   const options = connected ? await connectedOptions() : { accounts: [], categories: [] }
 
   return (
-    <main className="recovery-shell">
-      <header className="topbar">
-        <a href={connected ? '/transaction-review' : '/demo/transactions'}>{connected ? '연결된 거래 검토' : '거래 검토'}</a>
-        <span className="badge">{connected ? 'Supabase 연결' : '샘플 데이터 · 이 브라우저에 저장'}</span>
-      </header>
-      <div className="content">
-        <div className="section-heading recovery-heading">
-          <div>
-            <h1>알림 복구</h1>
-            <p>처리하지 못한 결제 알림을 확인하고 대기 거래로 보냅니다.</p>
-          </div>
-          <a className="button outline" href={connected ? '/notification-recovery' : '/notification-recovery?mode=connected'}>
-            {connected ? '샘플 보기' : '연결된 알림 보기'}
-          </a>
-        </div>
-        {typeof options === 'string'
-          ? <section className="panel" aria-label="연결 상태"><p>{options}</p></section>
-          : <RecoveryWorkspace connected={connected} initialAccounts={options.accounts} initialCategories={options.categories} />}
-      </div>
-    </main>
+    <FinancePage demo={!connected} current="transactions" title="알림 복구"
+      description="처리하지 못한 결제 알림을 확인하고 대기 거래로 보냅니다."
+      actions={<a className="button outline" href={connected ? '/notification-recovery' : '/notification-recovery?mode=connected'}>
+        {connected ? '샘플 보기' : '연결된 알림 보기'}
+      </a>}
+      links={[[connected ? '/transactions?tab=review' : '/transactions?mode=demo&tab=review', '거래 검토']]}>
+      {typeof options === 'string'
+        ? <section className="panel" aria-label="연결 상태"><p>{options}</p></section>
+        : <RecoveryWorkspace connected={connected} initialAccounts={options.accounts} initialCategories={options.categories} />}
+    </FinancePage>
   )
 }

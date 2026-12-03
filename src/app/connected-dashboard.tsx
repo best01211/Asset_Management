@@ -1,10 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import Link from 'next/link'
 import { formatSeoulTime } from '@/lib/format-finance'
 import { monthEnd, monthsBefore } from '@/lib/home-dates'
 import { today } from '@/lib/local-finance'
 import type { MonthlyBudget } from '@/lib/monthly-budget'
-import { connectedNavigation } from '@/lib/finance-navigation'
+import FinanceSidebar from './finance-sidebar'
 import { readPages } from '@/lib/supabase/ledger-category'
 import { monthTotals } from '@/lib/recurring-payments'
 import type { RecurringMonth } from '@/lib/recurring-payments'
@@ -93,13 +92,7 @@ export default async function ConnectedDashboard({ supabase }: { supabase: Supab
     ? `최근 잔액 대조 ${lastCheck.account_name} · ${formatSeoulTime(lastCheck.observed_at)}` : '잔액 대조 기록 없음'
 
   return <div className="shell demo-dashboard editorial-home">
-    <aside className="sidebar">
-      <Link className="brand" href="/" aria-label="자산 관리"><span aria-hidden="true">₩</span><strong>자산 관리</strong></Link>
-      <nav aria-label="메인 메뉴">{connectedNavigation.map(([href, mark, label]) => <a key={href} href={href} aria-current={href === '/' ? 'page' : undefined}>
-        <span aria-hidden="true">{mark}</span><span>{label}</span>
-      </a>)}</nav>
-      <a className="home-demo-link" href="/demo">샘플 대시보드</a>
-    </aside>
+    <FinanceSidebar current="home"><a className="home-demo-link" href="/demo">샘플 대시보드</a></FinanceSidebar>
     <main id="overview">
       <div className="content">
         <div className="section-heading demo-heading">

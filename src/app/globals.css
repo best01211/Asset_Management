@@ -121,8 +121,6 @@ form .fields { width: 100%; }
 .summary-list .budget-item { display: grid; grid-template-columns: 1fr auto; }
 .budget-item progress { width: 100%; grid-column: 1 / -1; grid-row: 2; }
 .loading { padding: 2rem; }
-.recovery-shell .topbar a { font-weight: 700; text-decoration: none; }
-.recovery-shell .content { max-width: 76rem; }
 .recovery-heading p, .recovery-message { color: var(--muted); margin-top: .45rem; }
 .recovery-workspace { display: grid; grid-template-columns: minmax(15rem, 2fr) minmax(0, 3fr); align-items: start; gap: .85rem; }
 .recovery-list { display: grid; gap: .5rem; padding: 0; margin: .75rem 0; list-style: none; }

@@ -4,8 +4,11 @@ import { createClient } from '@/lib/supabase/server'
 import { isBudgetMonth } from '@/lib/monthly-budget'
 import { loadLedgerCategory } from '@/lib/supabase/ledger-category'
 import { isUuid } from '@/lib/supabase/pending-expenses'
+import FinancePage from '../finance-page'
+import DemoLedger from './demo-ledger'
 
 export const metadata: Metadata = { title: '확정 원장 집계 | 개인 금융 관리' }
+export const dynamic = 'force-dynamic'
 
 type Summary = {
   purchase_count: number
@@ -35,28 +38,27 @@ async function ledgerSummary(month: string, category: string | null) {
 
 export default async function LedgerSummaryPage({
   searchParams,
-}: { searchParams: Promise<{ month?: string | string[]; category?: string | string[] }> }) {
-  const { month: requested, category } = await searchParams
+}: { searchParams: Promise<{ month?: string | string[]; category?: string | string[]; mode?: string | string[] }> }) {
+  const { month: requested, category, mode } = await searchParams
   const current = new Intl.DateTimeFormat('sv-SE', { year: 'numeric', month: '2-digit', timeZone: 'Asia/Seoul' }).format(new Date())
   const selected = typeof requested === 'string' ? requested : current
+  const monthForm = (demo: boolean) => <form className="ledger-month" method="get">
+    {demo && <input type="hidden" name="mode" value="demo" />}
+    <label>조회 월<input name="month" type="month" min="1900-01" max="9998-12" defaultValue={selected} required /></label>
+    <button type="submit">조회</button>
+  </form>
+  if (mode === 'demo' || (mode !== 'connected' && !(await createClient()))) {
+    return <FinancePage demo current="ledger" title="확정 원장 집계" actions={monthForm(true)}
+      description="이 브라우저에 저장된 샘플 거래 중 승인된 거래만 집계합니다.">
+      <DemoLedger month={isBudgetMonth(selected) ? selected : current} category={typeof category === 'string' ? category : ''} />
+    </FinancePage>
+  }
   const result = await ledgerSummary(selected, isUuid(category) ? category : null)
   const summary = typeof result !== 'string' ? result.summary : null
 
   return (
-    <main className="recovery-shell">
-      <header className="topbar">
-        <div className="row-actions"><a href="/transaction-review">연결된 거래 검토</a><a href="/account-balances">계좌 잔액</a>
-          <a href="/budgets">월별 예산</a></div>
-        <span className="badge">Supabase 연결</span>
-      </header>
-      <div className="content">
-        <div className="section-heading recovery-heading">
-          <h1>확정 원장 집계</h1>
-          <form className="ledger-month" method="get">
-            <label>조회 월<input name="month" type="month" min="1900-01" max="9998-12" defaultValue={selected} required /></label>
-            <button type="submit">조회</button>
-          </form>
-        </div>
+    <FinancePage current="ledger" title="확정 원장 집계" actions={monthForm(false)}
+      links={[['/transactions?tab=review', '거래 검토'], ['/account-balances', '계좌 잔액'], ['/budgets', '월별 예산']]}>
         {typeof result === 'string' || !summary ? <section className="panel" aria-label="원장 상태"><p>{typeof result === 'string' ? result : '원장 조회 결과가 없습니다.'}</p></section> : <>
           <div className="row-actions ledger-export">
             <a className="button outline" href={'/api/ledger-export?kind=transactions&month=' + selected}>확정 거래 CSV</a>
@@ -98,7 +100,6 @@ export default async function LedgerSummaryPage({
             </section>
           </div>
         </>}
-      </div>
-    </main>
+    </FinancePage>
   )
 }

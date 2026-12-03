@@ -8,22 +8,15 @@ import DemoAssetChart from './demo-asset-chart'
 import { EditorialHome, RecurringPayments, ReviewPanel, homeWon } from './editorial-home'
 import { BudgetSummary, CategorySpending, HomeSource } from './home-summary'
 import SettingsWindow from './settings-window'
+import { navigation } from '@/lib/finance-navigation'
+import type { NavId } from '@/lib/finance-navigation'
 import './dashboard.css'
 
 const currency = new Intl.NumberFormat('ko-KR', { style: 'currency', currency: 'KRW' })
 const won = (value: number) => currency.format(value)
 const total = (purchases: Purchase[]) => purchases.reduce((sum, purchase) => sum + purchase.amount, 0)
 type DemoPage = 'overview' | 'transactions' | 'budgets' | 'accounts'
-const sections = [
-  { id: 'overview', label: '금융 현황', mark: '◫', href: '#overview' },
-  { id: 'transactions', label: '거래', mark: '≡', href: '/transactions?mode=demo' },
-  { id: 'budgets', label: '예산', mark: '◔', href: '/demo/budgets' },
-  { id: 'recurring', label: '정기 결제', mark: '↻', href: '/recurring-payments?mode=demo' },
-  { id: 'accounts', label: '계좌·카드', mark: '▣', href: '/demo/accounts' },
-  { id: 'statements', label: '카드 명세서·납부', mark: '▤', href: '/card-statements?mode=demo' },
-  { id: 'investments', label: '투자·외화', mark: '↗', href: '/investments?mode=demo' },
-  { id: 'reports', label: '결산·보고서', mark: '▤', href: '/monthly-reports?mode=demo' },
-]
+const pageNav: Record<DemoPage, NavId> = { overview: 'home', transactions: 'transactions', budgets: 'budgets', accounts: 'accounts' }
 
 export default function Dashboard({ page = 'overview', embedded = false, initialReviewId }: {
   page?: DemoPage; embedded?: boolean; initialReviewId?: string
@@ -287,14 +280,10 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
           </button>
         </div>
         <nav id="demo-main-menu" aria-label="메인 메뉴">
-          {sections.map((section) => section.href ? <a key={section.id} href={page !== 'overview' && section.href.startsWith('#') ? '/demo' : section.href}
-            aria-label={section.label} title={section.label}
-            aria-current={page === section.id ? 'page' : undefined}>
-            <span aria-hidden="true">{section.mark}</span><span className="nav-label">{section.label}</span>
-          </a> : <span className="demo-nav-disabled" key={section.id} aria-disabled="true"
-            aria-label={section.label + ' · 화면 준비 중'} title="투자·외화 화면 준비 중">
-            <span aria-hidden="true">{section.mark}</span><span className="nav-label">{section.label}</span>
-          </span>)}
+          {navigation(true).map((item) => <a key={item.id} href={item.id === 'home' && page === 'overview' ? '#overview' : item.href}
+            aria-label={item.label} title={item.label} aria-current={pageNav[page] === item.id ? 'page' : undefined}>
+            <span aria-hidden="true">{item.mark}</span><span className="nav-label">{item.label}</span>
+          </a>)}
         </nav>
       </aside>
       <main>

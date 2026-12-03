@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
-import { connectedNavigation, demoNavigation } from '@/lib/finance-navigation'
+import FinanceSidebar from '../finance-sidebar'
 import { monthEnd } from '@/lib/home-dates'
 import { isBudgetMonth } from '@/lib/monthly-budget'
 import { defaultRange } from '@/lib/transaction-history'
@@ -19,14 +18,8 @@ export default async function TransactionsPage({ searchParams }: {
   const demo = query.mode === 'demo' || (query.mode !== 'connected' && !await createClient())
   const range = isBudgetMonth(query.month)
     ? { from: query.month + '-01', to: monthEnd(query.month + '-01') } : query.year && /^\d{4}$/.test(query.year) && query.year>='1900' && query.year<='9998' ? {from:query.year+'-01-01',to:query.year+'-12-31'} : defaultRange()
-  const nav = demo ? demoNavigation : connectedNavigation
   return <div className="shell demo-dashboard transactions-shell">
-    <aside className="sidebar">
-      <Link className="brand" href={demo ? '/demo' : '/'}><span aria-hidden="true">₩</span><strong>자산 관리</strong></Link>
-      <nav aria-label="메인 메뉴">{nav.map(([href, mark, label]) => href
-        ? <Link key={label} href={href} aria-current={label === '거래' ? 'page' : undefined}><span aria-hidden="true">{mark}</span><span>{label}</span></Link>
-        : <span key={label} className="demo-nav-disabled" aria-disabled="true"><span aria-hidden="true">{mark}</span><span>{label}</span></span>)}</nav>
-    </aside>
+    <FinanceSidebar demo={demo} current="transactions" />
     <main className="content">
       <header className="transactions-heading">
         <h1>거래</h1>

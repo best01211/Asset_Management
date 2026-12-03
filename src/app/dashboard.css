@@ -261,3 +261,9 @@ a.home-review-status { margin-top: 8px; }
 @media (prefers-reduced-motion: reduce) {
   .editorial-home a, .editorial-home button { transition: none; }
 }
+/* Smaller connected screens framed by FinancePage */
+.legacy-shell > .content { width: 100%; max-width: 76rem; }
+.legacy-shell .recovery-heading { align-items: flex-start; flex-wrap: wrap; gap: .75rem; }
+.legacy-actions { flex-wrap: wrap; }
+.legacy-links { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: -.35rem 0 1rem; font-size: .9rem; }
+.legacy-links a { font-weight: 700; text-underline-offset: .2rem; }

@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import DemoSchedule from './demo-schedule'
-import { connectedNavigation, demoNavigation } from '@/lib/finance-navigation'
+import FinanceSidebar from '../finance-sidebar'
 import { today } from '@/lib/local-finance'
 import { isBudgetMonth } from '@/lib/monthly-budget'
 import Workspace from './workspace'
@@ -19,13 +18,7 @@ export default async function RecurringPage({ searchParams }: {
   const service = typeof query.id === 'string' ? query.id : ''
   const occurrence = typeof query.occurrence === 'string' ? query.occurrence : ''
   return <div className="shell demo-dashboard recurring-shell">
-    <aside className="sidebar">
-      <Link className="brand" href={demo ? '/demo' : '/'}><span aria-hidden="true">₩</span><strong>자산 관리</strong></Link>
-      <nav aria-label="메인 메뉴">{(demo ? demoNavigation : connectedNavigation).map(([href, mark, label]) =>
-        <Link key={href} href={href} aria-current={label === '정기 결제' ? 'page' : undefined}>
-          <span aria-hidden="true">{mark}</span><span>{label}</span>
-        </Link>)}</nav>
-    </aside>
+    <FinanceSidebar demo={demo} current="recurring" />
     <main className="content">{demo ? <DemoSchedule month={month} service={service} /> : <Workspace key={month + '/' + service + '/' + occurrence} month={month}
       initialService={service} initialOccurrence={occurrence} />}</main>
   </div>

@@ -1,9 +1,8 @@
 import '../../dashboard.css'
 import '../investments.css'
 import Workspace from '../workspace'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { connectedNavigation, demoNavigation } from '@/lib/finance-navigation'
+import FinanceSidebar from '../../finance-sidebar'
 
 export const metadata = { title: '투자·외화 | 개인 금융 관리' }
 export default async function Page({
@@ -33,23 +32,7 @@ export default async function Page({
   }
   return (
     <div className="shell demo-dashboard iv-shell">
-      <aside className="sidebar">
-        <Link className="brand" href={demo ? '/demo' : '/'}>
-          <span>₩</span>
-          <strong>자산 관리</strong>
-        </Link>
-        <nav aria-label="메인 메뉴">
-          {(demo ? demoNavigation : connectedNavigation).map(
-            ([href, mark, label]) =>
-              href && (
-                <Link key={href} href={href} aria-current={label === '투자·외화' ? 'page' : undefined}>
-                  <span aria-hidden="true">{mark}</span>
-                  <span>{label}</span>
-                </Link>
-              ),
-          )}
-        </nav>
-      </aside>
+      <FinanceSidebar demo={demo} current="investments" />
       <main className="content">
         <Workspace key={demo ? 'demo' : 'connected'} demo={demo} view={view[0] || 'home'} asset={asset} />
       </main>

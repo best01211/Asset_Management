@@ -1,14 +1,30 @@
-export const connectedNavigation = [
-  ['/card-statements', '▤', '카드 명세서·납부'],
-  ['/', '◫', '금융 현황'], ['/transactions', '≡', '거래'], ['/budgets', '◔', '월별 예산'],
-  ['/recurring-payments', '↻', '정기 결제'], ['/account-balances', '▣', '계좌 잔액'], ['/investments', '↗', '투자·외화'], ['/card-installments', '↗', '카드 할부 계획'],
-  ['/card-benefits', '◇', '카드 혜택'], ['/ledger-summary', '▤', '확정 원장'], ['/monthly-reports', '▤', '결산·보고서'],
-] as const
+// One menu definition for every sidebar. `demo: null` means the screen has no sample mode yet.
+export type NavId =
+  | 'home' | 'transactions' | 'budgets' | 'recurring' | 'accounts' | 'statements' | 'installments'
+  | 'benefits' | 'investments' | 'ledger' | 'reports' | 'settings'
 
-export const demoNavigation = [
-  ['/card-statements?mode=demo', '▤', '카드 명세서·납부'],
-  ['/demo', '◫', '금융 현황'], ['/transactions?mode=demo', '≡', '거래'],
-  ['/demo/budgets', '◔', '예산'], ['/recurring-payments?mode=demo', '↻', '정기 결제'], ['/demo/accounts', '▣', '계좌·카드'],
-  ['/card-benefits?mode=demo', '◇', '카드 혜택'],
-  ['/investments?mode=demo', '↗', '투자·외화'], ['/monthly-reports?mode=demo', '▤', '결산·보고서'],
-] as const
+type NavEntry = { id: NavId; mark: string; label: string; href: string; demo: string | null; demoLabel?: string }
+
+const entries: NavEntry[] = [
+  { id: 'home', mark: '◫', label: '금융 현황', href: '/', demo: '/demo' },
+  { id: 'transactions', mark: '≡', label: '거래', href: '/transactions', demo: '/transactions?mode=demo' },
+  { id: 'budgets', mark: '◔', label: '월별 예산', href: '/budgets', demo: '/demo/budgets' },
+  { id: 'recurring', mark: '↻', label: '정기 결제', href: '/recurring-payments', demo: '/recurring-payments?mode=demo' },
+  { id: 'accounts', mark: '▣', label: '계좌 잔액', href: '/account-balances', demo: '/demo/accounts', demoLabel: '계좌·카드' },
+  { id: 'statements', mark: '▥', label: '카드 명세서·납부', href: '/card-statements', demo: '/card-statements?mode=demo' },
+  { id: 'installments', mark: '◷', label: '카드 할부', href: '/card-installments', demo: null },
+  { id: 'benefits', mark: '◇', label: '카드 혜택', href: '/card-benefits', demo: '/card-benefits?mode=demo' },
+  { id: 'investments', mark: '↗', label: '투자·외화', href: '/investments', demo: '/investments?mode=demo' },
+  { id: 'ledger', mark: '▤', label: '확정 원장', href: '/ledger-summary', demo: '/ledger-summary?mode=demo' },
+  { id: 'reports', mark: '▦', label: '결산·보고서', href: '/monthly-reports', demo: '/monthly-reports?mode=demo' },
+  { id: 'settings', mark: '⚙', label: '설정', href: '/finance-settings', demo: null },
+]
+
+export type NavItem = { id: NavId; mark: string; label: string; href: string }
+
+export function navigation(demo: boolean): NavItem[] {
+  return entries.flatMap((entry) => {
+    const href = demo ? entry.demo : entry.href
+    return href ? [{ id: entry.id, mark: entry.mark, label: (demo && entry.demoLabel) || entry.label, href }] : []
+  })
+}

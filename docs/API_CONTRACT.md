@@ -202,6 +202,11 @@ merchant,amount_minor,occurred_at,payment_method,payment_account_id,category_id
 
 - `action: "register"`는 `request_id`, `effective_from`, `effective_until`(없으면 `null`), `source`, `rate_bps`(7.5%는 750), `prior_spend_minor`, `monthly_cap_minor`(무제한이면 `null`)를 받는다. 같은 요청 ID와 내용을 다시 보내면 저장된 버전을 반환한다.
 - `action: "estimate"`는 `purchase_date`, `eligible_amount_minor`, `prior_eligible_minor`, `used_benefit_minor`를 받는다. 금액은 원 단위 문자열이다. 구매 예정일의 약관 버전과 출처, 예상 혜택, 적용 여부와 남은 월 한도를 반환한다. 혜택 금액은 원 단위로 내림하며 실제 지급·원장과 분리한다.
+  규칙이 둘 이상이거나 실적 구간·제외 업종·건당 최소액·규칙 한도가 있는 약관에는 `422 BENEFIT_TERMS_REQUIRE_WORKSPACE`를 반환한다.
+- `GET /api/card-benefits?view=workspace&month=YYYY-MM`은 원화 신용카드, 지출 카테고리, 모든 약관 버전, 조회 월 13개월 전부터의 카드 결제·환불 행, 최근 3개월 카테고리별 지출, 확정 명세서의 이용 기간과 확인 혜택, 카드사 인정 실적, 원장 시작일을 반환한다. 결제 행의 카테고리는 확정 원장 집계와 같은 보고 분류·환불 배분·역분개 제외 규칙을 따른다. 혜택 계산은 `src/lib/card-benefits.ts`에서 수행하며 결과를 원장에 쓰지 않는다.
+- `action: "terms"`는 `terms` 객체를 받는다. 필드는 `card_id`, `request_id`, `effective_from`, `effective_until`, `source`, `annual_fee`(원 단위 문자열 또는 `null`), `fee_month`(1~12 또는 `null`), `excluded`(제외 카테고리 ID 최대 50개), `tiers`(오름차순 `min_prior`와 월 통합 한도 `cap` 1~5개), `rules`(서로 다른 `label`, `category_ids`(비우면 전 가맹점), `rate_bps`, `min_purchase`, 규칙 월 한도 `cap` 1~10개)다. 새 버전 번호를 반환하며, 같은 요청 ID에 다른 내용을 보내면 409다. 저장한 버전은 수정할 수 없다.
+- `action: "performance"`는 `card_id`, `month`(YYYY-MM), `amount_minor`, `source`를 받아 카드사 인정 실적을 저장한다. `amount_minor: null`은 입력값을 삭제한다. 이 값은 다음 달 실적 구간 판단에만 쓰며 변경 이력은 감사 로그에 남는다.
+- 계산 규칙: 결제일에 유효한 약관을 적용한다. 전월 실적은 카드사 인정 실적이 있으면 그 값, 없으면 제외 업종을 뺀 해당 카드의 원장 결제−환불이다. 원장 시작 전의 달은 산정 보류이며, 1구간 기준액이 0원이면 실적과 무관하게 1구간을 적용한다. 한 결제에는 대상 업종이 맞는 규칙 중 혜택률이 가장 높은 하나를 적용하고, 원 단위 내림 후 규칙 한도와 구간 월 통합 한도를 차례로 적용한다. 환불은 원구매 혜택을 금액 비율로 차감하며 사용한 한도는 되돌리지 않는다.
 
 ### 월말 결산 버전
 

@@ -16,10 +16,53 @@ function validAmount(value: unknown): value is string {
   return typeof value === 'string' && /^(0|[1-9]\d{0,18})$/.test(value) && BigInt(value) <= 9223372036854775807n
 }
 
+const workspaceErrors: Record<string, number> = {
+  BENEFIT_CARD_NOT_FOUND: 404, BENEFIT_CATEGORY_NOT_FOUND: 404, CARD_BENEFIT_REQUEST_CONFLICT: 409,
+}
+
+export async function GET(request: NextRequest) {
+  const month = request.nextUrl.searchParams.get('month')
+  if (request.nextUrl.searchParams.get('view') !== 'workspace' || !month || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)
+    || month < '1901-01' || month > '9998-11') return reply({ error: 'INVALID_INPUT' }, 400)
+  const supabase = await createClient()
+  if (!supabase) return reply({ error: 'SUPABASE_NOT_CONFIGURED' }, 503)
+  const { data: { user }, error: authError } = await supabase.auth.getUser()
+  if (authError || !user) return reply({ error: 'UNAUTHORIZED' }, 401)
+  const { data, error } = await supabase.rpc('card_benefit_workspace', { p_month: month + '-01' })
+  if (error) return reply({ error: 'CARD_BENEFIT_FAILED' }, 500)
+  return reply(data)
+}
+
+async function saveWorkspace(input: Record<string, unknown>) {
+  if (input.action === 'terms') {
+    const terms = input.terms as Record<string, unknown> | null
+    if (!terms || typeof terms !== 'object' || !isUuid(terms.card_id) || !isUuid(terms.request_id)) return reply({ error: 'INVALID_INPUT' }, 400)
+  } else if (!isUuid(input.card_id) || typeof input.month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(input.month)
+    || (input.amount_minor !== null && (!validAmount(input.amount_minor) || typeof input.source !== 'string'
+      || !input.source.trim() || input.source.trim().length > 200))) {
+    return reply({ error: 'INVALID_INPUT' }, 400)
+  }
+  const supabase = await createClient()
+  if (!supabase) return reply({ error: 'SUPABASE_NOT_CONFIGURED' }, 503)
+  const { data: { user }, error: authError } = await supabase.auth.getUser()
+  if (authError || !user) return reply({ error: 'UNAUTHORIZED' }, 401)
+  const { data, error } = input.action === 'terms'
+    ? await supabase.rpc('save_card_benefit_terms', { p: input.terms })
+    : await supabase.rpc('save_card_benefit_performance', {
+      p_card_id: input.card_id, p_month: input.month + '-01', p_amount_minor: input.amount_minor,
+      p_source: input.amount_minor === null ? null : input.source,
+    })
+  if (!error) return reply(input.action === 'terms' ? { version: data } : { saved: true })
+  if (workspaceErrors[error.message]) return reply({ error: error.message }, workspaceErrors[error.message])
+  if (error.code.startsWith('22')) return reply({ error: 'INVALID_INPUT' }, 400)
+  return reply({ error: 'CARD_BENEFIT_FAILED' }, 500)
+}
+
 export async function POST(request: NextRequest) {
   let body: unknown
   try { body = await request.json() } catch { return reply({ error: 'INVALID_JSON' }, 400) }
   const input = body as Record<string, unknown> | null
+  if (input && (input.action === 'terms' || input.action === 'performance')) return saveWorkspace(input)
   if (!input || !isUuid(input.card_id) || (input.category_id !== null && !isUuid(input.category_id))) {
     return reply({ error: 'INVALID_INPUT' }, 400)
   }
@@ -52,6 +95,7 @@ export async function POST(request: NextRequest) {
       p_used_benefit_minor: input.used_benefit_minor,
     })
   if (!error) return reply(input.action === 'register' ? { version: data } : data)
+  if (error.message === 'BENEFIT_TERMS_REQUIRE_WORKSPACE') return reply({ error: error.message }, 422)
   if (['BENEFIT_CARD_NOT_FOUND', 'BENEFIT_CATEGORY_NOT_FOUND', 'BENEFIT_TERMS_NOT_FOUND'].includes(error.message)) {
     return reply({ error: error.message }, 404)
   }

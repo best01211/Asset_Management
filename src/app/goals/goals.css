@@ -1,0 +1,20 @@
+.gl-page .as-bar.gl-warn i { background: #d97706; }
+.gl-page .gl-negative { color: #b42318; }
+.gl-page .as-loans li.gl-achieved { border-color: #12b76a; }
+.gl-page .as-loans li.gl-closed { opacity: .65; }
+.gl-months { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 8px; }
+.gl-months li { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) 7.5rem; gap: 10px; align-items: center; }
+.gl-months b { text-align: right; white-space: nowrap; font-weight: 600; }
+.gl-months small { color: var(--text-secondary); }
+.gl-income { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin: 0 0 12px; }
+.gl-income label { display: grid; gap: 4px; flex: 1 1 14rem; }
+.gl-income [role='alert'] { flex-basis: 100%; margin: 0; }
+.gl-page table th small { display: block; color: var(--text-secondary); font-weight: 400; font-size: .8rem; }
+.gl-page table tbody th { text-align: left; font-weight: 500; }
+.gl-page .gl-subtotal th, .gl-page .gl-subtotal td { font-weight: 700; border-top: 1px solid var(--border); }
+.gl-toggle { display: flex; gap: 16px; border: 0; padding: 0; margin: 0; }
+.gl-toggle legend { color: var(--text-secondary); font-size: .85rem; margin-bottom: 4px; }
+.gl-toggle label { display: flex; gap: 6px; align-items: center; }
+@media (max-width: 760px) {
+  .gl-months li { grid-template-columns: 3.5rem minmax(0, 1fr) 6.5rem; }
+}

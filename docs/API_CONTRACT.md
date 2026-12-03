@@ -234,6 +234,32 @@ merchant,amount_minor,occurred_at,payment_method,payment_account_id,category_id
   - `422`: `REPAYMENT_ACCOUNT_INVALID`, `INTEREST_CATEGORY_INVALID`, `LOAN_PRINCIPAL_EXCEEDS_BALANCE`, `LOAN_PAYMENT_BEFORE_BALANCE`.
 - `loans`와 `loan_payments`는 사용자 본인만 조회할 수 있고 수정·삭제할 수 없다.
 
+### 목표·저축
+
+- `GET /api/goals?month=YYYY-MM`은 `goals_workspace(month)` 결과를 반환한다.
+  - `goals`: 목표마다 `saved_minor`(모은 금액)와 `version`을 포함한다.
+  - `contributions`: 저축·인출 기록.
+  - `accounts`: 사용 중인 원화 예금 계좌와 잔액.
+  - `settings`: `monthly_income_minor`, `version`. 아직 저장한 적이 없으면 `null`이다.
+  - `spending`: 조회 월까지 12개월의 월별 확정 지출. 원장 비용 계정 순증가이며 초기 잔액은 뺀다.
+- `POST /api/goals`의 `action: "create"`는 `goal` 객체를 받는다.
+  - 필드: `request_id`(UUID), `name`, `target_minor`, `target_date`(오늘 이후 또는 `null`), `account_id`(사용 중인 원화 예금 계좌), `initial_minor`(이미 모은 금액 또는 `null`).
+  - 이미 모은 금액은 생성일의 '시작 금액' 기록이 된다.
+- `action: "update"`는 `goal` 객체를 받는다.
+  - 필드: `goal_id`, `expected_version`(문자열), `name`, `target_minor`, `target_date`, `status`(`active`, `achieved`, `closed`).
+  - 저축 계좌는 바꿀 수 없다.
+  - 종료한 목표는 저축 기록을 받지 않고, 계좌 배정과 이름 중복 검사에서 빠진다.
+- `action: "contribute"`는 `goal` 객체를 받는다.
+  - 필드: `request_id`, `goal_id`, `amount_minor`(0이 아닌 정수 문자열, 음수는 인출), `contributed_on`(오늘까지), `note`(200자 이하).
+  - 진행 중인 목표에만 기록할 수 있다. 인출 후 모은 금액은 0원 이상이어야 한다.
+- `action: "settings"`는 `monthly_income_minor`(원 단위 문자열 또는 `null`)와 `expected_version`(처음 0)을 받는다.
+- 목표와 기록은 원장에 분개하지 않는다. 실제 이체는 기존 계좌 이체로 기록한다.
+- 같은 요청 ID에 같은 내용을 보내면 기존 결과를 반환한다. 오류 응답은 다음과 같다.
+  - `409`: `GOAL_REQUEST_CONFLICT`, `GOAL_NAME_TAKEN`, `GOAL_VERSION_CONFLICT`, `SETTINGS_VERSION_CONFLICT`.
+  - `404`: `GOAL_NOT_FOUND`.
+  - `422`: `GOAL_ACCOUNT_INVALID`, `GOAL_NOT_ACTIVE`, `GOAL_WITHDRAWAL_EXCEEDS_SAVED`.
+- 세 테이블은 사용자 본인만 조회할 수 있다. 저축 기록은 수정·삭제할 수 없고, 목표와 설정은 RPC로만 바꾼다.
+
 ### 월말 결산 버전
 
 - `GET /api/monthly-closings?month=YYYY-MM`은 가장 최근에 저장한 결산과 현재 원장 기준 결산을 반환한다. `version`을 지정하면 해당 버전을 현재 값과 비교한다.

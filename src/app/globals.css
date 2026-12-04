@@ -177,22 +177,6 @@ td .budget-form { margin: 0; }
 .chatbot-launcher:hover { background: var(--brand-hover); }
 .chatbot-launcher:focus-visible { outline-color: var(--brand-primary); }
 
-.finance-assistant {
-  position: fixed;
-  inset: auto max(24px, env(safe-area-inset-right)) 92px auto;
-  margin: 0;
-  width: min(360px, calc(100% - 48px));
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 20px;
-  color: var(--text-primary);
-  background: var(--surface);
-}
-.finance-assistant::backdrop { background: #28193426; }
-.finance-assistant-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.finance-assistant p { margin-block: 12px 16px; color: var(--text-secondary); font-size: 14px; }
-.finance-assistant .button { background: var(--brand-primary); gap: 8px; }
-
 .chatbot-logo {
   position: relative;
   display: block;

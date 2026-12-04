@@ -1,46 +1,56 @@
 'use client'
 
+import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
+import AssistantChat from './assistant/chat'
+import './assistant/assistant.css'
 
+const mobileQuery = '(max-width: 760px)'
+const sampleMode = () => location.pathname.startsWith('/demo') || new URLSearchParams(location.search).get('mode') === 'demo'
+
+/** PC opens the assistant in a large window over the current page; phones go to the chat page. */
 export default function AssistantLauncher() {
+  const router = useRouter()
+  const pathname = usePathname()
   const dialog = useRef<HTMLDialogElement>(null)
-  const questionField = useRef<HTMLTextAreaElement>(null)
-  const [question, setQuestion] = useState('')
-  const [copyStatus, setCopyStatus] = useState('')
+  const [session, setSession] = useState<{ demo: boolean } | null>(null)
+  const [draft, setDraft] = useState<{ text: string; at: number } | null>(null)
+
+  function open(text?: string) {
+    const demo = sampleMode()
+    if (window.matchMedia(mobileQuery).matches) {
+      const query = new URLSearchParams({ from: location.pathname + location.search })
+      if (demo) query.set('mode', 'demo')
+      if (text) query.set('q', text)
+      router.push('/assistant?' + query)
+      return
+    }
+    // Keep the open conversation when reopening in the same mode.
+    setSession((current) => current?.demo === demo ? current : { demo })
+    if (text) setDraft({ text, at: Date.now() })
+    if (!dialog.current?.open) dialog.current?.showModal()
+  }
 
   useEffect(() => {
-    const open = (event: Event) => {
+    const listen = (event: Event) => {
       const text: unknown = (event as CustomEvent).detail
-      if (typeof text !== 'string') return
-      setQuestion(text)
-      setCopyStatus('')
-      if (!dialog.current?.open) dialog.current?.showModal()
+      open(typeof text === 'string' ? text : undefined)
     }
-    window.addEventListener('finance-assistant:open', open)
-    return () => window.removeEventListener('finance-assistant:open', open)
-  }, [])
+    window.addEventListener('finance-assistant:open', listen)
+    return () => window.removeEventListener('finance-assistant:open', listen)
+  })
 
+  if (pathname === '/assistant') return null
   return <>
     <button className="chatbot-launcher" type="button" aria-label="AI 금융 비서 열기" aria-haspopup="dialog"
-      aria-controls="finance-assistant" onClick={() => dialog.current?.showModal()}>
+      aria-controls="finance-assistant" onClick={() => open()}>
       <span className="chatbot-logo" aria-hidden="true"><span /></span>
     </button>
-    <dialog ref={dialog} id="finance-assistant" className="finance-assistant" aria-labelledby="finance-assistant-title"
-      onClose={() => { setQuestion(''); setCopyStatus('') }}>
-      <div className="finance-assistant-heading">
-        <h2 id="finance-assistant-title">AI 금융 비서</h2>
-        <button type="button" className="outline" onClick={() => dialog.current?.close()}>닫기</button>
-      </div>
-      {question ? <div className="finance-assistant-context">
-        <p>질문을 복사해 ChatGPT에서 대화를 이어갈 수 있습니다.</p>
-        <label>질문 초안<textarea ref={questionField} rows={5} readOnly value={question} /></label>
-        <button type="button" className="outline" onClick={async () => {
-          try { await navigator.clipboard.writeText(question); setCopyStatus('질문을 복사했습니다.') }
-          catch { questionField.current?.focus(); questionField.current?.select(); setCopyStatus('선택한 질문을 직접 복사해 주세요.') }
-        }}>질문 복사</button>
-        {copyStatus && <p role="status">{copyStatus}</p>}
-      </div> : <p>금융 비서 연결 전입니다. ChatGPT에서 새 대화를 시작할 수 있습니다.</p>}
-      <a className="button" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT 열기 <span aria-hidden="true">↗</span></a>
+    <dialog ref={dialog} id="finance-assistant" className="finance-assistant" aria-label="AI 금융 비서"
+      onClick={(event) => { if (event.target === dialog.current) dialog.current?.close() }}>
+      {session && <AssistantChat key={session.demo ? 'demo' : 'connected'} variant="dialog" demo={session.demo} draft={draft}
+        onNavigate={() => dialog.current?.close()}
+        closeControl={<button type="button" className="outline" onClick={() => dialog.current?.close()} aria-label="AI 금융 비서 닫기">닫기</button>} />}
     </dialog>
   </>
 }

@@ -2,6 +2,7 @@
 export type NavId =
   | 'home' | 'assets' | 'goals' | 'transactions' | 'income' | 'budgets' | 'recurring' | 'accounts' | 'statements' | 'installments'
   | 'benefits' | 'investments' | 'ledger' | 'reports' | 'settings'
+  | 'assistant' // Opened from the floating button, not listed in the menu.
 
 type NavEntry = { id: NavId; mark: string; label: string; href: string; demo: string | null; demoLabel?: string }
 

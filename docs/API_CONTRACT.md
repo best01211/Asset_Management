@@ -282,6 +282,29 @@ merchant,amount_minor,occurred_at,payment_method,payment_account_id,category_id
   - `422`: `INCOME_ACCOUNT_INVALID`, `INCOME_CATEGORY_INVALID`.
 - 네 테이블(`income_records`, `income_reversals`, `recurring_incomes`, `income_category_accounts`)은 사용자 본인만 조회할 수 있다. 수입 기록과 취소는 수정·삭제할 수 없고, 정기 수입은 RPC로만 바꾼다.
 
+### AI 금융 비서
+
+- 도구(지출 집계, 거래 검색, 월간 요약, 목표, 카드 추천)는 브라우저에서 원장 스냅샷으로 실행한다. 서버는 GPT 호출을 중계하고 대화를 저장한다. OpenAI 키는 서버에만 있다.
+- `GET /api/assistant`(로그인 필요)는 `assistant_workspace()` 결과를 반환한다.
+  - `messages`: 최근 40개(오래된 순). 각 항목은 `id`, `request_id`, `role`(`user`·`assistant`), `content`, `cards`, `created_at`.
+  - `asked_today`(한국 시간 기준 오늘 질문 수), `limit`(하루 제한), `configured`(키 설정 여부).
+- `POST /api/assistant`의 `action: "ask"`는 한 라운드를 진행한다.
+  - 필드: `mode`(`demo`면 샘플), `request_id`(UUID, 질문마다 하나), `question`(1~500자), `steps`, `cards`(8개 이하), `categories`(분류 이름 목록), `history`(샘플 모드만, 최근 6개 사용).
+  - `steps`: 이전 라운드의 assistant 도구 호출 메시지와 tool 결과 메시지. 모든 도구 호출에 결과가 있어야 한다.
+  - 응답이 `{ type: "tools", message }`이면 브라우저가 도구를 실행해 `steps`에 붙여 다시 보낸다. 최대 4라운드이며 마지막 라운드는 도구 없이 답한다.
+  - 응답이 `{ type: "answer", answer, saved }`이면 끝이다. 연결 모드는 질문, 답, 카드를 `save_assistant_turn`으로 저장한다.
+  - 카드는 `metrics`, `list`, `progress` 세 종류다. 금액은 정수 문자열이다. 링크는 `/`로 시작하는 앱 내부 경로만 받으며, 형식이 틀린 카드는 거부한다.
+  - 연결 모드의 대화 맥락은 서버에 저장된 최근 6개 메시지다.
+- `action: "clear"`는 본인 대화를 모두 지운다.
+- 오류
+  - `400 INVALID_INPUT`, `401 UNAUTHORIZED`.
+  - `503`: `SUPABASE_NOT_CONFIGURED`, `ASSISTANT_NOT_CONFIGURED`(키 없음).
+  - `403 ASSISTANT_DEMO_DISABLED`: 운영 환경에서 `ASSISTANT_DEMO=on`이 아니면 샘플 모드 질문을 거부한다.
+  - `429 ASSISTANT_DAILY_LIMIT`: 질문의 첫 라운드에서만 센다. 기본 30회, `ASSISTANT_DAILY_LIMIT`로 바꾼다.
+  - `409 ASSISTANT_REQUEST_DONE`: 이미 저장된 요청 ID.
+  - `502 ASSISTANT_UPSTREAM_FAILED`.
+- `assistant_messages`는 사용자 본인만 조회한다. 쓰기는 RPC로만 한다. 사용자별 최근 200개만 남고, 저장과 지우기는 감사 로그에 남는다.
+
 ### 월말 결산 버전
 
 - `GET /api/monthly-closings?month=YYYY-MM`은 가장 최근에 저장한 결산과 현재 원장 기준 결산을 반환한다. `version`을 지정하면 해당 버전을 현재 값과 비교한다.

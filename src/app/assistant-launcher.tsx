@@ -40,7 +40,7 @@ export default function AssistantLauncher() {
     return () => window.removeEventListener('finance-assistant:open', listen)
   })
 
-  if (pathname === '/assistant') return null
+  if (pathname === '/assistant' || pathname === '/login' || pathname.startsWith('/auth/')) return null
   return <>
     <button className="chatbot-launcher" type="button" aria-label="AI 금융 비서 열기" aria-haspopup="dialog"
       aria-controls="finance-assistant" onClick={() => open()}>

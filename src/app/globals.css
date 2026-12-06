@@ -260,6 +260,13 @@ td .budget-form { margin: 0; }
 .sidebar-groups { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; min-height: 0; }
 .sidebar-groups .nav-main, .sidebar-groups .nav-footer, .sidebar-groups .nav-items { display: grid; gap: 2px; }
 .sidebar-groups .nav-footer { padding-top: 10px; border-top: 1px solid #ffffff1f; }
+.sidebar-groups .nav-signout {
+  display: flex; align-items: center; justify-content: flex-start; gap: .75rem; width: 100%;
+  padding: .55rem .6rem; border: 0; border-radius: .45rem; background: none; color: inherit; font: inherit; font-size: .875rem;
+  white-space: nowrap; cursor: pointer; opacity: .75;
+}
+.sidebar-groups .nav-signout:hover, .sidebar-groups .nav-signout:focus-visible { opacity: 1; background: var(--sidebar-active, #23473b); }
+.sidebar-groups .nav-signout > span:first-child { display: grid; place-items: center; width: 1.85rem; flex: none; }
 .sidebar-groups summary {
   display: flex; align-items: center; gap: .75rem; padding: .55rem .6rem; border-radius: .45rem;
   font-size: .875rem; cursor: pointer; list-style: none; white-space: nowrap;

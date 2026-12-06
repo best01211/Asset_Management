@@ -18,6 +18,11 @@ export default function SidebarNav({ demo, current, id, hrefFor }: { demo: boole
           <div className="nav-items">{group.items.map((item) => link(item, true))}</div>
         </details>)}
     </div>
-    {footer.length > 0 && <div className="nav-footer">{footer.map((item) => link(item))}</div>}
+    {(footer.length > 0 || !demo) && <div className="nav-footer">
+      {footer.map((item) => link(item))}
+      {!demo && <form action="/auth/signout" method="post">
+        <button type="submit" className="nav-signout"><span aria-hidden="true">↩</span><span>로그아웃</span></button>
+      </form>}
+    </div>}
   </nav>
 }

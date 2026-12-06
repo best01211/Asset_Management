@@ -1,0 +1,50 @@
+.login-shell {
+  min-height: 100dvh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1.1rem;
+  padding: 2rem;
+  background: var(--page-bg);
+  color: var(--text-primary);
+}
+.login-card {
+  width: min(400px, 100%);
+  display: grid;
+  gap: 1.1rem;
+  padding: 2rem 2rem 1.6rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgb(40 25 52 / .08);
+}
+.login-brand { display: flex; align-items: center; gap: .6rem; color: var(--sidebar-bg); }
+.login-brand > span {
+  display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: .5rem;
+  background: var(--sidebar-bg); color: #fff; font-weight: 800;
+}
+.login-card h1 { font-size: 1.45rem; letter-spacing: -.04em; }
+.login-intro { color: var(--text-secondary); font-size: .9rem; margin-top: -.5rem; }
+.login-form { display: grid; gap: .85rem; }
+.login-form label { display: grid; gap: .35rem; font-size: .88rem; font-weight: 600; color: var(--text-secondary); }
+.login-form input {
+  padding: .65rem .75rem; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); color: var(--text-primary); font-weight: 400;
+}
+.login-form input:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 1px; border-color: transparent; }
+.login-form button[type="submit"] {
+  margin-top: .25rem; padding: .7rem 1rem; border: 0; border-radius: 8px;
+  background: var(--brand-primary); color: #fff; font-weight: 700; cursor: pointer;
+}
+.login-form button[type="submit"]:hover:not(:disabled) { background: var(--brand-hover); }
+.login-form button[type="submit"]:disabled { opacity: .6; cursor: wait; }
+.login-error, .login-notice { padding: .6rem .75rem; border-radius: 8px; font-size: .88rem; }
+.login-error { background: #fbeced; color: var(--negative); }
+.login-notice { background: var(--accent-light); color: var(--budget-hero); }
+.login-links { display: flex; justify-content: space-between; gap: 1rem; }
+.login-links .link {
+  padding: 0; border: 0; background: none; color: var(--brand-primary); font-size: .88rem; cursor: pointer;
+}
+.login-links .link:hover { text-decoration: underline; }
+.login-links .link:only-child { margin: 0 auto; }
+.login-foot { color: var(--text-muted); font-size: .82rem; }

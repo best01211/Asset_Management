@@ -79,7 +79,9 @@ npm run dev
 
 로컬 주소는 `http://localhost:3000`이다. 샘플 화면은 Supabase 환경 변수 없이 실행된다. 실제 데이터 연동 시에는 `.env.example`에 있는 프로젝트 URL과 publishable key를 로컬 `.env.local` 또는 Vercel 환경 변수로 설정한다. Supabase 거래 API는 사용자 인증을 요구한다.
 
-2026-11-25에 서울 리전의 `Asset Management` Supabase 프로젝트에 DB 마이그레이션 23개와 비공개 영수증 버킷 정책을 적용했다. Next.js 웹 배포는 별도 단계다. [Supabase 프로젝트](https://supabase.com/dashboard/project/sricwnlmuigvlbmatnfl) · [Supabase 적용 기록](Work_Update/2026-11-25_Supabase-프로젝트-적용.md) 2026-12-06 기준 저장소의 마이그레이션 40개가 모두 운영에 적용되어 있다. [최근 적용 기록](Work_Update/2026-12-06_부분-구현-기능-완성.md)
+2026-11-25에 서울 리전의 `Asset Management` Supabase 프로젝트에 DB 마이그레이션 23개와 비공개 영수증 버킷 정책을 적용했다. [Supabase 프로젝트](https://supabase.com/dashboard/project/sricwnlmuigvlbmatnfl) · [Supabase 적용 기록](Work_Update/2026-11-25_Supabase-프로젝트-적용.md) 2026-12-06 기준 저장소의 마이그레이션 41개가 모두 운영에 적용되어 있다. [최근 적용 기록](Work_Update/2026-12-06_카드-월간-혜택-보고서.md)
+
+웹은 Vercel 프로젝트 `asset-management`에 배포되며, `main`에 푸시하면 자동으로 다시 배포된다. 운영 주소는 https://asset-management-six-rho.vercel.app 이다. `OPENAI_API_KEY`는 Vercel 대시보드에서 직접 설정한다. [Vercel 배포 기록](Work_Update/2026-12-06_Vercel-웹-배포.md)
 
 [웹 개발 미리보기 작업 기록](Work_Update/2026-11-25_웹-개발-미리보기.md) · [웹 알림 복구 화면 작업 기록](Work_Update/2026-11-25_웹-알림-복구-화면.md) · [연결된 거래 검토 작업 기록](Work_Update/2026-11-25_연결된-거래-검토.md) · [대기 거래 수정 및 일괄 승인 작업 기록](Work_Update/2026-11-25_대기-거래-수정-및-일괄-승인.md)
 

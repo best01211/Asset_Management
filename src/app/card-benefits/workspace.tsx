@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { today as seoulToday } from '@/lib/local-finance'
 import { isBudgetMonth } from '@/lib/monthly-budget'
@@ -24,27 +24,21 @@ import {
 } from '@/lib/card-benefits'
 import { load, savePerformance, saveTerms, setOverseas } from './data'
 import { PerformanceForm, TermsEditor } from './terms-editor'
+import Modal from './modal'
+import MonthlyReport from './monthly-report'
 
-const tabs = ['혜택 현황', '결제 추천', '약관 관리', '연회비·점검'] as const
+const tabs = ['혜택 현황', '결제 추천', '월간 보고서', '약관 관리', '연회비·점검'] as const
 type Tab = (typeof tabs)[number]
 
-function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const el = ref.current
-    el?.showModal()
-    return () => el?.close()
-  }, [])
+function TabNav({ tab, go }: { tab: Tab; go: (tab: Tab) => void }) {
   return (
-    <dialog ref={ref} className="iv-dialog cs-dialog cb-dialog" aria-label={title} onCancel={close}>
-      <header>
-        <h2>{title}</h2>
-        <button className="outline" onClick={close}>
-          닫기
+    <nav className="iv-tabs" aria-label="카드 혜택 메뉴">
+      {tabs.map((t) => (
+        <button key={t} aria-pressed={tab === t} onClick={() => go(t)}>
+          {t}
         </button>
-      </header>
-      {children}
-    </dialog>
+      ))}
+    </nav>
   )
 }
 
@@ -263,7 +257,7 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
         </section>
       ) : (
         <>
-          <section className="iv-summary">
+          {tab !== '월간 보고서' && <><section className="iv-summary">
             <div>
               <span>이번 달 예상 혜택</span>
               <strong>{won(total)}</strong>
@@ -296,14 +290,12 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
               ))}
               {alerts.length > 4 && <small>외 {alerts.length - 4}건</small>}
             </div>
+          )}</>}
+          {tab !== '월간 보고서' && <TabNav tab={tab} go={(t) => navigate({ tab: t })} />}
+          {tab === '월간 보고서' && (
+            <MonthlyReport demo={demo} data={data} date={date} reportMonth={params.get('report')} tabs={<TabNav tab={tab} go={(t) => navigate({ tab: t })} />}
+              onMonth={(m) => navigate({ report: m })} notify={notify} />
           )}
-          <nav className="iv-tabs" aria-label="카드 혜택 메뉴">
-            {tabs.map((t) => (
-              <button key={t} aria-pressed={tab === t} onClick={() => navigate({ tab: t })}>
-                {t}
-              </button>
-            ))}
-          </nav>
 
           {tab === '혜택 현황' && (
             <div className="cs-grid">

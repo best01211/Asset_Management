@@ -9,6 +9,7 @@ import { EditorialHome, RecurringPayments, ReviewPanel, homeWon } from './editor
 import { BudgetSummary, CategorySpending, HomeSource } from './home-summary'
 import SettingsWindow from './settings-window'
 import { HomeFlow } from './home-flow'
+import SidebarNav from './sidebar-nav'
 import { navigation } from '@/lib/finance-navigation'
 import type { NavId } from '@/lib/finance-navigation'
 import './dashboard.css'
@@ -281,12 +282,13 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
             <span aria-hidden="true">{menuOpen ? '‹' : '›'}</span>
           </button>
         </div>
-        <nav id="demo-main-menu" aria-label="메인 메뉴">
+        {menuOpen ? <SidebarNav demo id="demo-main-menu" current={pageNav[page]} hrefFor={(id, href) => id === 'home' && page === 'overview' ? '#overview' : href} />
+        : <nav id="demo-main-menu" aria-label="메인 메뉴">
           {navigation(true).map((item) => <a key={item.id} href={item.id === 'home' && page === 'overview' ? '#overview' : item.href}
             aria-label={item.label} title={item.label} aria-current={pageNav[page] === item.id ? 'page' : undefined}>
             <span aria-hidden="true">{item.mark}</span><span className="nav-label">{item.label}</span>
           </a>)}
-        </nav>
+        </nav>}
       </aside>
       <main>
         {page !== 'overview' && <header className="topbar"><HomeSource source="샘플 데이터" detail="이 브라우저에 저장" /></header>}

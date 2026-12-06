@@ -49,12 +49,16 @@ export function TermsEditor({
   base,
   today,
   onSave,
+  intro,
+  submitLabel = '약관 버전 저장',
 }: {
   data: BenefitWorkspace
   card: string
   base: BenefitTerms | null
   today: string
   onSave: (terms: TermsInput) => Promise<void>
+  intro?: string
+  submitLabel?: string
 }) {
   const [draft, set] = useState<Draft>(() => ({
     card_id: card || data.cards[0]?.id || '',
@@ -95,7 +99,7 @@ export function TermsEditor({
   return (
     <form className="cb-editor" onSubmit={submit}>
       <p>
-        {base ? '버전 ' + base.version + '을 바탕으로 새 버전을 만듭니다. 저장한 버전은 수정되지 않습니다.' : '카드사 상품설명서의 혜택 조건을 입력하세요.'}
+        {intro ?? (base ? '버전 ' + base.version + '을 바탕으로 새 버전을 만듭니다. 저장한 버전은 수정되지 않습니다.' : '카드사 상품설명서의 혜택 조건을 입력하세요.')}
       </p>
       <fieldset className="cs-fields" disabled={busy}>
         <label>
@@ -276,7 +280,7 @@ export function TermsEditor({
       </fieldset>
       {error && <p role="alert">{error}</p>}
       <button type="submit" disabled={busy}>
-        {busy ? '저장 중' : '약관 버전 저장'}
+        {busy ? '저장 중' : submitLabel}
       </button>
     </form>
   )

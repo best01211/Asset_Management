@@ -25,7 +25,7 @@
 .mr-shell th:last-child {
   text-align: right;
 }
-.mr-shell summary {
+.mr-shell main summary {
   cursor: pointer;
   color: var(--brand-primary);
 }

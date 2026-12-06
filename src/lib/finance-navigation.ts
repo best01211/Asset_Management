@@ -32,3 +32,26 @@ export function navigation(demo: boolean): NavItem[] {
     return href ? [{ id: entry.id, mark: entry.mark, label: (demo && entry.demoLabel) || entry.label, href }] : []
   })
 }
+
+// The sidebar shows the menu in a few groups so it stays short; only the group of the open screen is expanded.
+// Account and settings screens sit apart at the bottom.
+const groups: { label: string; mark: string; ids: NavId[] }[] = [
+  { label: '금융 현황', mark: '◫', ids: ['home'] },
+  { label: '거래·수입', mark: '≡', ids: ['transactions', 'income'] },
+  { label: '예산', mark: '◔', ids: ['budgets', 'recurring'] },
+  { label: '자산', mark: '⊞', ids: ['assets', 'goals', 'investments'] },
+  { label: '카드', mark: '▥', ids: ['statements', 'installments', 'benefits'] },
+  { label: '보고서', mark: '▦', ids: ['reports', 'ledger'] },
+]
+const footer: NavId[] = ['accounts', 'settings']
+
+export type NavGroup = { label: string; mark: string; items: NavItem[] }
+
+export function navigationGroups(demo: boolean): { groups: NavGroup[]; footer: NavItem[] } {
+  const items = new Map(navigation(demo).map((item) => [item.id, item]))
+  const pick = (ids: NavId[]) => ids.flatMap((id) => items.get(id) ?? [])
+  return {
+    groups: groups.map((group) => ({ label: group.label, mark: group.mark, items: pick(group.ids) })).filter((group) => group.items.length),
+    footer: pick(footer),
+  }
+}

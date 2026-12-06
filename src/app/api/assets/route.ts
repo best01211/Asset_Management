@@ -58,18 +58,22 @@ export async function GET(request: NextRequest) {
 
 const statuses: Record<string, number> = {
   LOAN_REQUEST_CONFLICT: 409, LOAN_NAME_TAKEN: 409, LOAN_NOT_FOUND: 404, REPAYMENT_ACCOUNT_INVALID: 422, INTEREST_CATEGORY_INVALID: 422,
-  LOAN_PRINCIPAL_EXCEEDS_BALANCE: 422, LOAN_PAYMENT_BEFORE_BALANCE: 422, INVALID_INPUT: 400,
+  LOAN_PRINCIPAL_EXCEEDS_BALANCE: 422, LOAN_PAYMENT_BEFORE_BALANCE: 422, LOAN_GRACE_TOO_LONG: 422, LOAN_RATE_CHANGE_INVALID: 422,
+  LOAN_CONDITIONS_VERSION_CONFLICT: 409, INVALID_INPUT: 400,
 }
+const rpcs = { loan: 'register_loan', payment: 'record_loan_payment', conditions: 'save_loan_conditions' } as const
 
 export async function POST(request: NextRequest) {
   let input: Record<string, unknown>
   try { input = await request.json() } catch { return reply({ error: 'INVALID_INPUT' }, 400) }
-  const body = input?.[input?.action === 'loan' ? 'loan' : 'payment'] as Record<string, unknown> | undefined
-  if ((input?.action !== 'loan' && input?.action !== 'payment') || !body || typeof body !== 'object' || !isUuid(body.request_id)
-    || (input.action === 'payment' && !isUuid(body.loan_id))) return reply({ error: 'INVALID_INPUT' }, 400)
+  const action = input?.action
+  if (action !== 'loan' && action !== 'payment' && action !== 'conditions') return reply({ error: 'INVALID_INPUT' }, 400)
+  const body = input[action] as Record<string, unknown> | undefined
+  if (!body || typeof body !== 'object' || (action !== 'conditions' && !isUuid(body.request_id))
+    || (action !== 'loan' && !isUuid(body.loan_id))) return reply({ error: 'INVALID_INPUT' }, 400)
   const { supabase, response } = await session()
   if (!supabase) return response
-  const { data, error } = await supabase.rpc(input.action === 'loan' ? 'register_loan' : 'record_loan_payment', { p: body })
+  const { data, error } = await supabase.rpc(rpcs[action], { p: body })
   if (error) {
     const code = Object.keys(statuses).find((key) => error.message.includes(key))
     return reply({ error: code ?? 'ASSET_SAVE_FAILED' }, code ? statuses[code] : 500)

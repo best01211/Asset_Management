@@ -1,18 +1,23 @@
 // Income receipts and recurring incomes: monthly totals, the recent average, and what is still expected.
 // Amounts are KRW bigint (strings on the wire). Days are Seoul calendar days (YYYY-MM-DD), months YYYY-MM.
 
-export type IncomeCategory = { id: string; name: string; group: string }
+/** `investment_only`: the catalog's 배당금, kept for the investment screen so a dividend is never counted twice. */
+export type IncomeCategory = { id: string; name: string; group: string; investment_only?: boolean }
 export type IncomeAccount = { id: string; name: string }
 export type IncomeRecord = {
   id: string; category_id: string; account_id: string; amount_minor: string; received_at: string
   payer: string; memo: string; recurring_id: string | null; recurring_month: string | null
   reversed: boolean; reversal_reason: string | null
+  /** Set on a dividend read from the investment book: shown and counted here, managed on the investment screen. */
+  investment?: { account: string; name: string }
 }
 export type RecurringIncome = {
   id: string; name: string; category_id: string; account_id: string; amount_minor: string
   day_of_month: number; starts_on: string; active: boolean; version: number
 }
 export type IncomeMonth = { month: string; amount: bigint; count: number }
+
+export const dividendCategoryId = 'investment-dividend'
 
 const monthIndex = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1
 export function addMonths(month: string, offset: number) {

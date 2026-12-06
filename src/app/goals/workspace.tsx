@@ -100,8 +100,14 @@ function GoalForm({ data, demo, today, goal, done }: { data: GoalData; demo: boo
   )
 }
 
-function ContributionForm({ goal, demo, today, suggested, done }: { goal: Goal; demo: boolean; today: string; suggested: bigint | null; done: (message: string) => void }) {
+function ContributionForm({ goal, accounts, demo, today, suggested, done }: {
+  goal: Goal; accounts: GoalData['accounts']; demo: boolean; today: string; suggested: bigint | null; done: (message: string) => void
+}) {
+  // The money really moves between the goal's account and another account; '' records the earmark only.
+  const others = accounts.filter((a) => a.id !== goal.account_id)
+  const goalAccount = accounts.find((a) => a.id === goal.account_id)?.name ?? '목표 계좌'
   const [direction, setDirection] = useState<'in' | 'out'>('in')
+  const [partner, setPartner] = useState(others[0]?.id ?? '')
   const [amount, setAmount] = useState(suggested && suggested > 0n ? suggested.toString() : '')
   const [day, setDay] = useState(today)
   const [note, setNote] = useState('')
@@ -109,6 +115,7 @@ function ContributionForm({ goal, demo, today, suggested, done }: { goal: Goal; 
   const [busy, setBusy] = useState(false)
   const request = useRef(crypto.randomUUID())
   const change = <T,>(setter: (v: T) => void) => (value: T) => { request.current = crypto.randomUUID(); setError(''); setter(value) }
+  const partnerName = others.find((a) => a.id === partner)?.name ?? ''
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     if (!/^[1-9]\d{0,15}$/.test(amount)) return setError('금액을 1원 이상 입력해 주세요.')
@@ -116,8 +123,9 @@ function ContributionForm({ goal, demo, today, suggested, done }: { goal: Goal; 
     if (!day || day > today) return setError('날짜는 오늘까지 입력할 수 있습니다.')
     setBusy(true)
     try {
-      await recordContribution(demo, { goal_id: goal.id, amount_minor: (direction === 'out' ? '-' : '') + amount, contributed_on: day, note }, request.current)
-      done(goal.name + (direction === 'in' ? '에 ' + won(BigInt(amount)) + '을 모았습니다.' : '에서 ' + won(BigInt(amount)) + '을 꺼냈습니다.'))
+      await recordContribution(demo, { goal_id: goal.id, amount_minor: (direction === 'out' ? '-' : '') + amount, contributed_on: day, note, transfer_account_id: partner }, request.current)
+      const moved = partner ? ' ' + (direction === 'in' ? partnerName + ' → ' + goalAccount : goalAccount + ' → ' + partnerName) + ' 이체도 원장에 기록했습니다.' : ''
+      done(goal.name + (direction === 'in' ? '에 ' + won(BigInt(amount)) + '을 모았습니다.' : '에서 ' + won(BigInt(amount)) + '을 꺼냈습니다.') + moved)
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -134,6 +142,15 @@ function ContributionForm({ goal, demo, today, suggested, done }: { goal: Goal; 
       </fieldset>
       <label>금액 (원)<input inputMode="numeric" required value={amount} onChange={(e) => change(setAmount)(digits(e.target.value))} /></label>
       <label>날짜<input type="date" required max={today} value={day} onChange={(e) => change(setDay)(e.target.value)} /></label>
+      <label className="as-wide">{direction === 'in' ? '출금 계좌' : '입금 계좌'}
+        <select value={partner} onChange={(e) => change(setPartner)(e.target.value)}>
+          {others.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          <option value="">이체 없이 기록만 (이미 옮긴 돈)</option>
+        </select>
+      </label>
+      <p className="as-hint as-wide">{partner
+        ? (direction === 'in' ? partnerName + '에서 ' + goalAccount : goalAccount + '에서 ' + partnerName) + '(으)로 옮기는 이체가 원장에 함께 기록됩니다.'
+        : '원장에는 아무것도 기록하지 않고, ' + goalAccount + '의 돈 중 이 목표 몫만 표시합니다.'}</p>
       <label className="as-wide">메모 (선택)<input maxLength={200} value={note} onChange={(e) => change(setNote)(e.target.value)} /></label>
       {error && <p role="alert">{error}</p>}
       <button type="submit" disabled={busy}>{busy ? '저장 중' : direction === 'in' ? '저축 기록' : '인출 기록'}</button>
@@ -341,7 +358,8 @@ export default function Goals({ demo }: { demo: boolean }) {
                       <ul className="summary-list">
                         {records.map((c) => (
                           <li key={c.id}>
-                            <div><strong>{c.contributed_on}</strong><small>{c.note || (BigInt(c.amount_minor) > 0n ? '저축' : '인출')}</small></div>
+                            <div><strong>{c.contributed_on}</strong><small>{[c.note || (BigInt(c.amount_minor) > 0n ? '저축' : '인출'),
+                              c.transfer_account_id && (BigInt(c.amount_minor) > 0n ? accountName(c.transfer_account_id) + '에서 이체' : accountName(c.transfer_account_id) + '(으)로 이체')].filter(Boolean).join(' · ')}</small></div>
                             <strong className={BigInt(c.amount_minor) < 0n ? 'gl-negative' : undefined}>{signed(BigInt(c.amount_minor))}</strong>
                           </li>
                         ))}
@@ -410,7 +428,7 @@ export default function Goals({ demo }: { demo: boolean }) {
       {dialog?.kind === 'goal' && data && <Modal title={dialog.goal ? dialog.goal.name + ' 수정' : '목표 만들기'} close={() => setDialog(null)}><GoalForm data={data} demo={demo} today={today} goal={dialog.goal} done={done} /></Modal>}
       {dialog?.kind === 'contribute' && data && (
         <Modal title={dialog.goal.name + ' 저축 기록'} close={() => setDialog(null)}>
-          <ContributionForm goal={dialog.goal} demo={demo} today={today} suggested={progress.get(dialog.goal.id)?.required ?? null} done={done} />
+          <ContributionForm goal={dialog.goal} accounts={data.accounts} demo={demo} today={today} suggested={progress.get(dialog.goal.id)?.required ?? null} done={done} />
         </Modal>
       )}
     </div>

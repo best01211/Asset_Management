@@ -16,7 +16,7 @@ const entries: NavEntry[] = [
   { id: 'recurring', mark: '↻', label: '정기 결제', href: '/recurring-payments', demo: '/recurring-payments?mode=demo' },
   { id: 'accounts', mark: '▣', label: '계좌 잔액', href: '/account-balances', demo: '/demo/accounts', demoLabel: '계좌·카드' },
   { id: 'statements', mark: '▥', label: '카드 명세서·납부', href: '/card-statements', demo: '/card-statements?mode=demo' },
-  { id: 'installments', mark: '◷', label: '카드 할부', href: '/card-installments', demo: null },
+  { id: 'installments', mark: '◷', label: '카드 할부', href: '/card-installments', demo: '/card-installments?mode=demo' },
   { id: 'benefits', mark: '◇', label: '카드 혜택', href: '/card-benefits', demo: '/card-benefits?mode=demo' },
   { id: 'investments', mark: '↗', label: '투자·외화', href: '/investments', demo: '/investments?mode=demo' },
   { id: 'ledger', mark: '▤', label: '확정 원장', href: '/ledger-summary', demo: '/ledger-summary?mode=demo' },

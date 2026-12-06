@@ -6,10 +6,10 @@ import { today as seoulToday } from '@/lib/local-finance'
 import { isBudgetMonth } from '@/lib/monthly-budget'
 import {
   benefitBook,
+  benefitText,
   categoryGuide,
   lifecycle,
   monthOffset,
-  rate,
   reasonText,
   recommend,
   statementCheck,
@@ -22,7 +22,7 @@ import {
   type Performance,
   type Recommendation,
 } from '@/lib/card-benefits'
-import { load, savePerformance, saveTerms } from './data'
+import { load, savePerformance, saveTerms, setOverseas } from './data'
 import { PerformanceForm, TermsEditor } from './terms-editor'
 
 const tabs = ['혜택 현황', '결제 추천', '약관 관리', '연회비·점검'] as const
@@ -85,11 +85,17 @@ function rulesSummary(t: BenefitTerms, name: (id: string) => string) {
       (r) =>
         r.label +
         ' ' +
-        rate(r.rate_bps) +
+        benefitText(r.rate_bps, r.flat) +
         ' (' +
         (r.category_ids.length ? r.category_ids.map(name).join('·') : '전 가맹점') +
         (BigInt(r.min_purchase) > 0n ? ', 건당 ' + won(r.min_purchase) + ' 이상' : '') +
-        (r.cap ? ', 월 ' + won(r.cap) : '') +
+        (r.tier_caps
+          ? ', 월 ' + r.tier_caps.map((c, i) => i + 1 + '구간 ' + (c ? won(c) : '무제한')).join('·')
+          : r.cap
+            ? ', 월 ' + won(r.cap)
+            : '') +
+        (r.exclude_installment ? ', 할부 제외' : '') +
+        (r.exclude_overseas ? ', 해외 제외' : '') +
         ')',
     )
     .join(' / ')
@@ -99,7 +105,7 @@ const tiersSummary = (t: BenefitTerms) =>
 
 function explain(r: Recommendation) {
   if (r.reason === 'eligible')
-    return r.rule + ' ' + rate(r.rate_bps) + (r.remaining !== null ? ' · 결제 후 남은 한도 ' + won(r.remaining - r.benefit) : '')
+    return r.rule + ' ' + benefitText(r.rate_bps, r.flat) + (r.remaining !== null ? ' · 결제 후 남은 한도 ' + won(r.remaining - r.benefit) : '')
   if (r.reason === 'min_purchase') return r.rule + ' 건당 최소 결제액 미달'
   return reasonText[r.reason]
 }
@@ -114,7 +120,13 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
   const [refresh, bump] = useState(0)
   const [dialog, open] = useState<null | { kind: 'terms'; card: string; base: BenefitTerms | null } | { kind: 'performance'; card: string }>(null)
   const [notice, notify] = useState('')
-  const [query, setQuery] = useState<{ category: string; amount: string; date: string }>({ category: '', amount: '', date })
+  const [query, setQuery] = useState<{ category: string; amount: string; date: string; installment: boolean; overseas: boolean }>({
+    category: '',
+    amount: '',
+    date,
+    installment: false,
+    overseas: false,
+  })
   const [asked, ask] = useState<typeof query | null>(null)
   const data = result?.month === month ? result.data : undefined
   const reload = useCallback(() => bump((n) => n + 1), [])
@@ -165,7 +177,11 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
   const picks = useMemo(
     () =>
       data && asked && /^[1-9]\d{0,11}$/.test(asked.amount)
-        ? recommend(data, { category_id: asked.category || null, amount: BigInt(asked.amount), date: asked.date }, date)
+        ? recommend(
+            data,
+            { category_id: asked.category || null, amount: BigInt(asked.amount), date: asked.date, installment: asked.installment, overseas: asked.overseas },
+            date,
+          )
         : null,
     [data, asked, date],
   )
@@ -388,13 +404,29 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
                                 </Link>
                                 <small>
                                   {e.line.date} · {e.line.category_id ? name(e.line.category_id) : '미분류'}
+                                  {e.line.installment && ' · 할부'}
+                                  {e.line.overseas && ' · 해외'}
                                 </small>
+                                {BigInt(e.line.amount) > 0n && (
+                                  <button
+                                    type="button"
+                                    className="cb-mark"
+                                    aria-pressed={!!e.line.overseas}
+                                    onClick={() =>
+                                      setOverseas(demo, e.line.tx, !e.line.overseas)
+                                        .then(() => done(e.line.merchant + (e.line.overseas ? ' 해외 결제 표시를 해제했습니다.' : '을 해외 결제로 표시했습니다.')))
+                                        .catch((err) => fail(err.message))
+                                    }
+                                  >
+                                    {e.line.overseas ? '해외 표시 해제' : '해외 결제로 표시'}
+                                  </button>
+                                )}
                               </td>
                               <td>{won(e.line.amount)}</td>
                               <td>
                                 {won(e.benefit)}
                                 <small>
-                                  {e.reason === 'eligible' ? e.rule + ' ' + rate(e.rate_bps) + (e.capped ? ' · 한도 적용' : '') : reasonText[e.reason]}
+                                  {e.reason === 'eligible' ? e.rule + ' ' + benefitText(e.rate_bps, e.flat) + (e.capped ? ' · 한도 적용' : '') : reasonText[e.reason]}
                                 </small>
                               </td>
                             </tr>
@@ -443,6 +475,16 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
                     결제 예정일
                     <input type="date" required value={query.date} onChange={(e) => setQuery({ ...query, date: e.target.value })} />
                   </label>
+                  <div className="cb-checks">
+                    <label>
+                      <input type="checkbox" checked={query.installment} onChange={(e) => setQuery({ ...query, installment: e.target.checked })} />
+                      할부 결제
+                    </label>
+                    <label>
+                      <input type="checkbox" checked={query.overseas} onChange={(e) => setQuery({ ...query, overseas: e.target.checked })} />
+                      해외 결제
+                    </label>
+                  </div>
                   <button type="submit">보유 카드 비교</button>
                 </form>
                 {picks && (
@@ -492,7 +534,7 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
                             </td>
                             <td>
                               {g.best ? g.best.card.name : '해당 카드 없음'}
-                              {g.best && <small>{rate(g.best.rate_bps) + (g.options.length > 1 ? ' · 대안 ' + g.options[1].card.name : '')}</small>}
+                              {g.best && <small>{benefitText(g.best.rate_bps, g.best.flat) + (g.options.length > 1 ? ' · 대안 ' + g.options[1].card.name : '')}</small>}
                             </td>
                             <td>
                               {g.best ? won(g.best.estimate) : '—'}
@@ -515,7 +557,7 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
                           ' 보유 카드 혜택 비교. ' +
                           view.guide
                             .slice(0, 3)
-                            .map((g) => g.category.name + ' 월 ' + won(g.average) + ' → ' + (g.best ? g.best.card.name + ' ' + rate(g.best.rate_bps) : '혜택 카드 없음'))
+                            .map((g) => g.category.name + ' 월 ' + won(g.average) + ' → ' + (g.best ? g.best.card.name + ' ' + benefitText(g.best.rate_bps, g.best.flat) : '혜택 카드 없음'))
                             .join(', ') +
                           '. 보유 카드 안에서 결제 배분을 설명해 주세요.',
                       }),

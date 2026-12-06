@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { addMonths, cashFlow, dueDate, levelPayment, loanFlows, loanSummary, monthInterest, netWorth, nextInstallment, rateUnits, schedule, validateLoan, won } from '../src/lib/assets.ts'
+import { addMonths, cashFlow, dueDate, levelPayment, loanFlows, loanSummary, monthInterest, netWorth, nextInstallment, prepaidPrincipal, prepaymentFee, rateOn, rateUnits, schedule, validateLoan, won } from '../src/lib/assets.ts'
 
 const loan = {
   id: 'L', account_id: 'A', name: '신용대출', lender: '은행', original_principal_minor: '12000000', annual_rate: '4.5',
@@ -109,5 +109,38 @@ assert.match(validateLoan({ ...input, annual_rate: '3.123456' }, '2024-03-01'), 
 assert.match(validateLoan({ ...input, balance_at: '2023-12-31' }, '2024-03-01'), /기준일/)
 assert.match(validateLoan({ ...input, term_months: '601' }, '2024-03-01'), /600/)
 assert.equal(won(-1234567n), '-1,234,567원')
+
+// Grace months pay interest only; the principal is then spread over the months left.
+const graced = schedule({ ...loan, grace_months: 6 }, [], '2024-02-01')
+assert.equal(graced.length, 24)
+assert.ok(graced.slice(0, 6).every((row) => row.principal === 0n && row.interest === 37500n))
+assert.equal(graced[6].total, levelPayment(10000000n, 45000n, 18))
+assert.equal(graced.at(-1).balance, 0n)
+const gracedEven = schedule({ ...loan, method: 'equal_principal', grace_months: 4 }, [], '2024-02-01')
+assert.equal(gracedEven[3].principal, 0n)
+assert.equal(gracedEven[4].principal, 10000000n / 20n)
+
+// A rate change applies from its day and re-levels the payment from the balance at that point.
+const variable = { ...loan, rate_changes: [{ effective_on: '2024-07-01', annual_rate: '6' }] }
+assert.equal(rateOn(variable, '2024-06-30'), '4.5')
+assert.equal(rateOn(variable, '2024-07-31'), '6')
+const reset = schedule(variable, [], '2024-02-01')
+assert.equal(reset[4].total, levelPayment(10000000n, 45000n, 24))
+assert.equal(reset[5].interest, monthInterest(reset[4].balance, 60000n))
+assert.equal(reset[5].total, levelPayment(reset[4].balance, 60000n, 19))
+assert.equal(reset.at(-1).balance, 0n)
+assert.deepEqual(schedule({ ...loan, rate_changes: [] }, [], '2024-02-01'), schedule(loan, [], '2024-02-01'))
+
+// Prepayment fee slides to 0 over the fee period: 1.2% for 36 months from 2024-01-31.
+const feeLoan = { ...loan, prepayment_fee_rate: '1.2', prepayment_fee_months: 36 }
+assert.deepEqual(prepaymentFee(feeLoan, 1000000n, '2024-01-31'), { fee: 12000n, until: '2027-01-31' })
+const halfway = prepaymentFee(feeLoan, 1000000n, '2025-07-31').fee
+assert.ok(halfway > 5900n && halfway < 6100n, String(halfway))
+assert.equal(prepaymentFee(feeLoan, 1000000n, '2027-01-31').fee, 0n)
+assert.equal(prepaymentFee(loan, 1000000n, '2024-06-01').fee, 0n)
+const unchanged = schedule(loan, [], '2024-02-01')
+assert.equal(prepaidPrincipal(unchanged, 1, unchanged[0].principal + 500000n), 500000n)
+assert.equal(prepaidPrincipal(unchanged, 1, unchanged[0].principal), 0n)
+assert.equal(prepaidPrincipal(unchanged, null, 300000n), 300000n)
 
 console.log('assets math ok')

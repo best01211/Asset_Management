@@ -6,7 +6,11 @@ export type Goal = {
   id: string; name: string; target_minor: string; target_date: string | null; account_id: string
   status: GoalStatus; version: number; created_on: string; saved_minor: string
 }
-export type Contribution = { id: string; goal_id: string; amount_minor: string; contributed_on: string; note: string }
+/** `transfer_account_id` is the other account of the ledger transfer posted with it: the source when saving, the destination when withdrawing. */
+export type Contribution = {
+  id: string; goal_id: string; amount_minor: string; contributed_on: string; note: string
+  transfer_id?: string | null; transfer_account_id?: string | null
+}
 export type SavingsAccount = { id: string; name: string; balance_minor: string | null }
 export type SpendingMonth = { month: string; amount_minor: string }
 

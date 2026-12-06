@@ -21,7 +21,15 @@ export type Loan = {
   opening_minor: string
   opening_at: string
   balance_minor: string | null
+  /** Conditions saved apart from the loan (absent = none): interest-only months, prepayment fee, rate changes. */
+  grace_months?: number
+  prepayment_fee_rate?: string
+  prepayment_fee_months?: number
+  rate_changes?: RateChange[]
+  conditions_version?: number
 }
+/** From `effective_on` on, the loan charges `annual_rate` (percent). */
+export type RateChange = { effective_on: string; annual_rate: string }
 export type LoanPayment = {
   id: string
   loan_id: string
@@ -81,32 +89,74 @@ export function nextInstallment(loan: Loan, payments: LoanPayment[]) {
   return Math.max(numbered, dated)
 }
 
-/** Remaining schedule from the current balance. Past due dates that are still unpaid are flagged as overdue. */
+/** The annual rate charged for the period ending on `due`: the latest change on or before that day, else the loan's rate. */
+export function rateOn(loan: Pick<Loan, 'annual_rate' | 'rate_changes'>, due: string) {
+  const change = (loan.rate_changes ?? []).filter((c) => c.effective_on <= due).sort((a, b) => a.effective_on.localeCompare(b.effective_on)).at(-1)
+  return change?.annual_rate ?? loan.annual_rate
+}
+
+/**
+ * Remaining schedule from the current balance. Past due dates that are still unpaid are flagged as overdue.
+ * Grace months pay interest only; repayment then spreads over the months left. A rate change re-levels the payment
+ * from the balance at that point, as banks do on a reset.
+ */
 export function schedule(loan: Loan, payments: LoanPayment[], today: string): Installment[] {
-  const units = rateUnits(loan.annual_rate)
   let balance = BigInt(loan.balance_minor ?? loan.opening_minor)
-  if (units === null || balance <= 0n) return []
+  if (rateUnits(loan.annual_rate) === null || balance <= 0n) return []
+  const grace = loan.grace_months ?? 0
   const first = nextInstallment(loan, payments)
   const left = loan.term_months - first + 1
   const rows: Installment[] = []
   // A loan past its term is shown as one overdue repayment of the rest.
   const count = Math.max(left, 1)
-  const level = loan.method === 'equal_payment' ? levelPayment(balance, units, count) : 0n
-  const even = loan.method === 'equal_principal' ? balance / BigInt(count) : 0n
+  let level = 0n, even = 0n, levelRate: bigint | null = null
   for (let i = 0; i < count; i++) {
     const number = Math.min(first + i, loan.term_months)
+    const due = dueDate(loan, number)
+    const units = rateUnits(rateOn(loan, due)) ?? 0n
     const interest = monthInterest(balance, units)
     const last = i === count - 1
+    const amortizing = loan.term_months - Math.max(number, grace + 1) + 1
+    if (number > grace && levelRate !== units) {
+      // First repaying month, or the rate changed: set the payment for the months that remain.
+      if (loan.method === 'equal_payment') level = levelPayment(balance, units, amortizing)
+      if (loan.method === 'equal_principal' && levelRate === null) even = balance / BigInt(amortizing)
+      levelRate = units
+    }
     let principal = last ? balance
-      : loan.method === 'equal_payment' ? level - interest
-        : loan.method === 'equal_principal' ? even : 0n
+      : number <= grace ? 0n
+        : loan.method === 'equal_payment' ? level - interest
+          : loan.method === 'equal_principal' ? even : 0n
     if (principal < 0n) principal = 0n
     if (principal > balance) principal = balance
     balance -= principal
-    const due = dueDate(loan, number)
     rows.push({ number, due, principal, interest, total: principal + interest, balance, overdue: due < today })
   }
   return rows
+}
+
+const dayNumber = (day: string) => Date.parse(day + 'T00:00:00Z') / 86400000
+/**
+ * Prepayment fee estimate, the common Korean sliding formula:
+ * prepaid × fee rate × (days left in the fee period ÷ days of the fee period). The period runs `prepayment_fee_months`
+ * from the start date; after it the fee is 0. Won fractions are cut off.
+ */
+export function prepaymentFee(loan: Pick<Loan, 'start_date' | 'prepayment_fee_rate' | 'prepayment_fee_months'>, prepaid: bigint, on: string) {
+  const units = rateUnits(loan.prepayment_fee_rate ?? '0') ?? 0n
+  const months = loan.prepayment_fee_months ?? 0
+  if (!units || !months || prepaid <= 0n) return { fee: 0n, until: null as string | null }
+  const endMonth = addMonths(loan.start_date.slice(0, 7), months)
+  const until = endMonth + '-' + pad(Math.min(Number(loan.start_date.slice(8)), lastDay(endMonth)))
+  const total = BigInt(Math.round(dayNumber(until) - dayNumber(loan.start_date)))
+  const left = BigInt(Math.max(0, Math.round(dayNumber(until) - dayNumber(on))))
+  if (left === 0n || total <= 0n) return { fee: 0n, until }
+  return { fee: prepaid * units * left / (100n * 10000n * total), until }
+}
+
+/** Principal paid beyond the scheduled principal of the installment it settles (all of it when not tied to one). */
+export function prepaidPrincipal(rows: Installment[], installment: number | null, principal: bigint) {
+  const scheduled = installment === null ? 0n : rows.find((row) => row.number === installment)?.principal ?? 0n
+  return principal > scheduled ? principal - scheduled : 0n
 }
 
 export function loanSummary(loan: Loan, payments: LoanPayment[], today: string) {

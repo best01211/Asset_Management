@@ -72,6 +72,9 @@ export function sampleBook(): Book {
     rate: '1400',
   })
   add('2025-01-07', { kind: 'deposit', currency: 'JPY', account: 'wallet', gross: '80000', rate: '9.1' })
+  // A dividend on the 1st of this month (Seoul), the month the sample ledger starts, so the income screen has one to show.
+  const month = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit' }).format(new Date())
+  add(month + '-01', { kind: 'dividend', symbol: '005930', name: '삼성전자', exchange: 'KRX', category: 'domestic', gross: '25270', tax: '3891' })
   return {
     accounts,
     events,

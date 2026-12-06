@@ -228,3 +228,30 @@ td .budget-form { margin: 0; }
   .compact .brand strong { display: inline; }
   .detail-grid, .recovery-workspace, .connected-review { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Shared page frame: the same header and headline numbers on every screen (matches the investments-style pages). */
+.page-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.page-header > div:first-child { display: grid; gap: 2px; min-width: 0; }
+.page-header small { color: var(--text-secondary); font-size: 13px; }
+.page-header h1 { margin: 0; font-size: clamp(28px, 3vw, 40px); letter-spacing: -.045em; }
+.page-header-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.summary-strip {
+  display: grid;
+  grid-template-columns: 1.8fr repeat(auto-fit, minmax(0, 1fr));
+  grid-auto-flow: column;
+  align-items: center;
+  margin-bottom: 18px;
+  padding: 24px 16px;
+  border-block: 1px solid var(--border);
+  background: var(--surface);
+}
+.summary-strip > div { display: grid; gap: 3px; min-width: 0; padding: 0 20px; border-left: 1px solid var(--border); }
+.summary-strip > div:first-child { border: 0; }
+.summary-strip span, .summary-strip small { color: var(--text-secondary); font-size: 13px; }
+.summary-strip strong { font-size: 18px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.summary-strip > div:first-child strong { font-size: clamp(30px, 3vw, 48px); letter-spacing: -.06em; color: var(--budget-hero); }
+@media (max-width: 760px) {
+  .summary-strip { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 0; padding: 18px 4px; }
+  .summary-strip > div:first-child { grid-column: 1 / -1; }
+  .summary-strip > div:nth-child(2) { border: 0; }
+}

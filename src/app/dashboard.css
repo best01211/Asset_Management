@@ -267,3 +267,27 @@ a.home-review-status { margin-top: 8px; }
 .legacy-actions { flex-wrap: wrap; }
 .legacy-links { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: -.35rem 0 1rem; font-size: .9rem; }
 .legacy-links a { font-weight: 700; text-underline-offset: .2rem; }
+
+.home-flow {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; min-width: 0;
+  padding: 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+}
+.home-flow-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.home-flow-part { min-width: 0; }
+.home-flow-part + .home-flow-part { border-inline-start: 1px solid var(--border); padding-inline-start: 28px; }
+.home-flow h3 { font-size: 16px; font-weight: 600; }
+.home-flow-value { margin-top: 12px; font-size: 28px; line-height: 1.2; font-weight: 600; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.home-flow-expected { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 14px; color: var(--text-secondary); }
+.home-flow-expected strong { color: var(--text-primary); margin-inline-start: 4px; }
+.home-flow-expected small { display: block; font-size: 12px; margin-top: 2px; }
+.home-goal-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 12px; }
+.home-goal-list li { display: grid; gap: 5px; font-size: 14px; }
+.home-goal-row { display: flex; justify-content: space-between; gap: 8px; }
+.home-goal-row strong { font-weight: 600; overflow-wrap: anywhere; }
+.home-goal-row span { color: var(--text-secondary); font-size: 13px; font-weight: 600; }
+.home-goal-list small { color: var(--text-secondary); font-size: 12px; }
+.home-goal-list small[data-state=behind], .home-goal-list small[data-state=no_pace] { color: #80511a; }
+@container (max-width: 560px) {
+  .home-flow { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .home-flow-part + .home-flow-part { border-inline-start: 0; padding-inline-start: 0; border-top: 1px solid var(--border); padding-top: 16px; }
+}

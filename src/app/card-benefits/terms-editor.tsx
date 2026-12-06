@@ -151,14 +151,29 @@ export function TermsEditor({
               <input inputMode="numeric" value={t.cap ?? ''} placeholder="제한 없음" onChange={(e) => tier(i, { cap: optional(e.target.value) })} />
             </label>
             {draft.tiers.length > 1 && (
-              <button type="button" className="outline" onClick={() => patch({ tiers: draft.tiers.filter((_, j) => j !== i) })}>
+              <button
+                type="button"
+                className="outline"
+                onClick={() =>
+                  patch({
+                    tiers: draft.tiers.filter((_, j) => j !== i),
+                    rules: draft.rules.map((r) =>
+                      r.tier_caps && draft.tiers.length > 2 ? { ...r, tier_caps: r.tier_caps.filter((_, j) => j !== i) } : { ...r, tier_caps: null, cap: r.tier_caps ? (r.tier_caps.find((_, j) => j !== i) ?? null) : r.cap },
+                    ),
+                  })
+                }
+              >
                 구간 삭제
               </button>
             )}
           </div>
         ))}
         {draft.tiers.length < 5 && (
-          <button type="button" className="outline" onClick={() => patch({ tiers: [...draft.tiers, { min_prior: '', cap: null }] })}>
+          <button
+            type="button"
+            className="outline"
+            onClick={() => patch({ tiers: [...draft.tiers, { min_prior: '', cap: null }], rules: draft.rules.map((r) => (r.tier_caps ? { ...r, tier_caps: [...r.tier_caps, null] } : r)) })}
+          >
             구간 추가
           </button>
         )}
@@ -166,7 +181,7 @@ export function TermsEditor({
 
       <fieldset className="cb-rows" disabled={busy}>
         <legend>혜택 규칙</legend>
-        <small>한 결제에는 대상 업종이 맞는 규칙 중 혜택률이 가장 높은 규칙 하나만 적용합니다. 업종을 비우면 전 가맹점입니다.</small>
+        <small>한 결제에는 대상 업종이 맞는 규칙 중 혜택이 가장 큰 규칙 하나만 적용합니다. 업종을 비우면 전 가맹점입니다. 할부·해외 제외 규칙이 빠지면 다음으로 큰 규칙을 씁니다.</small>
         {draft.rules.map((r, i) => (
           <div key={i} className="cb-row cb-rule">
             <label>
@@ -174,17 +189,68 @@ export function TermsEditor({
               <input value={r.label} maxLength={40} required onChange={(e) => rule(i, { label: e.target.value })} />
             </label>
             <label>
-              혜택률 (%)
-              <input type="number" min="0.01" max="100" step="0.01" required value={percent(r.rate_bps)} onChange={(e) => rule(i, { rate_bps: toBps(e.target.value) })} />
+              혜택 방식
+              <select
+                value={r.flat ? 'flat' : 'rate'}
+                onChange={(e) => rule(i, e.target.value === 'flat' ? { rate_bps: 0, flat: '1000' } : { rate_bps: 100, flat: null })}
+              >
+                <option value="rate">결제액의 %</option>
+                <option value="flat">건당 정액</option>
+              </select>
             </label>
+            {r.flat ? (
+              <label>
+                건당 할인액 (원)
+                <input inputMode="numeric" required value={r.flat} onChange={(e) => rule(i, { flat: e.target.value.trim() })} />
+              </label>
+            ) : (
+              <label>
+                혜택률 (%)
+                <input type="number" min="0.01" max="100" step="0.01" required value={percent(r.rate_bps)} onChange={(e) => rule(i, { rate_bps: toBps(e.target.value) })} />
+              </label>
+            )}
             <label>
               건당 최소 결제액 (원)
               <input inputMode="numeric" required value={r.min_purchase} onChange={(e) => rule(i, { min_purchase: e.target.value.trim() })} />
             </label>
-            <label>
-              규칙 월 한도 (원)
-              <input inputMode="numeric" value={r.cap ?? ''} placeholder="제한 없음" onChange={(e) => rule(i, { cap: optional(e.target.value) })} />
-            </label>
+            {r.tier_caps ? (
+              r.tier_caps.map((c, k) => (
+                <label key={k}>
+                  {k + 1}구간 규칙 한도 (원)
+                  <input
+                    inputMode="numeric"
+                    value={c ?? ''}
+                    placeholder="제한 없음"
+                    onChange={(e) => rule(i, { tier_caps: r.tier_caps!.map((x, j) => (j === k ? optional(e.target.value) : x)) })}
+                  />
+                </label>
+              ))
+            ) : (
+              <label>
+                규칙 월 한도 (원)
+                <input inputMode="numeric" value={r.cap ?? ''} placeholder="제한 없음" onChange={(e) => rule(i, { cap: optional(e.target.value) })} />
+              </label>
+            )}
+            <div className="cb-checks">
+              {draft.tiers.length > 1 && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={!!r.tier_caps}
+                    onChange={(e) => rule(i, e.target.checked ? { tier_caps: draft.tiers.map(() => r.cap), cap: null } : { tier_caps: null, cap: r.tier_caps?.[0] ?? null })}
+                  />
+                  실적 구간마다 한도가 다름
+                </label>
+              )}
+              <label>
+                <input type="checkbox" checked={!!r.exclude_installment} onChange={(e) => rule(i, { exclude_installment: e.target.checked })} />
+                할부 결제 제외
+              </label>
+              <label>
+                <input type="checkbox" checked={!!r.exclude_overseas} onChange={(e) => rule(i, { exclude_overseas: e.target.checked })} />
+                해외 결제 제외
+              </label>
+            </div>
             <div className="cb-wide">
               <span>대상 업종</span>
               <CategoryChoice label={'혜택 ' + (i + 1) + ' 대상 업종'} value={r.category_ids} categories={data.categories} empty="전 가맹점" onChange={(ids) => rule(i, { category_ids: ids })} />

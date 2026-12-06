@@ -1,6 +1,7 @@
-import { accountBalance, postedIncomes, readDemoFinance, storageKey, today as seoulToday, type Finance } from '@/lib/local-finance'
+import { accountBalance, postedIncomes, postedTransfers, readDemoFinance, storageKey, today as seoulToday, type Finance } from '@/lib/local-finance'
 import { expectedIncome, type IncomeRecord, type RecurringIncome } from '@/lib/income'
-import { addMonths, schedule, seoulDay, type BalanceRow, type FlowItem, type Loan, type LoanInput, type LoanPayment } from '@/lib/assets'
+import { billsFor } from '@/lib/card-installments'
+import { addMonths, schedule, seoulDay, type BalanceRow, type FlowItem, type Loan, type LoanInput, type LoanPayment, type RateChange } from '@/lib/assets'
 import { holdings, replay, scale } from '@/lib/investment-book'
 import { readBook } from '../investments/portfolio-data'
 
@@ -26,6 +27,9 @@ const errors: Record<string, string> = {
   INTEREST_CATEGORY_INVALID: '이자 카테고리를 다시 선택하세요.',
   LOAN_PRINCIPAL_EXCEEDS_BALANCE: '상환 원금이 남은 원금보다 큽니다.',
   LOAN_PAYMENT_BEFORE_BALANCE: '상환일은 남은 원금 기준일 이후여야 합니다.',
+  LOAN_GRACE_TOO_LONG: '거치 기간은 대출 기간보다 짧아야 합니다.',
+  LOAN_RATE_CHANGE_INVALID: '금리 변경일은 대출 시작일 이후, 날짜마다 하나씩 입력해 주세요.',
+  LOAN_CONDITIONS_VERSION_CONFLICT: '다른 화면에서 대출 조건이 바뀌었습니다. 새로고침 후 다시 저장하세요.',
   INVALID_INPUT: '입력값을 확인하세요.',
 }
 async function api(query: string, body?: unknown) {
@@ -86,7 +90,7 @@ export function demoData(f: AssetDemo): Omit<AssetData, 'investments' | 'investm
           .reduce((sum, p) => sum + BigInt(p.principal_minor) + BigInt(p.interest_minor), 0n)
         return {
           id: account.id, name: account.name, kind: account.kind === 'credit' ? 'liability' as const : 'asset' as const,
-          balance_minor: (BigInt(Math.round(accountBalance(account, approved, f.cardPayments, postedIncomes(f)))) - paid).toString(),
+          balance_minor: (BigInt(Math.round(accountBalance(account, approved, f.cardPayments, postedIncomes(f), postedTransfers(f)))) - paid).toString(),
         }
       }),
       ...loans.map((loan) => ({ id: loan.account_id, name: loan.name, kind: 'liability' as const, balance_minor: loan.balance_minor, loan: true })),
@@ -124,7 +128,13 @@ export async function forecast(demo: boolean, from: string): Promise<{ items: Fl
         month, source: 'recurring' as const, label: item.name, amount: BigInt(Math.round(item.amount)),
         detail: Number(item.due.slice(8)) + '일 결제 예정',
       })))
-    return { items: [...incomeItems(f.recurringIncomes ?? [], f.incomes ?? []), ...items], foreign: 0 }
+    const bills = Array.from({ length: 12 }, (_, i) => addMonths(from, i)).flatMap((month) =>
+      billsFor(f.installmentPlans ?? [], month).map((bill) => ({
+        month, source: 'installment' as const, label: f.purchases.find((p) => p.id === bill.purchase_id)?.merchant ?? '카드 할부',
+        detail: (f.accounts.find((a) => a.id === f.purchases.find((p) => p.id === bill.purchase_id)?.accountId)?.name ?? '카드')
+          + ' · ' + bill.payment_number + '/' + bill.payment_count + '회차', amount: BigInt(bill.principal_minor) + BigInt(bill.fee_minor),
+      })))
+    return { items: [...incomeItems(f.recurringIncomes ?? [], f.incomes ?? []), ...items, ...bills], foreign: 0 }
   }
   const [{ months }, income] = await Promise.all([
     api('?' + new URLSearchParams({ view: 'forecast', from })),
@@ -157,6 +167,24 @@ export async function registerLoan(demo: boolean, input: LoanInput, request: str
     loans.push({ ...body, id, account_id: id, original_principal_minor: input.original_principal_minor, opening_minor: input.balance_minor,
       opening_at: body.balance_at, balance_minor: input.balance_minor })
     localStorage.setItem(storageKey, JSON.stringify({ ...f, loans, loanPayments: payments }))
+  })
+}
+
+export type ConditionsInput = { grace_months: string; prepayment_fee_rate: string; prepayment_fee_months: string; rate_changes: RateChange[] }
+export async function saveConditions(demo: boolean, loan: Loan, input: ConditionsInput) {
+  const body = { loan_id: loan.id, expected_version: String(loan.conditions_version ?? 0), grace_months: input.grace_months || '0',
+    prepayment_fee_rate: input.prepayment_fee_rate || '0', prepayment_fee_months: input.prepayment_fee_months || '0',
+    rate_changes: [...input.rate_changes].sort((a, b) => a.effective_on.localeCompare(b.effective_on)) }
+  if (!demo) return api('', { action: 'conditions', conditions: body })
+  await navigator.locks.request(storageKey, async () => {
+    const f = readDemoFinance(localStorage) as AssetDemo
+    const { loans, payments } = demoState(f)
+    const current = loans.find((item) => item.id === loan.id)
+    if (!current) throw Error(errors.LOAN_NOT_FOUND)
+    if ((current.conditions_version ?? 0) !== (loan.conditions_version ?? 0)) throw Error(errors.LOAN_CONDITIONS_VERSION_CONFLICT)
+    const next = loans.map((item) => item.id === loan.id ? { ...item, grace_months: Number(body.grace_months), prepayment_fee_rate: body.prepayment_fee_rate,
+      prepayment_fee_months: Number(body.prepayment_fee_months), rate_changes: body.rate_changes, conditions_version: (item.conditions_version ?? 0) + 1 } : item)
+    localStorage.setItem(storageKey, JSON.stringify({ ...f, loans: next, loanPayments: payments }))
   })
 }
 

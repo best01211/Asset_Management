@@ -83,10 +83,12 @@ assert.equal(nov.tier, 0)
 assert.equal(nov.cap, 10000n)
 const by = Object.fromEntries(nov.lines.map((e) => [e.line.tx, e]))
 assert.equal(by.n1.benefit, 5000n) // 5% food
-assert.equal(by.n2.reason, 'min_purchase')
+// Below the food rule's 10,000원 minimum, the 1% basic rule still applies.
+assert.equal(by.n2.rule, '기본')
+assert.equal(by.n2.benefit, 90n)
 assert.equal(by.n3.benefit, 1000n) // food rule cap 6000 reached
 assert.ok(by.n3.capped)
-assert.equal(by.n4.benefit, 4000n) // 1% = 6000, card tier cap 10000 leaves 4000
+assert.equal(by.n4.benefit, 3910n) // 1% = 6000, card tier cap 10000 leaves 3910
 assert.equal(by.r1.reason, 'refund')
 assert.equal(by.r1.benefit, -2500n) // half of n1 refunded
 assert.equal(nov.used, 10000n)
@@ -142,4 +144,68 @@ assert.equal(validateTerms(valid, cats), '')
 assert.match(validateTerms({ ...valid, tiers: [{ min_prior: '5', cap: null }, { min_prior: '5', cap: null }] }, cats), /오름차순/)
 assert.match(validateTerms({ ...valid, rules: [{ ...valid.rules[0], category_ids: ['x'] }] }, cats), /업종/)
 assert.match(validateTerms({ ...valid, rules: [valid.rules[0], valid.rules[0]] }, cats), /서로 다르게/)
+
+// Flat per-purchase discounts, tier-specific rule caps and installment/overseas exclusions.
+const detail = {
+  ...ws,
+  cards: [{ id: 'c', name: 'C카드' }],
+  terms: [
+    terms('c', {
+      tiers: [
+        { min_prior: '0', cap: null },
+        { min_prior: '500000', cap: null },
+      ],
+      rules: [
+        { label: '커피', category_ids: ['food'], rate_bps: 0, flat: '1000', min_purchase: '3000', cap: null, tier_caps: ['2000', '5000'],
+          exclude_installment: true, exclude_overseas: true },
+        { label: '기본', category_ids: [], rate_bps: 100, min_purchase: '0', cap: null },
+      ],
+    }),
+  ],
+  overrides: [{ card_id: 'c', month: '2026-11', amount: '100000', source: '앱' }],
+  lines: [
+    line('c1', 'c', '2026-12-01', 'food', '4000'),
+    line('c2', 'c', '2026-12-02', 'food', '800'),
+    line('c3', 'c', '2026-12-03', 'food', '5000'),
+    line('c4', 'c', '2026-12-04', 'food', '6000'),
+    { ...line('c5', 'c', '2026-12-05', 'food', '200000'), installment: true },
+    { ...line('c6', 'c', '2026-12-06', 'food', '9000'), overseas: true },
+  ],
+  ledger_start: '2026-01-01',
+}
+const dm = benefitBook(detail, today).month('c', '2026-12')
+const byTx = Object.fromEntries(dm.lines.map((e) => [e.line.tx, e]))
+assert.equal(byTx.c1.benefit, 1000n)
+assert.equal(byTx.c1.flat, '1000')
+// 800원 is under the flat rule's minimum, so the 1% basic rule (8원) is worth more than nothing.
+assert.equal(byTx.c2.rule, '기본')
+assert.equal(byTx.c2.benefit, 8n)
+assert.equal(byTx.c3.benefit, 1000n)
+// Tier 1 caps the flat rule at 2,000원 a month.
+assert.equal(byTx.c4.reason, 'cap')
+assert.equal(byTx.c4.benefit, 0n)
+// Installment and overseas purchases fall back to the basic rule.
+assert.equal(byTx.c5.rule, '기본')
+assert.equal(byTx.c5.benefit, 2000n)
+assert.equal(byTx.c6.rule, '기본')
+assert.equal(byTx.c6.benefit, 90n)
+// In tier 2 the flat rule's cap is 5,000원.
+const rich = benefitBook({ ...detail, overrides: [{ card_id: 'c', month: '2026-11', amount: '600000', source: '앱' }] }, today).month('c', '2026-12')
+assert.equal(rich.lines.find((e) => e.line.tx === 'c4').benefit, 1000n)
+// When only excluded rules match, the reason says why.
+const onlyFlat = { ...detail, terms: [{ ...detail.terms[0], rules: [detail.terms[0].rules[0]] }] }
+const of = benefitBook(onlyFlat, today).month('c', '2026-12').lines
+assert.equal(of.find((e) => e.line.tx === 'c5').reason, 'installment')
+assert.equal(of.find((e) => e.line.tx === 'c6').reason, 'overseas')
+const pick = recommend(onlyFlat, { category_id: 'food', amount: 9000n, date: '2026-12-10', overseas: true }, today)[0]
+assert.equal(pick.reason, 'overseas')
+// 9,000원 food: flat 1,000원 beats the 1% basic rule (90원), and the tier 2 cap still has room.
+const richWs = { ...detail, overrides: [{ card_id: 'c', month: '2026-11', amount: '600000', source: '앱' }] }
+assert.equal(recommend(richWs, { category_id: 'food', amount: 9000n, date: '2026-12-10' }, today)[0].benefit, 1000n)
+
+const flatRule = { label: '정액', category_ids: [], rate_bps: 0, flat: '500', min_purchase: '0', cap: null }
+assert.equal(validateTerms({ ...valid, rules: [flatRule] }, cats), '')
+assert.match(validateTerms({ ...valid, rules: [{ ...flatRule, rate_bps: 100 }] }, cats), /건당 할인액/)
+assert.match(validateTerms({ ...valid, rules: [{ ...flatRule, flat: null }] }, cats), /혜택률/)
+assert.match(validateTerms({ ...valid, rules: [{ ...valid.rules[0], tier_caps: ['1', '2'] }] }, cats), /구간별/)
 console.log('card benefit math ok')

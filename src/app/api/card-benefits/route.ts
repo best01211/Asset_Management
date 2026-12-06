@@ -17,7 +17,7 @@ function validAmount(value: unknown): value is string {
 }
 
 const workspaceErrors: Record<string, number> = {
-  BENEFIT_CARD_NOT_FOUND: 404, BENEFIT_CATEGORY_NOT_FOUND: 404, CARD_BENEFIT_REQUEST_CONFLICT: 409,
+  BENEFIT_CARD_NOT_FOUND: 404, BENEFIT_CATEGORY_NOT_FOUND: 404, CARD_BENEFIT_REQUEST_CONFLICT: 409, CARD_PURCHASE_NOT_FOUND: 404,
 }
 
 export async function GET(request: NextRequest) {
@@ -34,7 +34,9 @@ export async function GET(request: NextRequest) {
 }
 
 async function saveWorkspace(input: Record<string, unknown>) {
-  if (input.action === 'terms') {
+  if (input.action === 'overseas') {
+    if (!isUuid(input.transaction_id) || typeof input.overseas !== 'boolean') return reply({ error: 'INVALID_INPUT' }, 400)
+  } else if (input.action === 'terms') {
     const terms = input.terms as Record<string, unknown> | null
     if (!terms || typeof terms !== 'object' || !isUuid(terms.card_id) || !isUuid(terms.request_id)) return reply({ error: 'INVALID_INPUT' }, 400)
   } else if (!isUuid(input.card_id) || typeof input.month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(input.month)
@@ -46,13 +48,15 @@ async function saveWorkspace(input: Record<string, unknown>) {
   if (!supabase) return reply({ error: 'SUPABASE_NOT_CONFIGURED' }, 503)
   const { data: { user }, error: authError } = await supabase.auth.getUser()
   if (authError || !user) return reply({ error: 'UNAUTHORIZED' }, 401)
-  const { data, error } = input.action === 'terms'
+  const { data, error } = input.action === 'overseas'
+    ? await supabase.rpc('set_card_purchase_overseas', { p_transaction_id: input.transaction_id, p_overseas: input.overseas })
+    : input.action === 'terms'
     ? await supabase.rpc('save_card_benefit_terms', { p: input.terms })
     : await supabase.rpc('save_card_benefit_performance', {
       p_card_id: input.card_id, p_month: input.month + '-01', p_amount_minor: input.amount_minor,
       p_source: input.amount_minor === null ? null : input.source,
     })
-  if (!error) return reply(input.action === 'terms' ? { version: data } : { saved: true })
+  if (!error) return reply(input.action === 'terms' ? { version: data } : input.action === 'overseas' ? { overseas: data } : { saved: true })
   if (workspaceErrors[error.message]) return reply({ error: error.message }, workspaceErrors[error.message])
   if (error.code.startsWith('22')) return reply({ error: 'INVALID_INPUT' }, 400)
   return reply({ error: 'CARD_BENEFIT_FAILED' }, 500)
@@ -62,7 +66,7 @@ export async function POST(request: NextRequest) {
   let body: unknown
   try { body = await request.json() } catch { return reply({ error: 'INVALID_JSON' }, 400) }
   const input = body as Record<string, unknown> | null
-  if (input && (input.action === 'terms' || input.action === 'performance')) return saveWorkspace(input)
+  if (input && (input.action === 'terms' || input.action === 'performance' || input.action === 'overseas')) return saveWorkspace(input)
   if (!input || !isUuid(input.card_id) || (input.category_id !== null && !isUuid(input.category_id))) {
     return reply({ error: 'INVALID_INPUT' }, 400)
   }

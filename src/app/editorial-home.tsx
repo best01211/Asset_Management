@@ -5,11 +5,11 @@ import { formatMinor } from '@/lib/transaction-history'
 const number = new Intl.NumberFormat('ko-KR')
 export const homeWon = (value: bigint | number | string) => number.format(typeof value === 'string' ? BigInt(value) : value) + '원'
 
-export function EditorialHome({ budget, assets, review, recurring, categories }: {
-  budget: ReactNode; assets: ReactNode; review: ReactNode; recurring: ReactNode; categories: ReactNode
+export function EditorialHome({ budget, flow, assets, review, recurring, categories }: {
+  budget: ReactNode; flow?: ReactNode; assets: ReactNode; review: ReactNode; recurring: ReactNode; categories: ReactNode
 }) {
   return <div className="editorial-grid">
-    <div className="editorial-column">{budget}{assets}</div>
+    <div className="editorial-column">{budget}{flow}{assets}</div>
     <div className="editorial-column">{review}{recurring}{categories}</div>
   </div>
 }

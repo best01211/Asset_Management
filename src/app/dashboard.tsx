@@ -2,18 +2,19 @@
 
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { accountBalance, postedIncomes, amount, demoFinance, demoMonthlyPayments, demoRecurringHref, demoRecoveryEvents, readDemoFinance, storageKey, today } from '@/lib/local-finance'
+import { accountBalance, postedIncomes, postedTransfers, amount, demoFinance, demoMonthlyPayments, demoRecurringHref, demoRecoveryEvents, readDemoFinance, storageKey, today } from '@/lib/local-finance'
 import type { Account, Finance, Purchase } from '@/lib/local-finance'
 import DemoAssetChart from './demo-asset-chart'
 import { EditorialHome, RecurringPayments, ReviewPanel, homeWon } from './editorial-home'
 import { BudgetSummary, CategorySpending, HomeSource } from './home-summary'
 import SettingsWindow from './settings-window'
+import { HomeFlow } from './home-flow'
 import { navigation } from '@/lib/finance-navigation'
 import type { NavId } from '@/lib/finance-navigation'
 import './dashboard.css'
 
-const currency = new Intl.NumberFormat('ko-KR', { style: 'currency', currency: 'KRW' })
-const won = (value: number) => currency.format(value)
+const currency = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 })
+const won = (value: number) => currency.format(value) + '원'
 const total = (purchases: Purchase[]) => purchases.reduce((sum, purchase) => sum + purchase.amount, 0)
 type DemoPage = 'overview' | 'transactions' | 'budgets' | 'accounts'
 const pageNav: Record<DemoPage, NavId> = { overview: 'home', transactions: 'transactions', budgets: 'budgets', accounts: 'accounts' }
@@ -76,7 +77,7 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
   const pending = data.purchases.filter((purchase) => purchase.status === 'pending')
   const approvedThisMonth = approved.filter((purchase) => purchase.date.startsWith(month))
   const balances = data.accounts.map((account) => ({
-    ...account, balance: accountBalance(account, approved.filter((purchase) => purchase.date <= todayDate), finance.cardPayments?.filter(p=>p.date<=todayDate), postedIncomes(finance, todayDate)),
+    ...account, balance: accountBalance(account, approved.filter((purchase) => purchase.date <= todayDate), finance.cardPayments?.filter(p=>p.date<=todayDate), postedIncomes(finance, todayDate), postedTransfers(finance, todayDate)),
   }))
   const { budget, spent, remaining, scheduled } = demoMonthlyPayments(data, month)
   const remainingPayments = remaining.map(item => ({ ...item, href: demoRecurringHref(month, item.id) }))
@@ -187,6 +188,7 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
       </div>
       <EditorialHome
         budget={<BudgetSummary budget={budget} spent={spent} scheduled={scheduled} href="/demo/budgets" />}
+        flow={<HomeFlow demo date={todayDate} />}
         assets={<DemoAssetChart data={data} approved={approved} date={todayDate} />}
         review={<ReviewPanel href="/transactions?mode=demo&tab=review" count={pending.length} amount={BigInt(total(pending))}>
           {recoveryCount > 0 && <a className="home-review-status" href="/notification-recovery">알림 복구 필요 {recoveryCount}건</a>}

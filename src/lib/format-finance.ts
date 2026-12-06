@@ -1,10 +1,11 @@
-const won = new Intl.NumberFormat('ko-KR', { style: 'currency', currency: 'KRW' })
+// Amounts read as 3,745,000원 on every screen.
+const won = new Intl.NumberFormat('ko-KR')
 const dateTime = new Intl.DateTimeFormat('ko-KR', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul',
 })
 
 export function formatWon(value: string) {
-  return won.format(BigInt(value))
+  return won.format(BigInt(value)) + '원'
 }
 
 export function formatSeoulTime(value: string) {

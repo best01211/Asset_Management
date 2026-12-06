@@ -159,3 +159,31 @@
     grid-column: auto;
   }
 }
+.cb-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  grid-column: 1 / -1;
+}
+.cb-checks label,
+.cb-row .cb-checks label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.cb-row .cb-checks input {
+  width: auto;
+}
+.cb-page button.cb-mark {
+  display: block;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent, #2563eb);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.cb-page button.cb-mark[aria-pressed='true'] {
+  color: var(--muted, #6b7280);
+}

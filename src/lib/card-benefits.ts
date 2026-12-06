@@ -11,6 +11,12 @@ export type BenefitRule = {
   rate_bps: number
   min_purchase: string
   cap: string | null
+  // A flat discount per purchase in won; when set, rate_bps is 0.
+  flat?: string | null
+  // A rule cap per prior-spend tier (one entry per tier); replaces `cap` when present.
+  tier_caps?: (string | null)[] | null
+  exclude_installment?: boolean
+  exclude_overseas?: boolean
 }
 export type BenefitTier = { min_prior: string; cap: string | null }
 export type BenefitTerms = {
@@ -35,6 +41,8 @@ export type BenefitLine = {
   category_id: string | null
   amount: string
   original?: string | null
+  installment?: boolean
+  overseas?: boolean
 }
 export type BenefitStatement = { id: string; card_id: string; month: string; start: string | null; end: string | null; benefit: string | null }
 export type PerformanceOverride = { card_id: string; month: string; amount: string; source: string }
@@ -56,6 +64,8 @@ export type Reason =
   | 'prior_spend'
   | 'excluded'
   | 'category'
+  | 'installment'
+  | 'overseas'
   | 'min_purchase'
   | 'cap'
   | 'refund'
@@ -66,12 +76,14 @@ export const reasonText: Record<Reason, string> = {
   prior_spend: '전월 실적 미달',
   excluded: '실적·혜택 제외 업종',
   category: '혜택 대상 업종 아님',
+  installment: '할부 결제 혜택 제외',
+  overseas: '해외 결제 혜택 제외',
   min_purchase: '건당 최소 결제액 미달',
   cap: '월 한도 소진',
   refund: '환불 혜택 차감',
 }
 export type Performance = { amount: bigint | null; basis: 'override' | 'ledger' | 'partial' | 'unknown'; source?: string }
-export type EvaluatedLine = { line: BenefitLine; reason: Reason; benefit: bigint; rate_bps: number; rule: string; capped: boolean }
+export type EvaluatedLine = { line: BenefitLine; reason: Reason; benefit: bigint; rate_bps: number; flat: string | null; rule: string; capped: boolean }
 export type MonthResult = {
   month: string
   terms: BenefitTerms | null
@@ -91,6 +103,8 @@ export const isAmount = (v: unknown): v is string => typeof v === 'string' && am
 const min = (a: bigint, b: bigint | null) => (b === null || a < b ? a : b)
 export const won = (v: bigint | string) => BigInt(v).toLocaleString('ko-KR') + '원'
 export const rate = (bps: number) => (bps / 100).toLocaleString('ko-KR', { maximumFractionDigits: 2 }) + '%'
+// How a rule pays: '건당 1,000원' for a flat rule, else its rate.
+export const benefitText = (bps: number, flat?: string | null) => (flat ? '건당 ' + won(flat) : rate(bps))
 export const lastDay = (month: string) =>
   month + '-' + String(new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate()).padStart(2, '0')
 
@@ -126,13 +140,39 @@ export function tierFor(terms: BenefitTerms, amount: bigint) {
 export const needsPerformance = (t: BenefitTerms) => BigInt(t.tiers[0].min_prior) > 0n
 const tierWith = (t: BenefitTerms, p: Performance) => (p.amount !== null ? tierFor(t, p.amount) : needsPerformance(t) ? null : 0)
 
-export function ruleFor(terms: BenefitTerms, category: string | null) {
+// Benefit of one rule on one purchase before monthly caps.
+export const ruleBenefit = (r: BenefitRule, amount: bigint) =>
+  r.flat ? min(BigInt(r.flat), amount) : (amount * BigInt(r.rate_bps)) / 10000n
+// The rule's own monthly cap at a tier: tier_caps[tier] when given, else cap.
+export const ruleCap = (r: BenefitRule, tier: number) => {
+  const c = r.tier_caps ? (r.tier_caps[tier] ?? null) : r.cap
+  return c === null || c === undefined ? null : BigInt(c)
+}
+export type PurchaseKind = { installment?: boolean; overseas?: boolean }
+const skips = (r: BenefitRule, kind: PurchaseKind) => (r.exclude_installment && kind.installment) || (r.exclude_overseas && kind.overseas)
+
+// The matching rule worth the most on this purchase (by rate when no amount is given), or -1.
+// Rules whose per-purchase minimum is met come first; if none is met, the best one is returned so the
+// caller can report the minimum.
+export function ruleFor(terms: BenefitTerms, category: string | null, amount?: bigint, kind: PurchaseKind = {}) {
   let best = -1
+  const worth = (r: BenefitRule) => (amount === undefined ? BigInt(r.rate_bps) : ruleBenefit(r, amount))
+  const meets = (r: BenefitRule) => amount === undefined || amount >= BigInt(r.min_purchase)
   terms.rules.forEach((r, i) => {
     const matches = r.category_ids.length ? !!category && r.category_ids.includes(category) : true
-    if (matches && (best < 0 || r.rate_bps > terms.rules[best].rate_bps)) best = i
+    if (!matches || skips(r, kind)) return
+    const current = terms.rules[best]
+    if (best < 0 || (meets(r) && !meets(current)) || (meets(r) === meets(current) && worth(r) > worth(current))) best = i
   })
   return best
+}
+
+// Why no rule applies: an installment or overseas exclusion on a rule that otherwise matches, else the category.
+export function noRuleReason(terms: BenefitTerms, category: string | null, kind: PurchaseKind): Reason {
+  const matching = terms.rules.filter((r) => (r.category_ids.length ? !!category && r.category_ids.includes(category) : true))
+  if (matching.some((r) => r.exclude_installment && kind.installment)) return 'installment'
+  if (matching.some((r) => r.exclude_overseas && kind.overseas)) return 'overseas'
+  return 'category'
 }
 
 type Memo = Map<string, MonthResult>
@@ -153,7 +193,8 @@ function evaluate(ws: BenefitWorkspace, card: string, month: string, memo: Memo,
     .sort((a, b) => a.date.localeCompare(b.date) || Number(BigInt(b.amount) > 0n) - Number(BigInt(a.amount) > 0n) || a.tx.localeCompare(b.tx))
   for (const line of own) {
     const amount = BigInt(line.amount)
-    const result = (reason: Reason, benefit = 0n, rate_bps = 0, rule = '', capped = false) => lines.push({ line, reason, benefit, rate_bps, rule, capped })
+    const result = (reason: Reason, benefit = 0n, rate_bps = 0, rule = '', capped = false, flat: string | null = null) =>
+      lines.push({ line, reason, benefit, rate_bps, flat, rule, capped })
     if (amount < 0n) {
       const origin = line.original
         ? (lines.find((e) => e.line.tx === line.original && BigInt(e.line.amount) > 0n) ?? earlier(ws, card, line.original, month, memo, today))
@@ -170,19 +211,20 @@ function evaluate(ws: BenefitWorkspace, card: string, month: string, memo: Memo,
     const tier = tierOf(t, p)
     if (tier < 0) { result('prior_spend'); continue }
     if (line.category_id && t.excluded.includes(line.category_id)) { result('excluded'); continue }
-    const r = ruleFor(t, line.category_id)
-    if (r < 0) { result('category'); continue }
+    const r = ruleFor(t, line.category_id, amount, line)
+    if (r < 0) { result(noRuleReason(t, line.category_id, line)); continue }
     const rule = t.rules[r]
-    if (amount < BigInt(rule.min_purchase)) { result('min_purchase', 0n, rule.rate_bps, rule.label); continue }
-    const raw = (amount * BigInt(rule.rate_bps)) / 10000n
+    if (amount < BigInt(rule.min_purchase)) { result('min_purchase', 0n, rule.rate_bps, rule.label, false, rule.flat ?? null); continue }
+    const raw = ruleBenefit(rule, amount)
     const ruleKey = rule.label
     const tierCap = t.tiers[tier].cap === null ? null : BigInt(t.tiers[tier].cap!) - spent
-    const ruleCap = rule.cap === null ? null : BigInt(rule.cap) - (used.get(ruleKey) ?? 0n)
-    const benefit = [tierCap, ruleCap].reduce<bigint>((v, c) => min(v, c === null ? null : c < 0n ? 0n : c), raw)
+    const ownCap = ruleCap(rule, tier)
+    const ruleLeft = ownCap === null ? null : ownCap - (used.get(ruleKey) ?? 0n)
+    const benefit = [tierCap, ruleLeft].reduce<bigint>((v, c) => min(v, c === null ? null : c < 0n ? 0n : c), raw)
     used.set(ruleKey, (used.get(ruleKey) ?? 0n) + benefit)
     spent += benefit
     total += benefit
-    result(benefit === 0n && raw > 0n ? 'cap' : 'eligible', benefit, rule.rate_bps, rule.label, benefit < raw)
+    result(benefit === 0n && raw > 0n ? 'cap' : 'eligible', benefit, rule.rate_bps, rule.label, benefit < raw, rule.flat ?? null)
   }
   const tier = tierOf(head, headPrior)
   const currentTerms = termsAt(ws.terms, card, month === today.slice(0, 7) ? today : lastDay(month)) ?? head
@@ -222,6 +264,7 @@ export type Recommendation = {
   reason: Reason
   benefit: bigint
   rate_bps: number
+  flat: string | null
   rule: string
   counts: boolean
   gap: bigint | null
@@ -229,13 +272,17 @@ export type Recommendation = {
   terms: BenefitTerms | null
 }
 
-export function recommend(ws: BenefitWorkspace, input: { category_id: string | null; amount: bigint; date: string }, today: string): Recommendation[] {
+export function recommend(
+  ws: BenefitWorkspace,
+  input: { category_id: string | null; amount: bigint; date: string } & PurchaseKind,
+  today: string,
+): Recommendation[] {
   const book = benefitBook(ws, today)
   return ws.cards
     .map((card): Recommendation => {
       const res = book.month(card.id, input.date.slice(0, 7))
       const t = termsAt(ws.terms, card.id, input.date)
-      const base = { card, benefit: 0n, rate_bps: 0, rule: '', terms: t, counts: !!t && !(input.category_id && t.excluded.includes(input.category_id)) }
+      const base = { card, benefit: 0n, rate_bps: 0, flat: null, rule: '', terms: t, counts: !!t && !(input.category_id && t.excluded.includes(input.category_id)) }
       const gapAfter = res.gap === null ? null : res.gap - (base.counts ? input.amount : 0n)
       const done = (reason: Reason, extra: Partial<Recommendation> = {}): Recommendation => ({ ...base, reason, gap: gapAfter, remaining: null, ...extra })
       if (!t) return done('no_terms')
@@ -244,16 +291,17 @@ export function recommend(ws: BenefitWorkspace, input: { category_id: string | n
       if (tier === null) return done('unknown_performance')
       if (tier < 0) return done('prior_spend')
       if (input.category_id && t.excluded.includes(input.category_id)) return done('excluded')
-      const r = ruleFor(t, input.category_id)
-      if (r < 0) return done('category')
+      const r = ruleFor(t, input.category_id, input.amount, input)
+      if (r < 0) return done(noRuleReason(t, input.category_id, input))
       const rule = t.rules[r]
-      if (input.amount < BigInt(rule.min_purchase)) return done('min_purchase', { rate_bps: rule.rate_bps, rule: rule.label })
+      if (input.amount < BigInt(rule.min_purchase)) return done('min_purchase', { rate_bps: rule.rate_bps, flat: rule.flat ?? null, rule: rule.label })
       const ruleUsed = res.lines.filter((e) => e.rule === rule.label && e.reason !== 'refund').reduce((v, e) => v + e.benefit, 0n)
       const tierLeft = t.tiers[tier].cap === null ? null : BigInt(t.tiers[tier].cap!) - res.used
-      const ruleLeft = rule.cap === null ? null : BigInt(rule.cap) - ruleUsed
+      const ownCap = ruleCap(rule, tier)
+      const ruleLeft = ownCap === null ? null : ownCap - ruleUsed
       const left = [tierLeft, ruleLeft].reduce<bigint | null>((v, c) => (c === null ? v : v === null || c < v ? (c < 0n ? 0n : c) : v), null)
-      const benefit = min((input.amount * BigInt(rule.rate_bps)) / 10000n, left)
-      return done(benefit === 0n ? 'cap' : 'eligible', { benefit, rate_bps: rule.rate_bps, rule: rule.label, remaining: left })
+      const benefit = min(ruleBenefit(rule, input.amount), left)
+      return done(benefit === 0n ? 'cap' : 'eligible', { benefit, rate_bps: rule.rate_bps, flat: rule.flat ?? null, rule: rule.label, remaining: left })
     })
     .sort(
       (a, b) =>
@@ -280,12 +328,14 @@ export function categoryGuide(ws: BenefitWorkspace, month: string, today: string
         .map((card) => {
           const t = termsAt(ws.terms, card.id, month === today.slice(0, 7) ? today : month + '-01')
           if (!t || t.excluded.includes(category.id)) return null
-          const r = ruleFor(t, category.id)
+          const r = ruleFor(t, category.id, average)
           const res = book.month(card.id, month)
           if (r < 0 || res.tier < 0) return null
           const rule = t.rules[r]
-          const estimate = min(min((average * BigInt(rule.rate_bps)) / 10000n, rule.cap === null ? null : BigInt(rule.cap)), res.cap)
-          return { card, rate_bps: rule.rate_bps, estimate, capped: estimate < (average * BigInt(rule.rate_bps)) / 10000n }
+          // A flat rule pays per purchase; the monthly average stands in for one purchase here.
+          const raw = ruleBenefit(rule, average)
+          const estimate = min(min(raw, ruleCap(rule, res.tier)), res.cap)
+          return { card, rate_bps: rule.rate_bps, flat: rule.flat ?? null, estimate, capped: estimate < raw }
         })
         .filter((o) => o !== null)
         .sort((a, b) => Number(b.estimate - a.estimate) || b.rate_bps - a.rate_bps)
@@ -355,8 +405,12 @@ export function validateTerms(t: Omit<BenefitTerms, 'version'>, categories: Set<
   for (const r of t.rules) {
     if (!r.label.trim() || r.label.trim().length > 40 || labels.has(r.label.trim())) return '혜택 이름은 40자 이내로 서로 다르게 입력하세요.'
     labels.add(r.label.trim())
-    if (!Number.isInteger(r.rate_bps) || r.rate_bps < 1 || r.rate_bps > 10000) return '혜택률은 0.01~100% 사이입니다.'
+    if (r.flat !== undefined && r.flat !== null) {
+      if (!isAmount(r.flat) || r.flat === '0' || r.rate_bps !== 0) return '건당 할인액은 1원 이상이고, 혜택률과 함께 쓸 수 없습니다.'
+    } else if (!Number.isInteger(r.rate_bps) || r.rate_bps < 1 || r.rate_bps > 10000) return '혜택률은 0.01~100% 사이입니다.'
     if (!isAmount(r.min_purchase) || (r.cap !== null && !isAmount(r.cap))) return '혜택 규칙 금액을 확인하세요.'
+    if (r.tier_caps && (r.tier_caps.length !== t.tiers.length || r.tier_caps.some((c) => c !== null && !isAmount(c))))
+      return '구간별 규칙 한도를 확인하세요.'
     if (r.category_ids.length > 20 || r.category_ids.some((c) => !categories.has(c))) return '혜택 업종을 다시 선택하세요.'
   }
   if (t.excluded.length > 50 || t.excluded.some((c) => !categories.has(c))) return '제외 업종을 다시 선택하세요.'

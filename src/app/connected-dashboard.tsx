@@ -12,6 +12,7 @@ import type { AssetPoint } from './demo-asset-chart'
 import { EditorialHome, RecurringPayments, ReviewPanel } from './editorial-home'
 import { BudgetSummary, CategorySpending, HomeSource } from './home-summary'
 import SettingsWindow from './settings-window'
+import { HomeFlow } from './home-flow'
 import './dashboard.css'
 
 type LedgerSummary = {
@@ -109,6 +110,7 @@ export default async function ConnectedDashboard({ supabase }: { supabase: Supab
           budget={<BudgetSummary href="/budgets" budget={budget?.total?.amount_minor != null ? BigInt(budget.total.amount_minor) : null}
             spent={summary ? BigInt(summary.spending_minor) : null} scheduled={scheduled}
             scheduleNotice={foreignScheduled ? '외화 환산 기준 필요' : undefined} />}
+          flow={<HomeFlow demo={false} date={date} />}
           assets={<AssetChart date={date} points={points} monthly basis="원화 계좌 잔액 · 이전 월은 저장된 월말 결산"
             totals={totals} accounts={accounts} accountHref="/account-balances" balanceStatus={balanceStatus}
             unavailable={accounts?.some((account) => account.balance_minor === null)

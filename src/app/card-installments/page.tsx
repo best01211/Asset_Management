@@ -5,7 +5,8 @@ import { formatWon } from '@/lib/format-finance'
 import { isBudgetMonth } from '@/lib/monthly-budget'
 import { isUuid } from '@/lib/supabase/pending-expenses'
 import { createClient } from '@/lib/supabase/server'
-import FinancePage, { SampleNotice } from '../finance-page'
+import FinancePage from '../finance-page'
+import DemoInstallments from './demo-installments'
 import PlanEditor from './plan-editor'
 
 export const metadata: Metadata = { title: '카드 할부 청구 계획 | 개인 금융 관리' }
@@ -31,15 +32,20 @@ export default async function CardInstallmentsPage({ searchParams }: {
   searchParams: Promise<{ month?: string | string[]; purchase_id?: string | string[]; mode?: string | string[] }>
 }) {
   const params = await searchParams
-  if (params.mode === 'demo' || (params.mode !== 'connected' && !(await createClient()))) {
-    return <FinancePage demo current="installments" title="카드 할부 청구 계획">
-      <SampleNotice href="/card-statements?mode=demo" label="샘플 카드 명세서 열기">
-        샘플 데이터에는 할부 계획이 없습니다. 할부 회차와 수수료가 반영된 청구액은 카드 명세서·납부 샘플에서 확인할 수 있습니다.
-      </SampleNotice>
-    </FinancePage>
-  }
   const currentMonth = new Intl.DateTimeFormat('sv-SE', { year: 'numeric', month: '2-digit', timeZone: 'Asia/Seoul' }).format(new Date())
   const month = isBudgetMonth(params.month) ? params.month : currentMonth
+  if (params.mode === 'demo' || (params.mode !== 'connected' && !(await createClient()))) {
+    return <FinancePage demo current="installments" title="카드 할부 청구 계획"
+      links={[['/card-statements?mode=demo&month=' + month, '카드 명세서·납부'], ['/assets?mode=demo', '미래 현금흐름']]}
+      actions={<form className="ledger-month" method="get">
+        <input type="hidden" name="mode" value="demo" />
+        {typeof params.purchase_id === 'string' && <input type="hidden" name="purchase_id" value={params.purchase_id} />}
+        <label>청구 월<input name="month" type="month" min="1900-01" max="9998-12" defaultValue={month} required /></label>
+        <button type="submit">조회</button>
+      </form>}>
+      <DemoInstallments key={month} month={month} purchaseId={typeof params.purchase_id === 'string' ? params.purchase_id : null} />
+    </FinancePage>
+  }
   const { error, schedule, plan, planError } = await readPlans(month, params.purchase_id)
   const total = schedule?.reduce((sum, item) => sum + BigInt(item.principal_minor ?? '0') + BigInt(item.fee_minor ?? '0'), 0n)
 

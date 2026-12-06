@@ -30,6 +30,8 @@ const errors: Record<string, string> = {
   GOAL_ACCOUNT_INVALID: '저축 계좌는 사용 중인 원화 예금 계좌여야 합니다.',
   GOAL_NOT_ACTIVE: '진행 중인 목표에만 저축을 기록할 수 있습니다.',
   GOAL_WITHDRAWAL_EXCEEDS_SAVED: '꺼내는 금액이 모은 금액보다 큽니다.',
+  GOAL_TRANSFER_ACCOUNT_INVALID: '이체 계좌는 목표 계좌가 아닌 사용 중인 원화 예금 계좌여야 합니다.',
+  CONFIRMED_LEDGER_IMMUTABLE: '결산을 저장한 달에는 이체를 기록할 수 없습니다. 날짜를 확인하세요.',
   INVALID_INPUT: '입력값을 확인하세요.',
 }
 async function api(path: string, body?: unknown) {
@@ -92,7 +94,7 @@ export async function load(demo: boolean): Promise<GoalData> {
     }))
     return {
       goals, contributions, spending,
-      accounts: assets.accounts.filter((a) => a.kind === 'asset').map(({ id, name, balance_minor }) => ({ id, name, balance_minor })),
+      accounts: assets.accounts.filter((a) => a.kind === 'asset' && !a.loan).map(({ id, name, balance_minor }) => ({ id, name, balance_minor })),
       settings: { income: settings.income === null ? null : BigInt(settings.income), version: settings.version },
       loanPrincipal: nextPrincipal(assets.loans, assets.payments, today),
       incomes: f.incomes ?? [],
@@ -148,9 +150,10 @@ export async function updateGoal(demo: boolean, goal: Goal, input: GoalInput, st
   })
 }
 
-export type ContributionInput = { goal_id: string; amount_minor: string; contributed_on: string; note: string }
+/** `transfer_account_id` (or '') also posts an own transfer from it into the goal's account; when withdrawing, back to it. */
+export type ContributionInput = { goal_id: string; amount_minor: string; contributed_on: string; note: string; transfer_account_id: string }
 export async function recordContribution(demo: boolean, input: ContributionInput, request: string) {
-  const body = { request_id: request, ...input, note: input.note.trim() }
+  const body = { request_id: request, ...input, note: input.note.trim(), transfer_account_id: input.transfer_account_id || null }
   if (!demo) return api('/api/goals', { action: 'contribute', goal: body })
   await locked((f, { goals, contributions }) => {
     const goal = goals.find((g) => g.id === input.goal_id)
@@ -158,7 +161,17 @@ export async function recordContribution(demo: boolean, input: ContributionInput
     if (contributions.some((c) => c.id === request)) return
     if (goal.status !== 'active') throw Error(errors.GOAL_NOT_ACTIVE)
     if (BigInt(goal.saved_minor) + BigInt(input.amount_minor) < 0n) throw Error(errors.GOAL_WITHDRAWAL_EXCEEDS_SAVED)
-    save(f, { goals: strip(goals), goalContributions: [...contributions, { id: request, goal_id: goal.id, amount_minor: input.amount_minor, contributed_on: input.contributed_on, note: body.note }] })
+    const other = body.transfer_account_id
+    if (other && (other === goal.account_id || !f.accounts.some((a) => a.id === other && a.kind === 'asset'))) throw Error(errors.GOAL_TRANSFER_ACCOUNT_INVALID)
+    const saving = !input.amount_minor.startsWith('-')
+    const transfer = other ? { id: 'transfer-' + request, from: saving ? other : goal.account_id, to: saving ? goal.account_id : other,
+      amount: input.amount_minor.replace('-', ''), date: input.contributed_on, label: goal.name + (saving ? ' 저축' : ' 인출') } : null
+    save(f, {
+      goals: strip(goals),
+      goalContributions: [...contributions, { id: request, goal_id: goal.id, amount_minor: input.amount_minor, contributed_on: input.contributed_on, note: body.note,
+        transfer_id: transfer?.id ?? null, transfer_account_id: other }],
+      ...(transfer ? { transfers: [...(f.transfers ?? []), transfer] } : {}),
+    })
   })
 }
 

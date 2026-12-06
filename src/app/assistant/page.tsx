@@ -13,11 +13,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
   const { mode, from, q } = await searchParams
   const demo = mode === 'demo' || (mode !== 'connected' && !(await createClient()))
   const back = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && !from.startsWith('/assistant') ? from : demo ? '/demo' : '/'
-  return <div className="shell demo-dashboard as-shell">
+  return <div className="shell demo-dashboard ai-shell">
     <FinanceSidebar demo={demo} current="assistant" />
-    <main className="content as-page-main">
+    <main className="content ai-page-main">
       <AssistantChat variant="page" demo={demo} draft={typeof q === 'string' && q ? { text: q.slice(0, 500), at: 0 } : null}
-        closeControl={<Link className="button outline as-back" href={back}>← 이전 화면</Link>} />
+        backControl={<Link className="ai-back" href={back} aria-label="이전 화면">←</Link>} />
     </main>
   </div>
 }

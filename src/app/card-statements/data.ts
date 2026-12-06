@@ -1,4 +1,5 @@
 import { readDemoFinance, storageKey } from '@/lib/local-finance'
+import { billsFor, outstandingAfter, paymentNumber } from '@/lib/card-installments'
 import {
   available,
   monthOffset,
@@ -58,8 +59,8 @@ export async function load(
     history: all.filter(
       (s) => s.stage === 'confirmed' && s.month <= month && s.month >= monthOffset(month, -5),
     ),
-    installments: [],
-    future: '0',
+    installments: billsFor(f.installmentPlans ?? [], month),
+    future: (f.installmentPlans ?? []).reduce((total, plan) => total + outstandingAfter(plan, month), 0n).toString(),
   }
 }
 export async function sources(demo: boolean, s: Statement): Promise<Line[]> {
@@ -68,19 +69,25 @@ export async function sources(demo: boolean, s: Statement): Promise<Line[]> {
       '?' +
         new URLSearchParams({ view: 'sources', month: s.month, card: s.card_id, start: s.start, end: s.end }),
     )
-  return readDemoFinance(localStorage)
-    .purchases.filter(
-      (p) => p.status === 'approved' && p.accountId === s.card_id && p.date >= s.start && p.date <= s.end,
-    )
-    .map((p) => ({
-      tx: p.id,
-      kind: '일시불',
-      original: String(p.amount),
-      amount: String(p.amount),
-      merchant: p.merchant,
-      date: p.date,
-      round: '',
-    }))
+  // Like the connected sources: purchases in the period, plus installment purchases with a bill in this month.
+  const f = readDemoFinance(localStorage)
+  const planOf = (id: string) => f.installmentPlans?.find((plan) => plan.purchase_id === id)
+  return f.purchases
+    .filter((p) => p.status === 'approved' && p.accountId === s.card_id &&
+      ((p.date >= s.start && p.date <= s.end) || (planOf(p.id) && paymentNumber(planOf(p.id)!, s.month) !== null)))
+    .map((p) => {
+      const plan = planOf(p.id)
+      return {
+        tx: p.id,
+        kind: plan ? '할부' : '일시불',
+        original: String(p.amount),
+        amount: String(p.amount),
+        merchant: p.merchant,
+        date: p.date,
+        round: '',
+        ...(plan ? { outstanding: outstandingAfter(plan, s.month).toString() } : {}),
+      } satisfies Line
+    })
 }
 export type Action =
   | { action: 'save'; statement: Statement }

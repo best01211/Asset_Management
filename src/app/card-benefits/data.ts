@@ -7,6 +7,7 @@ const errors: Record<string, string> = {
   BENEFIT_CARD_NOT_FOUND: '사용할 수 있는 카드 계좌를 확인하세요.',
   BENEFIT_CATEGORY_NOT_FOUND: '업종을 다시 선택하세요.',
   CARD_BENEFIT_REQUEST_CONFLICT: '같은 요청이 다른 내용으로 저장됐습니다. 화면을 새로고침하세요.',
+  CARD_PURCHASE_NOT_FOUND: '신용카드 결제를 찾지 못했습니다.',
   INVALID_INPUT: '입력값을 확인하세요.',
 }
 async function api(query: string, body?: unknown) {
@@ -66,11 +67,13 @@ export function demoBenefitTerms(date: string): BenefitTerms[] {
 const demoOverrides = (date: string): PerformanceOverride[] => [
   { card_id: 'card', month: monthOffset(date.slice(0, 7), -1), amount: '420000', source: '샘플 카드사 앱' },
 ]
-type BenefitDemo = Finance & { benefitTerms?: BenefitTerms[]; benefitOverrides?: PerformanceOverride[] }
+type BenefitDemo = Finance & { benefitTerms?: BenefitTerms[]; benefitOverrides?: PerformanceOverride[]; benefitOverseas?: string[] }
 
 export function demoWorkspace(f: BenefitDemo, date: string): BenefitWorkspace {
   const cards = [...f.accounts.filter((a) => a.kind === 'credit').map((a) => ({ id: a.id, name: a.name })), ...sampleCards]
   const ids = new Set(cards.map((c) => c.id))
+  const installments = new Set((f.installmentPlans ?? []).map((p) => p.purchase_id))
+  const overseas = new Set(f.benefitOverseas ?? [])
   const approved = f.purchases.filter((p) => p.status === 'approved')
   const spending = new Map<string, bigint>()
   for (const p of approved) {
@@ -83,7 +86,16 @@ export function demoWorkspace(f: BenefitDemo, date: string): BenefitWorkspace {
     terms: f.benefitTerms ?? demoBenefitTerms(date),
     lines: approved
       .filter((p) => ids.has(p.accountId))
-      .map((p) => ({ tx: p.id, card_id: p.accountId, date: p.date, merchant: p.merchant, category_id: p.categoryId, amount: String(p.amount) })),
+      .map((p) => ({
+        tx: p.id,
+        card_id: p.accountId,
+        date: p.date,
+        merchant: p.merchant,
+        category_id: p.categoryId,
+        amount: String(p.amount),
+        installment: installments.has(p.id),
+        overseas: overseas.has(p.id),
+      })),
     spending: [...spending].map(([key, amount]) => ({ month: key.split('|')[0], category_id: key.split('|')[1], amount: String(amount) })),
     statements: (f.statements ?? [])
       .filter((s) => s.stage === 'confirmed')
@@ -121,6 +133,16 @@ export async function savePerformance(demo: boolean, card: string, month: string
     const list = (f.benefitOverrides ??= demoOverrides(date)).filter((o) => !(o.card_id === card && o.month === month))
     if (amount !== null) list.push({ card_id: card, month, amount, source: source.trim() })
     f.benefitOverrides = list
+    localStorage.setItem(storageKey, JSON.stringify(f))
+  })
+}
+
+// Marks a card purchase as paid overseas; rules that exclude overseas payments then skip it.
+export async function setOverseas(demo: boolean, tx: string, overseas: boolean) {
+  if (!demo) return api('', { action: 'overseas', transaction_id: tx, overseas })
+  await navigator.locks.request(storageKey, async () => {
+    const f = readDemoFinance(localStorage) as BenefitDemo
+    f.benefitOverseas = [...(f.benefitOverseas ?? []).filter((id) => id !== tx), ...(overseas ? [tx] : [])]
     localStorage.setItem(storageKey, JSON.stringify(f))
   })
 }

@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import { today as seoulToday } from '@/lib/local-finance'
 import { won } from '@/lib/assets'
 import {
-  addMonths, averageIncome, incomeBuckets, monthlyIncome, recurringStatus, seoulDay, stateLabels, validateIncome, validateRecurring,
+  addMonths, averageIncome, dividendCategoryId, incomeBuckets, monthlyIncome, recurringStatus, seoulDay, stateLabels, validateIncome, validateRecurring,
   type IncomeInput, type IncomeRecord, type RecurringIncome, type RecurringInput, type RecurringRow,
 } from '@/lib/income'
 import { load, recordIncome, reverseIncome, saveRecurring, type IncomeData, type RecordTarget } from './data'
@@ -43,13 +43,15 @@ function Bar({ value, label }: { value: number; label: string }) {
 }
 
 function CategorySelect({ data, value, onChange }: { data: IncomeData; value: string; onChange: (value: string) => void }) {
-  const groups = [...new Set(data.categories.map((c) => c.group))]
+  // Securities dividends come from the investment screen; their category is not offered here.
+  const choices = data.categories.filter((c) => !c.investment_only)
+  const groups = [...new Set(choices.map((c) => c.group))]
   return (
     <select value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">선택</option>
       {groups.map((g) => (
         <optgroup key={g} label={g}>
-          {data.categories.filter((c) => c.group === g).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          {choices.filter((c) => c.group === g).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </optgroup>
       ))}
     </select>
@@ -205,17 +207,20 @@ export default function Income({ demo }: { demo: boolean }) {
   }, [demo])
   useEffect(() => { reload() }, [reload])
 
-  const months = data ? monthlyIncome(data.records, thisMonth, 12) : []
+  // Ledger receipts plus the investment book's dividends: one income total, each managed where it was recorded.
+  const all = data ? [...data.records, ...data.dividends].sort((a, b) => b.received_at.localeCompare(a.received_at) || b.id.localeCompare(a.id)) : []
+  const categories = data ? [...data.categories, { id: dividendCategoryId, name: '증권 배당', group: '금융·투자 수익' }] : []
+  const months = monthlyIncome(all, thisMonth, 12)
   const current = months.at(-1)
   const previous = months.at(-2)
-  const average = data ? averageIncome(data.records, today) : { average: null, months: [] }
+  const average = data ? averageIncome(all, today) : { average: null, months: [] }
   const status = data ? recurringStatus(data.recurring, data.records, thisMonth, today) : []
   const waiting = status.filter((r) => r.state !== 'received')
   const peak = months.reduce((n, m) => (m.amount > n ? m.amount : n), 1n)
-  const shown = data ? data.records.filter((r) => seoulDay(r.received_at).startsWith(month)) : []
-  const buckets = data ? incomeBuckets(data.records, data.categories, month) : []
+  const shown = all.filter((r) => seoulDay(r.received_at).startsWith(month))
+  const buckets = incomeBuckets(all, categories, month)
   const monthTotal = months.find((m) => m.month === month)?.amount ?? 0n
-  const categoryName = (id: string) => data?.categories.find((c) => c.id === id)?.name ?? '수입'
+  const categoryName = (id: string) => categories.find((c) => c.id === id)?.name ?? '수입'
   const accountName = (id: string) => data?.accounts.find((a) => a.id === id)?.name ?? '계좌'
   const label = (r: IncomeRecord) => r.payer || categoryName(r.category_id)
   const ready = !!data && data.accounts.length > 0 && data.categories.length > 0
@@ -292,18 +297,21 @@ export default function Income({ demo }: { demo: boolean }) {
                             <td>{seoulDay(r.received_at).slice(5).replace('-', '.')}</td>
                             <td>
                               <b>{label(r)}</b>
-                              <small>{categoryName(r.category_id)}{r.recurring_id ? ' · 정기 수입' : ''}{r.memo ? ' · ' + r.memo : ''}{r.reversed ? ' · 취소됨: ' + r.reversal_reason : ''}</small>
+                              <small>{categoryName(r.category_id)}{r.recurring_id ? ' · 정기 수입' : ''}{r.memo ? ' · ' + r.memo : ''}{r.investment ? ' · 세후' : ''}{r.reversed ? ' · 취소됨: ' + r.reversal_reason : ''}</small>
                             </td>
-                            <td>{accountName(r.account_id)}</td>
+                            <td>{r.investment?.account ?? accountName(r.account_id)}</td>
                             <td className="numeric"><span className="in-amount">+{won(BigInt(r.amount_minor))}</span></td>
-                            <td>{!r.reversed && <button className="outline" onClick={() => setDialog({ kind: 'reverse', income: r })}>취소</button>}</td>
+                            <td>{r.investment
+                              ? <Link className="as-link" href={'/investments' + (demo ? '?mode=demo' : '')}>투자에서 관리</Link>
+                              : !r.reversed && <button className="outline" onClick={() => setDialog({ kind: 'reverse', income: r })}>취소</button>}</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
                 ) : <p>{monthText(month)}에 기록한 수입이 없습니다.</p>}
-                <small>취소한 수입은 원래 입금일에 되돌리는 기록이 남고 합계에서 빠집니다.</small>
+                <small>취소한 수입은 원래 입금일에 되돌리는 기록이 남고 합계에서 빠집니다. 증권 배당은 투자 화면의 기록을 세후 원화로 합산하며, 수정·취소도 투자 화면에서 합니다.</small>
+                {data.dividendError && <p className="as-hint" role="status">{data.dividendError}</p>}
               </section>
               <aside className="iv-panel">
                 <h2>최근 12개월</h2>

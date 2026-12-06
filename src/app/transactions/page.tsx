@@ -7,6 +7,7 @@ import { isBudgetMonth } from '@/lib/monthly-budget'
 import { defaultRange } from '@/lib/transaction-history'
 import TransactionsWorkspace from './workspace'
 import SettingsWindow from '../settings-window'
+import PageHeader from '../page-header'
 import '../dashboard.css'
 import './transactions.css'
 
@@ -22,10 +23,9 @@ export default async function TransactionsPage({ searchParams }: {
   return <div className="shell demo-dashboard transactions-shell">
     <FinanceSidebar demo={demo} current="transactions" />
     <main className="content">
-      <header className="transactions-heading">
-        <h1>거래</h1>
-        <div className="transactions-heading-actions">{demo && <p>샘플 데이터</p>}<Link className="button outline" href={demo ? '/income?mode=demo' : '/income'}>수입 기록</Link><SettingsWindow demo={demo} /></div>
-      </header>
+      <PageHeader title="거래" meta={(demo ? '브라우저 샘플' : '확정 원장') + ' · ' + range.from + ' ~ ' + range.to}>
+        <Link className="button outline" href={demo ? '/income?mode=demo' : '/income'}>수입 기록</Link><SettingsWindow demo={demo} />
+      </PageHeader>
       <TransactionsWorkspace demo={demo} explicitConnected={query.mode === 'connected'} tab={query.tab === 'review' ? 'review' : 'history'}
         reviewId={typeof query.id === 'string' ? query.id : undefined}
         range={range} initialType={query.type==='income'||query.type==='expense'?query.type:''} category={typeof query.category === 'string' ? query.category : ''} />

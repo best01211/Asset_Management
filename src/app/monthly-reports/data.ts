@@ -1,4 +1,4 @@
-import { accountBalance, postedIncomes, readDemoFinance, today } from '@/lib/local-finance'
+import { accountBalance, postedIncomes, postedTransfers, readDemoFinance, today } from '@/lib/local-finance'
 import { demoIncomeCategories, incomeBuckets, seoulDay } from '@/lib/income'
 import { demoBook } from '../investments/portfolio-data'
 import { annualSnapshot, normalizeClosing, shiftMonth } from '@/lib/period-analysis'
@@ -42,6 +42,7 @@ function demoSnapshot(month: string): Snapshot {
               approved,
               f.cardPayments?.filter((p) => beforeEnd(p.date)),
               postedIncomes(f).filter((i) => beforeEnd(seoulDay(i.received_at))),
+              postedTransfers(f).filter((t) => beforeEnd(t.date)),
             ),
           )
         : null,
@@ -106,6 +107,7 @@ function demoSnapshot(month: string): Snapshot {
                   approved.filter((p) => p.date < month + '-01'),
                   f.cardPayments?.filter((p) => p.date < month + '-01'),
                   postedIncomes(f).filter((i) => seoulDay(i.received_at) < month + '-01'),
+                  postedTransfers(f).filter((t) => t.date < month + '-01'),
                 ),
               )
             : null,

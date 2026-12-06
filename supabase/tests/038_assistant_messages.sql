@@ -36,6 +36,8 @@ begin
  -- Only the latest 200 messages (100 turns) are kept.
  for i in 1..101 loop
   perform public.save_assistant_turn(jsonb_build_object('request_id',gen_random_uuid(),'question','질문 '||i,'answer','답 '||i));
+  -- Turns are ordered by clock time; keep them apart on clocks coarser than a microsecond (Windows).
+  perform pg_sleep(0.002);
  end loop;
  if (select count(*) from public.assistant_messages)<>200 or exists (select 1 from public.assistant_messages where request_id=request)
   then raise exception 'PRUNE %',(select count(*) from public.assistant_messages); end if;

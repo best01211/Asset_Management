@@ -36,3 +36,10 @@
   .as-split li { grid-template-columns: 5rem minmax(0, 1fr) 3rem; }
 }
 .as-page .as-negative { color: #b42318; }
+
+/* Loan conditions: rate change rows inside the conditions dialog. */
+.as-rates { display: grid; gap: 8px; margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
+.as-rates legend { padding: 0 4px; font-weight: 700; }
+.as-rate-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.as-rate-row label { display: grid; gap: 4px; }
+.as-rates > button { justify-self: start; }

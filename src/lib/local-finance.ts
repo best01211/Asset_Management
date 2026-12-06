@@ -15,6 +15,8 @@ export type Purchase = {
   categoryId: string
   status: 'pending' | 'approved'
 }
+/** A sample own transfer between two asset accounts (posted by a goal contribution). */
+export type Transfer = { id: string; from: string; to: string; amount: string; date: string; label: string }
 export type Finance = {
   statements?: import('./card-statements').Statement[]
   cardPayments?: import('./card-statements').Payment[]
@@ -28,6 +30,8 @@ export type Finance = {
   annotations?: Record<string, Annotation>
   incomes?: IncomeRecord[]
   recurringIncomes?: RecurringIncome[]
+  transfers?: Transfer[]
+  installmentPlans?: import('./card-installments').InstallmentPlan[]
 }
 
 export const storageKey = 'asset-management:demo:v1'
@@ -92,6 +96,14 @@ export function demoIncomeSeed(date: string): Pick<Finance, 'incomes' | 'recurri
   }
 }
 
+// Sample: the household goods bought on the card today are paid in three interest-free bills from next month.
+export function demoInstallmentSeed(date: string, purchases: Purchase[]): Pick<Finance, 'installmentPlans'> {
+  const purchase = purchases.find((p) => p.id === '7' && p.accountId === 'card' && p.status === 'approved')
+  if (!purchase) return { installmentPlans: [] }
+  return { installmentPlans: [{ purchase_id: purchase.id, first_month: atDate(purchase.date, -1, 1).slice(0, 7), payment_count: 3,
+    principal_minor: String(purchase.amount), fee_minor: '0', version: 1 }] }
+}
+
 /** Received, not reversed sample incomes up to and including `until` (a Seoul day). */
 export function postedIncomes(data: Finance, until = '9999-12-31') {
   return (data.incomes ?? []).filter((income) => !income.reversed && seoulDay(income.received_at) <= until)
@@ -100,8 +112,20 @@ export function postedIncomes(data: Finance, until = '9999-12-31') {
 export function demoFinance(): Finance {
   const date = today()
   const day = Number(date.slice(8))
+  const purchases: Purchase[] = [
+    { id: '1', merchant: '동네 마트', date: atDate(date, 0, Math.min(day, 5)), amount: 46500, accountId: 'bank', categoryId: 'life', status: 'approved' },
+    { id: '2', merchant: '점심 식사', date: atDate(date, 0, Math.min(day, 9)), amount: 12800, accountId: 'card', categoryId: 'food', status: 'approved' },
+    { id: '5', merchant: '월간 장보기', date: atDate(date, 0, Math.min(day, 14)), amount: 82900, accountId: 'bank', categoryId: 'food', status: 'approved' },
+    { id: '6', merchant: '대중교통 정기권', date: atDate(date, 0, Math.min(day, 20)), amount: 68700, accountId: 'card', categoryId: 'transport', status: 'approved' },
+    { id: '7', merchant: '생활용품', date, amount: 163000, accountId: 'card', categoryId: 'life', status: 'approved' },
+    { id: '8', merchant: '동네 식당', date, amount: 18000, accountId: 'card', categoryId: 'food', status: 'pending' },
+    { id: '9', merchant: '생활용품점', date, amount: 32000, accountId: 'card', categoryId: 'life', status: 'pending' },
+    { id: '3', merchant: '대중교통', date, amount: 2800, accountId: 'card', categoryId: 'transport', status: 'pending' },
+    { id: '4', merchant: '카페', date, amount: 5500, accountId: 'cash', categoryId: 'food', status: 'pending' },
+  ]
   return {
     ...demoIncomeSeed(date),
+    ...demoInstallmentSeed(date, purchases),
     recurring: demoRecurringPayments(date),
     ledgerStartsOn: date.slice(0, 7) + '-01',
     accounts: [
@@ -114,17 +138,7 @@ export function demoFinance(): Finance {
       { id: 'transport', name: '교통', budget: 120000 },
       { id: 'life', name: '생활', budget: 250000 },
     ],
-    purchases: [
-      { id: '1', merchant: '동네 마트', date: atDate(date, 0, Math.min(day, 5)), amount: 46500, accountId: 'bank', categoryId: 'life', status: 'approved' },
-      { id: '2', merchant: '점심 식사', date: atDate(date, 0, Math.min(day, 9)), amount: 12800, accountId: 'card', categoryId: 'food', status: 'approved' },
-      { id: '5', merchant: '월간 장보기', date: atDate(date, 0, Math.min(day, 14)), amount: 82900, accountId: 'bank', categoryId: 'food', status: 'approved' },
-      { id: '6', merchant: '대중교통 정기권', date: atDate(date, 0, Math.min(day, 20)), amount: 68700, accountId: 'card', categoryId: 'transport', status: 'approved' },
-      { id: '7', merchant: '생활용품', date, amount: 163000, accountId: 'card', categoryId: 'life', status: 'approved' },
-      { id: '8', merchant: '동네 식당', date, amount: 18000, accountId: 'card', categoryId: 'food', status: 'pending' },
-      { id: '9', merchant: '생활용품점', date, amount: 32000, accountId: 'card', categoryId: 'life', status: 'pending' },
-      { id: '3', merchant: '대중교통', date, amount: 2800, accountId: 'card', categoryId: 'transport', status: 'pending' },
-      { id: '4', merchant: '카페', date, amount: 5500, accountId: 'cash', categoryId: 'food', status: 'pending' },
-    ],
+    purchases,
   }
 }
 
@@ -148,6 +162,7 @@ export function readDemoFinance(storage: Pick<Storage, 'getItem'>): Finance {
   const recurring = original.recurring?.filter((item) => item.due.startsWith(date.slice(0, 7)))
   return {
     ...(original.incomes ? {} : demoIncomeSeed(date)),
+    ...(original.installmentPlans ? {} : demoInstallmentSeed(date, original.purchases ?? [])),
     ...original,
     accounts: original.accounts.map((account) => account.openedOn || sampleAccountIds.has(account.id)
       ? account : { ...account, openedOn: date }),
@@ -158,13 +173,19 @@ export function readDemoFinance(storage: Pick<Storage, 'getItem'>): Finance {
   }
 }
 
-export function accountBalance(account: Account, approved: Purchase[], payments: NonNullable<Finance['cardPayments']> = [], incomes: IncomeRecord[] = []) {
+/** Sample transfers on or before `until` (a Seoul day). */
+export function postedTransfers(data: Finance, until = '9999-12-31') {
+  return (data.transfers ?? []).filter((transfer) => transfer.date <= until)
+}
+
+export function accountBalance(account: Account, approved: Purchase[], payments: NonNullable<Finance['cardPayments']> = [], incomes: IncomeRecord[] = [], transfers: Transfer[] = []) {
   const purchases = approved
     .filter((purchase) => purchase.accountId === account.id)
     .reduce((total, purchase) => total + purchase.amount, 0)
   const paid = payments.filter(p=>p.bank===account.id || p.card_id===account.id).reduce((v,p)=>v+Number(p.amount),0)
   const received = incomes.filter((income) => !income.reversed && income.account_id === account.id).reduce((v, income) => v + Number(income.amount_minor), 0)
-  return account.opening + (account.kind === 'credit' ? purchases : -purchases) - paid + received
+  const moved = transfers.reduce((v, t) => v + (t.to === account.id ? Number(t.amount) : 0) - (t.from === account.id ? Number(t.amount) : 0), 0)
+  return account.opening + (account.kind === 'credit' ? purchases : -purchases) - paid + received + moved
 }
 
 export function amount(value: FormDataEntryValue | null, minimum = 0) {

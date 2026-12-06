@@ -4,10 +4,11 @@ import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { amountWithin, defaultRange, formatMinor, kindLabels, transactionType, validRange } from '@/lib/transaction-history'
 import type { Annotation, HistoryData, HistoryRow, Option } from '@/lib/transaction-history'
-import { postedIncomes, readDemoFinance } from '@/lib/local-finance'
+import { postedIncomes, postedTransfers, readDemoFinance } from '@/lib/local-finance'
 import { demoIncomeCategories, seoulDay } from '@/lib/income'
 import { canLeaveDraft } from './draft'
 import HistoryDetail from './history-detail'
+import { SummaryStrip } from '../page-header'
 
 const types = { income: '수입', expense: '지출', transfer: '이체', other: '환불·정정·조정' }
 const sorts = { newest: '최신순', oldest: '과거순', amount: '금액순 (통화별)' }
@@ -46,11 +47,17 @@ function demoHistory(from: string, to: string): HistoryData {
     categories: demoIncomeCategories.filter((c) => c.id === item.category_id).map(({ id, name }) => ({ id, name })),
     accounts: data.accounts.filter((account) => account.id === item.account_id), source: '수입 기록', annotation: data.annotations?.[item.id],
   }))
+  const moves: HistoryRow[] = postedTransfers(data).filter((item) => item.date >= from && item.date <= to).map((item) => ({
+    id: item.id, name: item.label, date: item.date, amount: item.amount, currency: 'KRW', kind: 'own_transfer', categories: [],
+    accounts: [item.from, item.to].flatMap((id) => data.accounts.filter((account) => account.id === id)), source: '목표 저축 이체',
+    annotation: data.annotations?.[item.id],
+  }))
   return {
     annotations: true,
-    summary: { month, count: monthly.length + incomes.filter((item) => seoulDay(item.received_at).startsWith(month)).length,
+    summary: { month, count: monthly.length + incomes.filter((item) => seoulDay(item.received_at).startsWith(month)).length
+      + postedTransfers(data).filter((item) => item.date.startsWith(month)).length,
       expense: spent, income: earned.toString(), net: spent },
-    rows: [...purchases, ...received].sort((a, b) => b.date.localeCompare(a.date)),
+    rows: [...purchases, ...received, ...moves].sort((a, b) => b.date.localeCompare(a.date)),
   }
 }
 
@@ -190,14 +197,12 @@ export default function HistoryWorkspace({ demo, range, category: initialCategor
   ]
 
   return <>
-    <section className="transaction-summary" aria-label="이번 달 거래 요약">
-      <div className="transaction-summary-title"><h2>이번 달 거래 요약</h2><time dateTime={(summary?.month ?? current.from.slice(0, 7))}>{summary?.month ?? current.from.slice(0, 7)}</time></div>
-      <dl>{[
-        ['총수입', summary?.income], ['총지출', summary?.expense], ['순지출', summary?.net],
-      ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value == null ? '—' : formatMinor(value, 'KRW')}</dd></div>)}
-        <div><dt>확정 거래</dt><dd>{summary ? summary.count + '건' : '—'}</dd></div></dl>
-      <p>금액은 원화 원장 기준입니다. 순지출은 구매와 이체 수수료에서 환불을 뺀 금액입니다.</p>
-    </section>
+    <SummaryStrip label={'거래 요약 ' + (summary?.month ?? current.from.slice(0, 7))} items={[
+      { label: (summary?.month ?? current.from.slice(0, 7)) + ' 순지출', value: summary?.net == null ? '—' : formatMinor(summary.net, 'KRW'), note: '구매와 수수료에서 환불을 뺀 금액' },
+      { label: '총수입', value: summary?.income == null ? '—' : formatMinor(summary.income, 'KRW') },
+      { label: '총지출', value: summary?.expense == null ? '—' : formatMinor(summary.expense, 'KRW') },
+      { label: '확정 거래', value: summary ? summary.count + '건' : '—', note: '원화 원장 기준' },
+    ]} />
     {tabs}
     <div className="transaction-toolbar">
       <label className="transaction-search">검색<input type="search" value={search} placeholder="거래명·가맹점·메모·태그" onChange={(event) => { setSearch(event.target.value); resetPage() }} /></label>

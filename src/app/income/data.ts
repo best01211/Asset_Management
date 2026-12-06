@@ -1,9 +1,28 @@
 import { readDemoFinance, storageKey, today as seoulToday, type Finance } from '@/lib/local-finance'
+import { dec, mul, scale, type Book } from '@/lib/investment-book'
+import { readBook } from '../investments/portfolio-data'
 import {
-  demoIncomeCategories, type IncomeAccount, type IncomeCategory, type IncomeInput, type IncomeRecord, type RecurringIncome, type RecurringInput,
+  demoIncomeCategories, dividendCategoryId, type IncomeAccount, type IncomeCategory, type IncomeInput, type IncomeRecord, type RecurringIncome, type RecurringInput,
 } from '@/lib/income'
 
-export type IncomeData = { categories: IncomeCategory[]; accounts: IncomeAccount[]; records: IncomeRecord[]; recurring: RecurringIncome[] }
+/** `dividends` are the investment book's dividends: counted in the totals here, recorded and corrected on the investment screen. */
+export type IncomeData = {
+  categories: IncomeCategory[]; accounts: IncomeAccount[]; records: IncomeRecord[]; recurring: RecurringIncome[]
+  dividends: IncomeRecord[]; dividendError: string
+}
+
+/** Net dividends (after fee and tax, in won at the entry's rate) of the investment book, as read-only income rows. */
+export function dividendRecords(book: Book): IncomeRecord[] {
+  return book.events.filter((e) => e.kind === 'dividend' && !e.cancelled).map((e) => {
+    const net = mul(dec(e.gross) - dec(e.fee) - dec(e.tax), e.rate ? dec(e.rate) : 0n)
+    return {
+      id: 'investment:' + e.id, category_id: dividendCategoryId, account_id: e.account, amount_minor: ((net + scale / 2n) / scale).toString(),
+      received_at: e.at, payer: e.name || e.symbol || '증권 배당', memo: e.currency === 'KRW' ? '' : e.gross + ' ' + e.currency,
+      recurring_id: null, recurring_month: null, reversed: false, reversal_reason: null,
+      investment: { account: book.accounts.find((a) => a.id === e.account)?.name ?? '증권 계좌', name: e.name || e.symbol },
+    }
+  })
+}
 
 const errors: Record<string, string> = {
   UNAUTHORIZED: '연결된 사용자 세션이 필요합니다.',
@@ -17,6 +36,7 @@ const errors: Record<string, string> = {
   INCOME_NOT_FOUND: '수입 기록을 찾을 수 없습니다.',
   INCOME_ACCOUNT_INVALID: '입금 계좌는 사용 중인 원화 예금 계좌여야 합니다.',
   INCOME_CATEGORY_INVALID: '사용 중인 수입 분류를 선택해 주세요.',
+  INCOME_CATEGORY_DIVIDEND: '증권 배당은 투자 화면에서 기록합니다. 수입 합계에는 자동으로 들어갑니다.',
   INVALID_INPUT: '입력값을 확인하세요.',
 }
 async function api(path: string, body?: unknown) {
@@ -29,6 +49,8 @@ async function api(path: string, body?: unknown) {
 
 /** Receipts and recurring incomes for twelve months ending this month. Failures surface to the caller. */
 export async function load(demo: boolean): Promise<IncomeData> {
+  const dividends = readBook(demo).then((book) => ({ dividends: dividendRecords(book), dividendError: '' }),
+    () => ({ dividends: [], dividendError: '투자 화면의 배당을 불러오지 못해 합계에서 빠졌습니다.' }))
   if (demo) {
     const f = readDemoFinance(localStorage)
     return {
@@ -36,9 +58,11 @@ export async function load(demo: boolean): Promise<IncomeData> {
       accounts: f.accounts.filter((a) => a.kind === 'asset').map(({ id, name }) => ({ id, name })),
       records: [...(f.incomes ?? [])].sort((a, b) => b.received_at.localeCompare(a.received_at) || b.id.localeCompare(a.id)),
       recurring: f.recurringIncomes ?? [],
+      ...await dividends,
     }
   }
-  return api('/api/income?month=' + seoulToday().slice(0, 7))
+  const [ws, extra] = await Promise.all([api('/api/income?month=' + seoulToday().slice(0, 7)), dividends])
+  return { ...ws, ...extra }
 }
 
 async function locked(work: (f: Finance) => Partial<Finance> | void) {

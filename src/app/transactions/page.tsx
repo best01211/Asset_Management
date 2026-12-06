@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import FinanceSidebar from '../finance-sidebar'
 import { monthEnd } from '@/lib/home-dates'
 import { isBudgetMonth } from '@/lib/monthly-budget'
-import { defaultRange } from '@/lib/transaction-history'
+import { recentRange } from '@/lib/transaction-history'
 import TransactionsWorkspace from './workspace'
 import SettingsWindow from '../settings-window'
 import PageHeader from '../page-header'
@@ -19,7 +19,7 @@ export default async function TransactionsPage({ searchParams }: {
   const query = await searchParams
   const demo = query.mode === 'demo' || (query.mode !== 'connected' && !await createClient())
   const range = isBudgetMonth(query.month)
-    ? { from: query.month + '-01', to: monthEnd(query.month + '-01') } : query.year && /^\d{4}$/.test(query.year) && query.year>='1900' && query.year<='9998' ? {from:query.year+'-01-01',to:query.year+'-12-31'} : defaultRange()
+    ? { from: query.month + '-01', to: monthEnd(query.month + '-01') } : query.year && /^\d{4}$/.test(query.year) && query.year>='1900' && query.year<='9998' ? {from:query.year+'-01-01',to:query.year+'-12-31'} : recentRange()
   return <div className="shell demo-dashboard transactions-shell">
     <FinanceSidebar demo={demo} current="transactions" />
     <main className="content">

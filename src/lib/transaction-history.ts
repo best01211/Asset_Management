@@ -36,6 +36,14 @@ export function defaultRange() {
   return { from: date.slice(0, 7) + '-01', to: monthEnd(date) }
 }
 
+/** The transaction history opens on the last 12 months, this month included. */
+export function recentRange() {
+  const date = today()
+  const index = Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1 - 11
+  const from = String(Math.floor(index / 12)).padStart(4, '0') + '-' + String(index % 12 + 1).padStart(2, '0') + '-01'
+  return { from, to: monthEnd(date) }
+}
+
 export function validRange(from: string, to: string) {
   const valid = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && value >= '1900-01-01'
     && value <= '9998-12-31' && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().startsWith(value)

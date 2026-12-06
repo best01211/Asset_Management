@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { amountWithin, defaultRange, formatMinor, kindLabels, transactionType, validRange } from '@/lib/transaction-history'
+import { amountWithin, defaultRange, formatMinor, recentRange, kindLabels, transactionType, validRange } from '@/lib/transaction-history'
 import type { Annotation, HistoryData, HistoryRow, Option } from '@/lib/transaction-history'
 import { postedIncomes, postedTransfers, readDemoFinance } from '@/lib/local-finance'
 import { demoIncomeCategories, seoulDay } from '@/lib/income'
@@ -184,15 +184,16 @@ export default function HistoryWorkspace({ demo, range, category: initialCategor
   }
 
   const current = defaultRange()
+  const initial = recentRange()
   const chips = [
     search && { label: '검색 ' + search, clear: () => setSearch('') },
     type && { label: types[type as keyof typeof types], clear: () => setType('') },
     category && { label: categories.find((item) => item.id === category)?.name ?? '카테고리', clear: () => setCategory('') },
     account && { label: accounts.find((item) => item.id === account)?.name ?? '계좌', clear: () => setAccount('') },
     (amounts.min || amounts.max) && { label: '금액 ' + (amounts.min || '0') + ' ~ ' + (amounts.max || '제한 없음'), clear: () => setAmounts({ min: '', max: '' }) },
-    (period.from !== current.from || period.to !== current.to) && { label: period.from + ' ~ ' + period.to, clear: () => {
+    (period.from !== initial.from || period.to !== initial.to) && { label: period.from + ' ~ ' + period.to, clear: () => {
       if (!canLeaveDraft()) return
-      setSelected(''); setResult(null); setError(''); setPeriod(current)
+      setSelected(''); setResult(null); setError(''); setPeriod(initial)
     }},
   ]
 

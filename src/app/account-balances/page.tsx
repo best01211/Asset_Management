@@ -15,6 +15,6 @@ export default async function AccountBalancesPage({ searchParams }: { searchPara
     links={demo ? [] : [['/account-activity', '계좌 대조 및 거래 기록'], ['/finance-settings', '계좌·카테고리 설정'], ['/ledger-summary', '확정 원장']]}>
     {demo ? <SampleNotice href="/demo/accounts" label="샘플 계좌·카드 열기">
       샘플 데이터의 계좌 잔액과 카드 사용액은 계좌·카드 화면에서 확인하고 수정할 수 있습니다.
-    </SampleNotice> : <><OpeningBalances /><PaymentCards /></>}
+    </SampleNotice> : <><PaymentCards /><OpeningBalances /></>}
   </FinancePage>
 }

@@ -47,6 +47,10 @@
 .transaction-extra > p { flex-basis: 100%; font-size: 13px; color: var(--negative); }
 .transaction-extra input { max-width: 144px; }
 .transaction-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+/* Actions on the checked rows, shown above the table. */
+.transaction-bulk { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: var(--surface-muted); }
+.transaction-bulk > p { margin: 0; align-self: center; }
+.transaction-bulk .transaction-annotation { flex: 1 1 22rem; }
 .transaction-chips button { background: var(--accent-light); border-color: transparent; border-radius: 999px; white-space: normal; text-align: start; gap: 6px; }
 .history-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .history-grid-with-detail { grid-template-columns: minmax(0, 1.95fr) minmax(245px, 1fr); }

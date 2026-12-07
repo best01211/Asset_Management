@@ -8,6 +8,7 @@ import { postedIncomes, postedTransfers, readDemoFinance } from '@/lib/local-fin
 import { demoIncomeCategories, seoulDay } from '@/lib/income'
 import { canLeaveDraft } from './draft'
 import HistoryDetail from './history-detail'
+import CardChangeForm from './card-change-form'
 import { SummaryStrip } from '../page-header'
 
 const types = { income: '수입', expense: '지출', transfer: '이체', other: '환불·정정·조정' }
@@ -96,6 +97,8 @@ export default function HistoryWorkspace({ demo, range, category: initialCategor
   const [saved, setSaved] = useState<Record<string, Annotation>>({})
   const [detailVersion, setDetailVersion] = useState(0)
   const [detailsOpen, setDetailsOpen] = useState(false)
+  const [bulkCard, setBulkCard] = useState(false)
+  const [bulkNotice, setBulkNotice] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -140,7 +143,11 @@ export default function HistoryWorkspace({ demo, range, category: initialCategor
   const visible = filtered.slice(pageStart, pageStart + pageSize)
   const selectedRow = all.find((row) => row.id === selected)
   const summary = result?.summary
-  const resetPage = () => { setPage(0); setChecked([]) }
+  const resetPage = () => { setPage(0); setChecked([]); setBulkCard(false) }
+  // Checked purchases can change card together only when they are check-card purchases of one account.
+  const checkedRows = all.filter((row) => checked.includes(row.id))
+  const bulkAccount = checkedRows.length && checkedRows.every((row) => row.card && row.card.accountId === checkedRows[0].card?.accountId)
+    ? checkedRows[0].card?.accountId : undefined
 
   function loadPeriod(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -240,6 +247,17 @@ export default function HistoryWorkspace({ demo, range, category: initialCategor
               <time dateTime={period.from}>{period.from}</time> ~ <time dateTime={period.to}>{period.to}</time></p></div>
           {result && <small>{checked.length ? checked.length + '건 선택 · ' : ''}{filtered.length}건</small>}
         </div>
+        {!demo && checkedRows.length > 0 && <div className="transaction-bulk" aria-label="선택한 거래 작업">
+          {!bulkAccount ? <p>카드는 같은 통장의 체크카드 결제끼리만 함께 바꿀 수 있습니다.</p>
+            : bulkCard ? <CardChangeForm key={bulkAccount} ids={checkedRows.map((row) => row.id)} accountId={bulkAccount}
+              onClose={() => setBulkCard(false)} onSaved={(text) => {
+                setBulkCard(false); setChecked([]); setBulkNotice(text)
+                setRevision((value) => value + 1); setDetailVersion((value) => value + 1)
+              }} />
+            : <button type="button" className="outline" onClick={() => { setBulkNotice(''); setBulkCard(true) }}>선택한 {checkedRows.length}건 카드 바꾸기</button>}
+          {!bulkCard && <button type="button" className="outline" onClick={() => setChecked([])}>선택 해제</button>}
+        </div>}
+        {bulkNotice && !checkedRows.length && <p className="transaction-bulk" role="status">{bulkNotice}</p>}
         {error ? <div className="transaction-empty"><p role="alert">{error}</p><button type="button" className="outline" onClick={() => { setError(''); setRevision((value) => value + 1) }}>다시 시도</button></div> :
           !result ? <p className="transaction-empty" role="status">거래를 불러오는 중입니다.</p> :
           !visible.length ? <p className="transaction-empty">{filtered.length || search || chips.some(Boolean) ? '조건에 맞는 거래가 없습니다.' : '조회 기간에 확정 거래가 없습니다.'}</p> :
@@ -249,6 +267,7 @@ export default function HistoryWorkspace({ demo, range, category: initialCategor
                 <th scope="col" className="numeric">금액</th><th scope="col"><span className="home-visually-hidden">상세</span></th></tr></thead>
               <tbody>{visible.map((row) => <tr key={row.id} data-selected={row.id === selected || checked.includes(row.id)}>
                 <td><input type="checkbox" aria-label={row.name + ' 선택'} checked={checked.includes(row.id)} onChange={(event) => {
+                  setBulkNotice('')
                   setChecked((list) => event.target.checked ? [...list, row.id] : list.filter((id) => id !== row.id))
                 }} /></td>
                 <td><time dateTime={row.date}>{row.date.length === 10 ? row.date : seoulDate.format(new Date(row.date))}</time>

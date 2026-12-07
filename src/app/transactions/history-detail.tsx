@@ -8,6 +8,7 @@ import { formatMinor, isPurchase, kindLabels } from '@/lib/transaction-history'
 import type { Annotation, HistoryDetails, HistoryRow } from '@/lib/transaction-history'
 import { canLeaveDraft, useUnsavedDraft } from './draft'
 import CategoryMoveForm from './category-move-form'
+import CardChangeForm from './card-change-form'
 
 const auditLabels: Record<string, string> = {
   transaction_annotation_saved: '메모·태그 저장',
@@ -29,6 +30,7 @@ export default function HistoryDetail({ row, annotation, annotations, revision, 
   const [receiptFailed, setReceiptFailed] = useState(false)
   const [editing, setEditing] = useState(false)
   const [moving, setMoving] = useState(false)
+  const [changingCard, setChangingCard] = useState(false)
   const [tagOptions, setTagOptions] = useState<string[]>([])
   const [memo, setMemo] = useState(annotation?.memo ?? '')
   const [tags, setTags] = useState(annotation?.tags.join(', ') ?? '')
@@ -127,7 +129,10 @@ export default function HistoryDetail({ row, annotation, annotations, revision, 
       {!editing && <><dt>메모</dt><dd>{annotation?.memo || '—'}</dd>
         <dt>태그</dt><dd>{annotation?.tags.length ? annotation.tags.join(' · ') : '—'}</dd></>}
     </dl>
-    {moving && row.categoryAssignments?.length ? <CategoryMoveForm transactionId={row.id} assignments={row.categoryAssignments}
+    {changingCard && row.card ? <CardChangeForm ids={[row.id]} accountId={row.card.accountId} currentId={row.card.id}
+      onClose={() => setChangingCard(false)} onSaved={(text) => {
+        setChangingCard(false); setMessage(text); onCategoryChange()
+      }} /> : moving && row.categoryAssignments?.length ? <CategoryMoveForm transactionId={row.id} assignments={row.categoryAssignments}
       onClose={() => setMoving(false)} onSaved={() => {
         setMoving(false); setMessage('카테고리를 이동했습니다.'); onCategoryChange()
       }} /> : editing ? <form className="transaction-annotation" onSubmit={save}>
@@ -148,6 +153,7 @@ export default function HistoryDetail({ row, annotation, annotations, revision, 
         }}>취소</button></div>
     </form> : <div className="transaction-actions">
       {Boolean(row.categoryAssignments?.length) && <button type="button" className="outline" onClick={() => { setMessage(''); setMoving(true) }}>카테고리 이동</button>}
+      {!demo && row.card && <button type="button" className="outline" onClick={() => { setMessage(''); setChangingCard(true) }}>카드 바꾸기</button>}
       {annotations && <button className="outline" type="button" onClick={() => {
         setMemo(annotation?.memo ?? ''); setTags(annotation?.tags.join(', ') ?? ''); setMessage(''); setEditing(true)
       }}>메모·태그 수정</button>}

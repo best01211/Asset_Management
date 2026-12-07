@@ -17,7 +17,7 @@ type LedgerRow = {
   reversal: { reason: string } | null
   card?: CardLink | CardLink[] | null
 }
-type CardLink = { card: { name: string } | null }
+type CardLink = { card_id: string; card: { name: string } | null }
 type Related = { id: string; merchant: string; occurred_at: string; kind: string }
 type AnnotationRow = Annotation & { transaction_id: string }
 type OverrideRow = { transaction_id: string; source_category_id: string; target: Option }
@@ -30,12 +30,17 @@ const ledgerFields = [
   'refunds:refund_allocations!refund_allocations_user_id_transaction_id_fkey(category:categories!refund_allocations_user_id_category_id_fkey(id,name))',
   'movement:account_movements!account_movements_user_id_transaction_id_fkey(fee:transfer_fees!transfer_fees_user_id_transaction_id_fkey(category:categories!transfer_fees_user_id_category_id_fkey(id,name)),original:transactions!account_movements_user_id_original_purchase_id_fkey(id,splits:transaction_splits!transaction_splits_user_id_transaction_id_fkey(category:categories!transaction_splits_user_id_category_id_fkey(id,name))))',
   'reversal:purchase_reversals!purchase_reversals_user_id_original_purchase_id_fkey(reason)',
-  'card:transaction_cards!transaction_cards_user_id_transaction_id_fkey(card:payment_cards!transaction_cards_user_id_card_id_fkey(name))',
+  'card:transaction_cards!transaction_cards_user_id_transaction_id_fkey(card_id,card:payment_cards!transaction_cards_user_id_card_id_fkey(name))',
 ].join(',')
 
-function cardName(row: LedgerRow) {
-  const link = Array.isArray(row.card) ? row.card[0] : row.card
-  return link?.card?.name
+const cardLink = (row: LedgerRow) => (Array.isArray(row.card) ? row.card[0] : row.card) ?? undefined
+const cardName = (row: LedgerRow) => cardLink(row)?.card?.name
+
+// A check-card purchase pays from the asset account on its credit side.
+function checkCard(row: LedgerRow) {
+  if (row.kind !== 'purchase_debit') return undefined
+  const account = row.entries.find((entry) => entry.side === 'credit' && entry.account.kind === 'asset')?.account
+  return account ? { id: cardLink(row)?.card_id ?? null, accountId: account.id } : undefined
 }
 
 function nextDate(day: string) {
@@ -115,7 +120,7 @@ export async function loadHistory(supabase: SupabaseClient, userId: string, from
       }) : undefined,
       source: row.pending?.notification_event_id ? '결제 알림' : row.source_pending_id ? '사용자 입력 · 가져오기' : '원장 작업',
       pendingId: row.source_pending_id ?? undefined, annotation: metadata?.get(row.id),
-      reversed: Boolean(row.reversal),
+      reversed: Boolean(row.reversal), card: checkCard(row),
     }
   })
   const totals = spending.data as { gross_spending_minor: string; fee_minor: string; spending_minor: string } | null

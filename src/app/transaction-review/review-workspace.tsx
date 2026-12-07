@@ -320,7 +320,7 @@ export default function ReviewWorkspace({ initialId, openOnly = false, onChanged
                     }} /></td>}
                   <th scope="row">{row.merchant}</th>
                   <td>{formatSeoulTime(row.occurred_at)}</td>
-                  <td>{row.account?.name ?? '계좌'} · {row.allocations?.length
+                  <td>{row.card?.name ?? row.account?.name ?? '계좌'} · {row.allocations?.length
                     ? '분할 ' + row.allocations.length + '개' : row.category?.name ?? '미분류'}</td>
                   <td className="numeric">{formatAmount(row)}</td>
                   {canReview && <td><button type="button" className="outline"
@@ -369,6 +369,7 @@ export default function ReviewWorkspace({ initialId, openOnly = false, onChanged
               <dt>가맹점</dt><dd>{selected.merchant}</dd>
               <dt>금액</dt><dd>{formatAmount(selected)}</dd>
               <dt>결제 수단</dt><dd>{paymentLabels[selected.payment_method]}</dd>
+              {selected.card && <><dt>카드</dt><dd>{selected.card.name}</dd></>}
               <dt>계좌</dt><dd>{selected.account?.name ?? '계좌'}</dd>
               <dt>카테고리</dt><dd>{selected.allocations?.length
                 ? '분할 ' + selected.allocations.length + '개' : selected.category?.name ?? '미분류'}</dd>

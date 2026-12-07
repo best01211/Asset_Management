@@ -48,7 +48,7 @@ export type BenefitStatement = { id: string; card_id: string; month: string; sta
 export type PerformanceOverride = { card_id: string; month: string; amount: string; source: string }
 export type CategorySpending = { month: string; category_id: string; amount: string }
 export type BenefitWorkspace = {
-  cards: { id: string; name: string }[]
+  cards: { id: string; name: string; kind?: 'check' | 'credit' }[]
   categories: { id: string; name: string }[]
   terms: BenefitTerms[]
   lines: BenefitLine[]

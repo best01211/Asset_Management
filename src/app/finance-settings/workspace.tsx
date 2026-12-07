@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import Link from 'next/link'
 import type { PurchaseOptions } from '@/lib/supabase/purchase-options'
 
 export default function FinanceSettings() {
@@ -63,10 +64,10 @@ export default function FinanceSettings() {
         <form onSubmit={save}>
           <div className="fields">
             <label>계좌 이름<input name="name" maxLength={100} required disabled={saving} /></label>
-            <label>계좌 유형<select name="kind" disabled={saving}><option value="asset">원화 자산</option>
-              <option value="liability">원화 카드 부채</option></select></label>
+            <input type="hidden" name="kind" value="asset" />
           </div>
           <button type="submit" disabled={saving}>계좌 추가</button>
+          <p className="recovery-message">체크카드와 신용카드는 <Link href="/account-balances">계좌 잔액 화면의 카드</Link>에서 추가합니다.</p>
         </form>
       </section>
       <section className="panel" aria-labelledby="settings-categories">

@@ -15,7 +15,9 @@ type LedgerRow = {
   refunds: { category: Option }[]
   movement: { fee: { category: Option } | null; original: { id: string; splits: { category: Option }[] } | null } | null
   reversal: { reason: string } | null
+  card?: CardLink | CardLink[] | null
 }
+type CardLink = { card: { name: string } | null }
 type Related = { id: string; merchant: string; occurred_at: string; kind: string }
 type AnnotationRow = Annotation & { transaction_id: string }
 type OverrideRow = { transaction_id: string; source_category_id: string; target: Option }
@@ -28,7 +30,13 @@ const ledgerFields = [
   'refunds:refund_allocations!refund_allocations_user_id_transaction_id_fkey(category:categories!refund_allocations_user_id_category_id_fkey(id,name))',
   'movement:account_movements!account_movements_user_id_transaction_id_fkey(fee:transfer_fees!transfer_fees_user_id_transaction_id_fkey(category:categories!transfer_fees_user_id_category_id_fkey(id,name)),original:transactions!account_movements_user_id_original_purchase_id_fkey(id,splits:transaction_splits!transaction_splits_user_id_transaction_id_fkey(category:categories!transaction_splits_user_id_category_id_fkey(id,name))))',
   'reversal:purchase_reversals!purchase_reversals_user_id_original_purchase_id_fkey(reason)',
+  'card:transaction_cards!transaction_cards_user_id_transaction_id_fkey(card:payment_cards!transaction_cards_user_id_card_id_fkey(name))',
 ].join(',')
+
+function cardName(row: LedgerRow) {
+  const link = Array.isArray(row.card) ? row.card[0] : row.card
+  return link?.card?.name
+}
 
 function nextDate(day: string) {
   return new Date(Date.parse(day) + 86_400_000).toISOString().slice(0, 10)
@@ -95,7 +103,7 @@ export async function loadHistory(supabase: SupabaseClient, userId: string, from
     const refund = row.refunds.length ? row.refunds : row.movement?.original?.splits ?? []
     return {
       id: row.id, name: row.merchant, date: row.occurred_at, amount: row.amount_minor, currency: row.currency,
-      kind: income(row) > 0n ? 'income' : row.kind, payment: row.pending ? paymentLabels[row.pending.payment_method] : undefined,
+      kind: income(row) > 0n ? 'income' : row.kind, payment: cardName(row) ?? (row.pending ? paymentLabels[row.pending.payment_method] : undefined),
       accounts: uniqueOptions(row.entries.filter(({ account }) => account.kind === 'asset' || account.kind === 'liability').map(({ account }) => account)),
       // An income account is named after its income category.
       categories: uniqueOptions([...direct.map((category) => resolved(row.id, category)),

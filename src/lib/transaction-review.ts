@@ -14,11 +14,13 @@ export type ReviewTransaction = {
   occurred_at: string
   payment_method: PaymentMethod
   payment_account_id: string
+  card_id?: string | null
   category_id: string
   status: ReviewStatus
   version: number
   confirmed_transaction_id: string | null
   account: { name: string } | null
+  card?: { name: string } | null
   category: { name: string } | null
   allocations?: { category_id: string }[]
 }

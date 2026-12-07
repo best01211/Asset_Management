@@ -252,8 +252,8 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
         !error && <p role="status">카드 혜택을 불러오는 중입니다.</p>
       ) : !data.cards.length ? (
         <section className="iv-panel">
-          <p>카드 혜택을 계산하려면 원화 신용카드 계좌가 필요합니다.</p>
-          <Link href={demo ? '/demo/accounts' : '/finance-settings'}>계좌 설정 열기</Link>
+          <p>카드 혜택을 계산하려면 등록된 체크카드나 신용카드가 필요합니다.</p>
+          <Link href={demo ? '/demo/accounts' : '/account-balances'}>{demo ? '계좌 설정 열기' : '카드 등록하기'}</Link>
         </section>
       ) : (
         <>

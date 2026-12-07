@@ -1,9 +1,13 @@
 import type { createClient } from './server'
 import type { RecoveryAccount, RecoveryCategory } from '@/lib/notification-recovery'
 import { readPages } from './ledger-category'
+import { cardColumns } from '../payment-cards'
+import type { PaymentCard } from '../payment-cards'
 
 type Supabase = NonNullable<Awaited<ReturnType<typeof createClient>>>
-export type PurchaseOptions = { accounts: RecoveryAccount[]; categories: RecoveryCategory[]; archivedCategories?: RecoveryCategory[] }
+export type PurchaseOptions = {
+  accounts: RecoveryAccount[]; categories: RecoveryCategory[]; archivedCategories?: RecoveryCategory[]; cards?: PaymentCard[]
+}
 type CategoryRow = RecoveryCategory & { expense_account_id: string | null; parent?: { name: string; sort_order: number } | null }
 type AccountRow = { id: string; name: string; kind: RecoveryAccount['kind'] | 'expense'; active: boolean }
 
@@ -12,11 +16,12 @@ export async function purchaseOptions(supabase: Supabase, userId: string): Promi
   if (initialized.error && !['PGRST202', '42883'].includes(initialized.error.code)) return null
   const columns = initialized.error ? 'id,name,expense_account_id'
     : 'id,name,expense_account_id,is_active,sort_order,system_key,parent:category_groups!categories_same_type_group(name,sort_order)'
-  const [accounts, categories] = await Promise.all([
+  const [accounts, categories, cards] = await Promise.all([
     readPages<AccountRow>((start, end) => supabase.from('financial_accounts').select('id,name,kind,active').eq('user_id', userId)
       .eq('currency', 'KRW').in('kind', ['asset', 'liability', 'expense']).order('name').order('id').range(start, end).returns<AccountRow[]>()),
     readPages<CategoryRow>((start, end) => supabase.from('categories').select(columns)
       .eq('user_id', userId).order('name').order('id').range(start, end).returns<CategoryRow[]>()),
+    supabase.from('payment_cards').select(cardColumns).eq('user_id', userId).eq('active', true).order('name').returns<PaymentCard[]>(),
   ])
   if (!accounts || !categories) return null
 
@@ -30,5 +35,6 @@ export async function purchaseOptions(supabase: Supabase, userId: string): Promi
       ? [{ id: account.id, name: account.name, kind: account.kind }] : []),
     categories: options.filter((option) => option.is_active !== false),
     archivedCategories: options.filter((option) => option.is_active === false),
+    cards: cards.data ?? [],
   }
 }

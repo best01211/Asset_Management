@@ -23,13 +23,14 @@ export async function GET(request: NextRequest) {
       if (!row.data) return financeJson({ error: 'STATEMENT_NOT_FOUND' }, 404)
       resolvedMonth = row.data.statement_month.slice(0, 7)
     }
-    const { data, error } = await supabase.rpc('statement_workspace', {
-      p_month: resolvedMonth + '-01',
-      p_analysis: q.get('analysis') === '1',
-    })
+    const [{ data, error }, cards] = await Promise.all([
+      supabase.rpc('statement_workspace', { p_month: resolvedMonth + '-01', p_analysis: q.get('analysis') === '1' }),
+      supabase.from('payment_cards').select('id,settlement_account_id').eq('kind', 'credit').not('settlement_account_id', 'is', null),
+    ])
+    const settlements = Object.fromEntries((cards.data ?? []).map((c) => [c.id, c.settlement_account_id]))
     return error
       ? financeRpcError(error, 'STATEMENT_READ_FAILED')
-      : financeJson({ ...data, month: resolvedMonth })
+      : financeJson({ ...data, settlements, month: resolvedMonth })
   }
   if (q.get('view') === 'sources') {
     if (

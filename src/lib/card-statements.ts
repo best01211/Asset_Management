@@ -44,6 +44,8 @@ export type AccountOption = { id: string; name: string; kind: 'asset' | 'liabili
 export type Workspace = {
   cycles: Pick<Statement, 'card_id' | 'month' | 'start' | 'end' | 'due' | 'bank_id'>[]
   accounts: AccountOption[]
+  /** The account each credit card's bill is paid from, by card id. */
+  settlements?: Record<string, string>
   rows: Statement[]
   payments: Payment[]
   history: Pick<Statement, 'month' | 'card_id' | 'billed' | 'paid'>[]
@@ -73,7 +75,7 @@ export function cycleDates(data: Workspace, month: string, card: string) {
     start: shift(previous?.start || ''),
     end: shift(previous?.end || ''),
     due: shift(previous?.due || ''),
-    bank_id: previous?.bank_id || '',
+    bank_id: previous?.bank_id || data.settlements?.[card] || '',
   }
 }
 export const sum = (values: string[]) => values.reduce((total, value) => total + BigInt(value), 0n)

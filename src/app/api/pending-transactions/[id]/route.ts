@@ -19,7 +19,8 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     || BigInt(input.amount_minor) > 9223372036854775807n
     || typeof input.occurred_at !== 'string' || !timestamp.test(input.occurred_at) || !Number.isFinite(Date.parse(input.occurred_at))
     || !paymentMethods.some((method) => method === input.payment_method)
-    || !isUuid(input.payment_account_id) || !isUuid(input.category_id)) {
+    || !isUuid(input.payment_account_id) || !isUuid(input.category_id)
+    || (input.card_id != null && !isUuid(input.card_id))) {
     return NextResponse.json({ error: 'INVALID_INPUT' }, { status: 400, headers })
   }
 
@@ -28,6 +29,12 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   const { data: session, error: authError } = await supabase.auth.getUser()
   if (authError || !session.user) return NextResponse.json({ error: 'UNAUTHORIZED' }, { status: 401, headers })
 
+  // A caller that does not send card_id keeps the draft's card.
+  let card = input.card_id ?? null
+  if (!('card_id' in input)) {
+    const current = await supabase.from('pending_transactions').select('card_id').eq('id', id).maybeSingle()
+    card = current.data?.card_id ?? null
+  }
   const { data, error } = await supabase.rpc('edit_pending_expense', {
     p_pending_id: id,
     p_expected_version: input.expected_version,
@@ -37,10 +44,12 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     p_payment_method: input.payment_method,
     p_payment_account_id: input.payment_account_id,
     p_category_id: input.category_id,
+    p_card_id: card,
   })
   if (error?.message === 'PENDING_NOT_FOUND') return NextResponse.json({ error: error.message }, { status: 404, headers })
   if (error?.message === 'STALE_OR_NOT_REVIEWABLE') return NextResponse.json({ error: error.message }, { status: 409, headers })
-  if (error?.message === 'ACCOUNT_CATEGORY_MISMATCH' || error?.message === 'PENDING_SPLIT_AMOUNT_MISMATCH') {
+  if (error?.message === 'ACCOUNT_CATEGORY_MISMATCH' || error?.message === 'PENDING_SPLIT_AMOUNT_MISMATCH'
+    || error?.message === 'CARD_ACCOUNT_MISMATCH') {
     return NextResponse.json({ error: error.message }, { status: 422, headers })
   }
   if (error?.code.startsWith('22')) return NextResponse.json({ error: 'INVALID_INPUT' }, { status: 400, headers })

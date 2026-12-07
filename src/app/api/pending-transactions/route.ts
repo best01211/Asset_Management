@@ -40,8 +40,9 @@ export async function GET(request: NextRequest) {
 
   const limit = Number(pageSize)
   let query = supabase.from('pending_transactions').select(
-    'id,merchant,amount_minor::text,currency,occurred_at,payment_method,payment_account_id,category_id,status,version,confirmed_transaction_id,' +
+    'id,merchant,amount_minor::text,currency,occurred_at,payment_method,payment_account_id,card_id,category_id,status,version,confirmed_transaction_id,' +
     'account:financial_accounts!pending_transactions_user_id_payment_account_id_fkey(name),' +
+    'card:payment_cards!pending_transactions_user_id_card_id_fkey(name),' +
     'category:categories!pending_transactions_user_id_category_id_fkey(name),' +
     'allocations:pending_purchase_splits!pending_purchase_splits_user_id_pending_id_fkey(category_id)',
   ).eq('user_id', user.id)
@@ -75,7 +76,8 @@ export async function POST(request: NextRequest) {
       || typeof b.payment_method !== 'string' || !['credit_card','debit_card','cash'].includes(b.payment_method)
       || !isUuid(b.payment_account_id) || !isUuid(b.category_id)
       || (b.request_id != null && (!isUuid(b.request_id) || b.notification_event_id != null))
-      || (b.notification_event_id != null && !isUuid(b.notification_event_id))) {
+      || (b.notification_event_id != null && !isUuid(b.notification_event_id))
+      || (b.card_id != null && (!isUuid(b.card_id) || !b.request_id))) {
     return NextResponse.json({ error: 'INVALID_INPUT' }, { status: 400 })
   }
   const supabase = await createClient()
@@ -88,7 +90,7 @@ export async function POST(request: NextRequest) {
     p_payment_account_id: b.payment_account_id, p_category_id: b.category_id,
   }
   const { data, error } = b.request_id
-    ? await supabase.rpc('create_manual_pending_expense', { ...input, p_request_id: b.request_id })
+    ? await supabase.rpc('create_manual_pending_expense', { ...input, p_request_id: b.request_id, p_card_id: b.card_id ?? null })
     : await supabase.rpc('create_pending_expense', { ...input, p_notification_event_id: b.notification_event_id ?? null })
   if (error?.message === 'MANUAL_REQUEST_CONFLICT') return NextResponse.json({ error: error.message }, { status: 409 })
   if (error) return NextResponse.json({ error: 'CREATE_PENDING_FAILED' }, { status: 422 })

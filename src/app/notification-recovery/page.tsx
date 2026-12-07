@@ -32,7 +32,8 @@ export default async function NotificationRecoveryPage({
       links={[[connected ? '/transactions?tab=review' : '/transactions?mode=demo&tab=review', '거래 검토']]}>
       {typeof options === 'string'
         ? <section className="panel" aria-label="연결 상태"><p>{options}</p></section>
-        : <RecoveryWorkspace connected={connected} initialAccounts={options.accounts} initialCategories={options.categories} />}
+        : <RecoveryWorkspace connected={connected} initialAccounts={options.accounts} initialCategories={options.categories}
+          initialCards={'cards' in options ? options.cards ?? [] : []} />}
     </FinancePage>
   )
 }

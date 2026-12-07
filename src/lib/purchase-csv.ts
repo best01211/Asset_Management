@@ -87,21 +87,25 @@ export async function readPurchaseCsv(body: ReadableStream<Uint8Array> | null) {
   const text = await readCsv(body)
   if (text.includes('\0')) throw new PurchaseCsvError('INVALID_CSV')
   const [keys, ...rows] = records(text)
-  if (keys?.length !== header.length || !header.every((key, i) => key === keys[i])) {
+  // The card_id column is optional. An empty cell lets a check-card row take the account's only check card.
+  const withCard = keys?.length === header.length + 1 && keys[header.length] === 'card_id'
+  if (!keys || (keys.length !== header.length && !withCard) || !header.every((key, i) => key === keys[i])) {
     throw new PurchaseCsvError('CSV_HEADER_INVALID', 1)
   }
   if (!rows.length) throw new PurchaseCsvError('CSV_EMPTY')
   return rows.map((row, index) => {
-    const [merchant, amount, occurredAt, method, account, category] = row.map((cell) => cell.trim())
-    if (row.length !== header.length || !merchant || merchant.length > 200 ||
+    const [merchant, amount, occurredAt, method, account, category, card = ''] = row.map((cell) => cell.trim())
+    if (row.length !== keys.length || !merchant || merchant.length > 200 ||
       !/^[1-9]\d{0,18}$/.test(amount) || BigInt(amount) > 9223372036854775807n ||
       !timestamp.test(occurredAt) || !Number.isFinite(Date.parse(occurredAt)) ||
-      !paymentMethods.some((candidate) => candidate === method) || !isUuid(account) || !isUuid(category)) {
+      !paymentMethods.some((candidate) => candidate === method) || !isUuid(account) || !isUuid(category)
+      || (card !== '' && (!isUuid(card) || method === 'cash'))) {
       throw new PurchaseCsvError('CSV_ROW_REJECTED', index + 2)
     }
     return {
       merchant: merchant.replace(/\r\n?/g, '\n'), amount_minor: amount, occurred_at: occurredAt,
       payment_method: method, payment_account_id: account.toLowerCase(), category_id: category.toLowerCase(),
+      ...(card ? { card_id: card.toLowerCase() } : {}),
     }
   })
 }

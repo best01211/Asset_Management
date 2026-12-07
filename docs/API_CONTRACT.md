@@ -29,7 +29,7 @@
 ```
 
 - 실패 코드는 `unrecognized_format`, `missing_fields`, `ambiguous_payment` 중 하나다. 원문 또는 추가 필드는 허용하지 않는다. 날짜는 시간대가 포함된 ISO 8601 형식이다.
-- 파싱 성공 또는 수동 복구 시 같은 이벤트 정보와 `extraction.status: "parsed"`를 보낸다. `extraction`에는 `merchant`, `amount_minor`, `occurred_at`, `payment_method`, `payment_account_id`, `category_id`가 필요하다.
+- 파싱 성공 또는 수동 복구 시 같은 이벤트 정보와 `extraction.status: "parsed"`를 보낸다. `extraction`에는 `merchant`, `amount_minor`, `occurred_at`, `payment_method`, `payment_account_id`, `category_id`가 필요하다. 선택 필드 `card_id`로 결제한 카드를 정한다. `card_id`가 `null`이면 카드 없이 계좌에서 결제한 것이다. `card_id`를 보내지 않은 체크카드(`debit_card`) 결제는 그 통장에 연결된 사용 중인 체크카드가 한 장뿐일 때 그 카드로 채운다. 신용카드 결제는 그 신용카드로 채운다. 통장에 연결되지 않은 카드를 보내면 `400 INVALID_INPUT`이다.
 - 저장 또는 재전송 성공은 HTTP `200`과 `event_id`, `status`, `pending_transaction_id`, `error_code`를 반환한다. 상태는 `candidate_ready` 또는 `parse_failed`다. 계좌나 카테고리를 다시 골라야 할 때는 `parse_failed`와 `account_category_mismatch`를 반환한다.
 - 이벤트 키, 출처 패키지, 최초 수신 시각을 기기에서 재전송마다 유지한다. 같은 이벤트에 일치하는 후보를 다시 제출하면 기존 후보 ID를 반환한다. 출처·최초 수신 시각 또는 이미 연결된 후보의 내용이 달라지면 `409 NOTIFICATION_EVENT_CONFLICT`를 반환한다.
 - 다른 이벤트 키는 결제 항목이 같아도 각각의 대기 후보를 생성한다. 결제 중복 검토는 별도 흐름이다. 사용자 승인 전까지 확정 원장에는 반영하지 않는다.
@@ -93,6 +93,8 @@
 ```csv
 merchant,amount_minor,occurred_at,payment_method,payment_account_id,category_id
 ```
+
+마지막에 `card_id` 열을 더할 수 있다(선택). 칸에 카드 UUID를 넣으면 그 카드로 결제한 것으로 남는다. 칸이 비었거나 열이 없으면, 체크카드 결제는 그 통장에 사용 중인 체크카드가 한 장뿐일 때 그 카드로 채운다. 현금 행에는 카드를 넣을 수 없고, 통장에 연결되지 않은 카드는 `422 CSV_ROW_REJECTED`다.
 
 금액은 양의 원 단위 정수다. 발생 시각은 시간대를 포함한 ISO 형식, 결제 수단은 `credit_card`, `debit_card`, `cash` 중 하나다. 계좌와 카테고리에는 사용자가 소유한 UUID를 사용한다. 쉼표·인용 부호·개행이 포함된 텍스트는 CSV 인용 규칙을 따른다.
 

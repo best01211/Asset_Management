@@ -19,8 +19,14 @@ async function authorize() {
 export async function GET() {
   const { supabase, response } = await authorize()
   if (!supabase) return response
-  const { data, error } = await supabase.rpc('list_account_balances')
-  return error ? reply({ error: 'ACCOUNT_BALANCE_LIST_FAILED' }, 500) : reply({ accounts: data })
+  const [balances, credit] = await Promise.all([
+    supabase.rpc('list_account_balances'),
+    // A credit card keeps its bill in a liability account with the card's id; it is managed as a card, not an account.
+    supabase.from('payment_cards').select('id').eq('kind', 'credit'),
+  ])
+  if (balances.error || credit.error || !Array.isArray(balances.data)) return reply({ error: 'ACCOUNT_BALANCE_LIST_FAILED' }, 500)
+  const cards = new Set(credit.data.map((card) => card.id))
+  return reply({ accounts: balances.data.filter((account: { id: string }) => !cards.has(account.id)) })
 }
 
 export async function POST(request: NextRequest) {

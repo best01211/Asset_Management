@@ -1,0 +1,13 @@
+/* 카드 할부 청구 계획: shares the 카드 명세서·납부 frame (iv-page, iv-summary, cs-grid). */
+.ci-page .iv-panel { display: grid; align-content: start; gap: 12px; }
+.ci-page .iv-panel h2 { font-size: 19px; }
+.ci-page .iv-panel p { margin: 0; color: var(--text-secondary); font-size: 14px; }
+.ci-page .ci-num { text-align: right; white-space: nowrap; }
+.ci-page tr[aria-current] td { background: var(--accent-light); }
+.ci-page .ci-empty { padding: 24px 0; text-align: center; }
+.ci-page .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ci-page .iv-panel form { display: grid; gap: 14px; }
+
+.ci-page .ci-meta { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: 14px; }
+.ci-page .ci-meta dd { margin: 0; text-align: right; }
+.ci-page .ci-actions { display: flex; gap: 8px; flex-wrap: wrap; }

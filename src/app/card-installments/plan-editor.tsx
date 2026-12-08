@@ -58,15 +58,18 @@ export default function PlanEditor({ initialPlan }: { initialPlan: CardInstallme
     void save(new FormData(event.currentTarget))
   }
 
-  return <section className="panel" aria-labelledby="installment-plan">
+  return <aside className="iv-panel" aria-labelledby="installment-plan">
     <h2 id="installment-plan">{plan.merchant} 할부 계획</h2>
     {plan.reversed ? <p>정정된 구매입니다.</p> : <>
-      <p>구매 월 {plan.purchase_month} · 계획 가능 원금 {formatWon(plan.available_minor)}</p>
+      <dl className="ci-meta">
+        <dt>구매 월</dt><dd>{plan.purchase_month}</dd>
+        <dt>계획 가능 원금</dt><dd>{formatWon(plan.available_minor)}</dd>
+      </dl>
       {plan.needs_review && <p className="recovery-message">환불이 기록됐습니다. 카드 청구 내역을 확인한 뒤 계획을 수정하거나 해제해 주세요.</p>}
       {BigInt(plan.available_minor) >= 2n && <form key={plan.version} onSubmit={submit}>
         <div className="fields">
-          <label>첫 청구 월<input name="firstMonth" type="month" min={plan.purchase_month} max="9998-12"
-            defaultValue={plan.first_month ?? plan.purchase_month} required disabled={saving} /></label>
+          <label>첫 납부월<input name="firstMonth" type="month" min={plan.purchase_month} max="9998-12"
+            defaultValue={plan.first_month ?? nextMonth(plan.purchase_month)} required disabled={saving} /></label>
           <label>할부 회차<input name="paymentCount" type="number" min={2} max={60}
             defaultValue={plan.payment_count ?? 2} required disabled={saving} /></label>
           <label>계획 원금 (원)<MoneyInput name="principal" pattern="[1-9][0-9]{0,18}"
@@ -75,11 +78,19 @@ export default function PlanEditor({ initialPlan }: { initialPlan: CardInstallme
           <label>예상 수수료 합계 (원)<MoneyInput name="fee" pattern="0|[1-9][0-9]{0,18}"
             defaultValue={plan.fee_minor ?? '0'} required disabled={saving} /></label>
         </div>
-        <button type="submit" disabled={saving}>{saving ? '저장 중' : '할부 계획 저장'}</button>
+        <small>첫 납부월은 카드값이 처음 빠져나가는 달입니다. 이번 달 사용분은 보통 다음 달에 납부합니다.</small>
+        <div className="ci-actions">
+          <button type="submit" disabled={saving}>{saving ? '저장 중' : '할부 계획 저장'}</button>
+          {plan.first_month && <button className="outline" type="button" disabled={saving}
+            onClick={() => void save(null)}>할부 계획 해제</button>}
+        </div>
       </form>}
-      {plan.first_month && <button className="outline" type="button" disabled={saving}
-        onClick={() => void save(null)}>할부 계획 해제</button>}
     </>}
     <p role="status">{message}</p>
-  </section>
+  </aside>
+}
+
+function nextMonth(month: string) {
+  const [year, value] = month.split('-').map(Number)
+  return value === 12 ? `${year + 1}-01` : `${year}-${String(value + 1).padStart(2, '0')}`
 }

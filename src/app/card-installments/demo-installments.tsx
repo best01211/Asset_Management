@@ -20,7 +20,7 @@ export default function DemoInstallments({ month, purchaseId }: { month: string;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setData(readDemoFinance(localStorage))
   }, [])
-  if (!data) return <section className="panel"><p role="status">할부 계획을 불러오는 중입니다.</p></section>
+  if (!data) return <section className="iv-panel"><p role="status">할부 계획을 불러오는 중입니다.</p></section>
 
   const plans = data.installmentPlans ?? []
   const cards = new Set(data.accounts.filter((a) => a.kind === 'credit').map((a) => a.id))
@@ -62,12 +62,20 @@ export default function DemoInstallments({ month, purchaseId }: { month: string;
     ], '할부 계획을 저장했습니다.')
   }
 
-  return <div className="detail-grid">
-    <section className="panel" aria-labelledby="installment-schedule">
-      <h2 id="installment-schedule">{month} 예상 청구액</h2>
+  const fee = bills.reduce((sum, b) => sum + BigInt(b.fee_minor), 0n)
+  return <>
+  <section className="iv-summary" aria-label={month + ' 할부 요약'}>
+    <div><span>{month} 할부 납부 예정</span><strong>{formatWon(String(total))}</strong></div>
+    <div><span>할부 건수</span><b>{bills.length}건</b></div>
+    <div><span>예상 수수료</span><b>{formatWon(String(fee))}</b></div>
+    <div><span>이번 달에 끝나는 할부</span><b>{bills.filter((b) => b.payment_number === b.payment_count).length}건</b></div>
+  </section>
+  <div className="cs-grid">
+    <section className="iv-panel" aria-labelledby="installment-schedule">
+      <h2 id="installment-schedule">{month} 납부할 할부</h2>
       <p><strong>{formatWon(String(total))}</strong> · 계획 원금과 예상 수수료 합계</p>
       <p><Link href={'/card-statements?mode=demo&month=' + month}>카드 명세서·납부 샘플 보기</Link></p>
-      {bills.length === 0 ? <p>이 달의 할부 계획이 없습니다.</p> :
+      {bills.length === 0 ? <p>이 달에 납부할 할부가 없습니다.</p> :
         <ul className="summary-list">{bills.map((bill) => {
           const p = data.purchases.find((x) => x.id === bill.purchase_id)
           return <li key={bill.purchase_id}>
@@ -80,14 +88,14 @@ export default function DemoInstallments({ month, purchaseId }: { month: string;
           </li>
         })}</ul>}
       <h3>남은 할부 원금</h3>
-      <p>{formatWon(plans.reduce((sum, p) => sum + outstandingAfter(p, month), 0n).toString())} · {month} 이후 청구될 원금</p>
+      <p>{formatWon(plans.reduce((sum, p) => sum + outstandingAfter(p, month), 0n).toString())} · {month} 이후 납부할 원금</p>
     </section>
-    {purchase ? <section className="panel" aria-labelledby="installment-plan">
+    {purchase ? <section className="iv-panel" aria-labelledby="installment-plan">
       <h2 id="installment-plan">{purchase.merchant} 할부 계획</h2>
       <p>구매일 {purchase.date} · {accountName(purchase.accountId)} · 계획 가능 원금 {formatWon(String(purchase.amount))}</p>
       <form key={purchase.id + ':' + (plan?.version ?? 0)} onSubmit={save}>
         <div className="fields">
-          <label>첫 청구 월<input name="firstMonth" type="month" min={purchase.date.slice(0, 7)} max="9998-12"
+          <label>첫 납부월<input name="firstMonth" type="month" min={purchase.date.slice(0, 7)} max="9998-12"
             defaultValue={plan?.first_month ?? purchase.date.slice(0, 7)} required /></label>
           <label>할부 회차<input name="paymentCount" type="number" min={2} max={60} defaultValue={plan?.payment_count ?? 2} required /></label>
           <label>계획 원금 (원)<MoneyInput name="principal" defaultValue={plan?.principal_minor ?? String(purchase.amount)} required /></label>
@@ -100,7 +108,7 @@ export default function DemoInstallments({ month, purchaseId }: { month: string;
       {error && <p role="alert">{error}</p>}
       <p role="status">{message}</p>
       <p><Link href={href({})}>다른 구매 선택</Link></p>
-    </section> : <section className="panel" aria-labelledby="installment-pick">
+    </section> : <section className="iv-panel" aria-labelledby="installment-pick">
       <h2 id="installment-pick">할부 계획 등록</h2>
       {message && <p role="status">{message}</p>}
       {purchaseId && <p>할부 계획을 연결할 신용카드 구매를 찾지 못했습니다.</p>}
@@ -115,4 +123,5 @@ export default function DemoInstallments({ month, purchaseId }: { month: string;
       })}</ul> : <p>확정된 신용카드 구매가 없습니다.</p>}
     </section>}
   </div>
+  </>
 }

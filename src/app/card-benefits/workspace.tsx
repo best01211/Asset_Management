@@ -26,6 +26,7 @@ import { load, savePerformance, saveTerms, setOverseas } from './data'
 import { PerformanceForm, TermsEditor } from './terms-editor'
 import Modal from './modal'
 import MonthlyReport from './monthly-report'
+import MoneyInput from '../money-input'
 
 const tabs = ['혜택 현황', '결제 추천', '월간 보고서', '약관 관리', '연회비·점검'] as const
 type Tab = (typeof tabs)[number]
@@ -461,7 +462,7 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
                   </label>
                   <label>
                     결제 금액 (원)
-                    <input inputMode="numeric" required pattern="[1-9][0-9]{0,11}" value={query.amount} onChange={(e) => setQuery({ ...query, amount: e.target.value.trim() })} />
+                    <MoneyInput required pattern="[1-9][0-9]{0,11}" value={query.amount} onChange={(e) => setQuery({ ...query, amount: e.target.value.trim() })} />
                   </label>
                   <label>
                     결제 예정일

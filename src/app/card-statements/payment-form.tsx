@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { available, remaining, won, type Workspace, type Statement } from '@/lib/card-statements'
 import { today } from '@/lib/local-finance'
 import type { Action } from './data'
+import MoneyInput from '../money-input'
 export function PaymentForm({
   s,
   data,
@@ -116,7 +117,7 @@ export function PaymentForm({
           </label>
           <label>
             실제 출금액 (연결 금액과 같으면 생략)
-            <input name="withdrawn" inputMode="numeric" pattern="[0-9]{1,18}" />
+            <MoneyInput name="withdrawn" pattern="[0-9]{1,18}" />
           </label>
           <label>
             납부 방법
@@ -138,10 +139,9 @@ export function PaymentForm({
       )}
       <label>
         연결 금액
-        <input
+        <MoneyInput
           required
           pattern="[0-9]{1,18}"
-          inputMode="numeric"
           value={amount}
           onChange={(e) => setValue(e.target.value)}
         />

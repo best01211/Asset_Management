@@ -8,6 +8,7 @@ import {
   type FlowItem, type Loan, type LoanInput, type LoanMethod, type RateChange,
 } from '@/lib/assets'
 import { forecast, load, recordPayment, registerLoan, saveConditions, type AssetData, type ConditionsInput, type PaymentInput } from './data'
+import MoneyInput from '../money-input'
 
 const tabs = ['순자산', '대출', '미래 현금흐름'] as const
 type Tab = (typeof tabs)[number]
@@ -72,7 +73,7 @@ function LoanForm({ data, demo, today, done }: { data: AssetData; demo: boolean;
     <form className="cs-fields as-form" onSubmit={submit}>
       <label>대출 이름<input required maxLength={100} value={input.name} onChange={set('name')} /></label>
       <label>금융기관<input maxLength={100} value={input.lender} onChange={set('lender')} /></label>
-      <label>대출 원금 (원)<input inputMode="numeric" required value={input.original_principal_minor} onChange={set('original_principal_minor')} /></label>
+      <label>대출 원금 (원)<MoneyInput required value={input.original_principal_minor} onChange={set('original_principal_minor')} /></label>
       <label>연 금리 (%)<input inputMode="decimal" required value={input.annual_rate} onChange={set('annual_rate')} /></label>
       <label>상환 방식
         <select value={input.method} onChange={set('method')}>
@@ -82,7 +83,7 @@ function LoanForm({ data, demo, today, done }: { data: AssetData; demo: boolean;
       <label>대출 시작일<input type="date" required value={input.start_date} max={today} onChange={set('start_date')} /></label>
       <label>상환 기간 (개월)<input inputMode="numeric" required value={input.term_months} onChange={set('term_months')} /></label>
       <label>매월 상환일<input inputMode="numeric" required value={input.payment_day} onChange={set('payment_day')} /></label>
-      <label>현재 남은 원금 (원)<input inputMode="numeric" required value={input.balance_minor} onChange={set('balance_minor')} /></label>
+      <label>현재 남은 원금 (원)<MoneyInput required value={input.balance_minor} onChange={set('balance_minor')} /></label>
       <label>남은 원금 기준일<input type="date" required value={input.balance_at} max={today} onChange={set('balance_at')} /></label>
       <label>상환 계좌
         <select value={input.repayment_account_id} onChange={set('repayment_account_id')}>
@@ -143,8 +144,8 @@ function PaymentForm({ loan, data, demo, today, done }: { loan: Loan; data: Asse
         <input inputMode="numeric" value={input.installment ?? ''} placeholder="선택"
           onChange={(e) => change({ installment: /^[1-9]\d{0,2}$/.test(e.target.value) ? Number(e.target.value) : null })} />
       </label>
-      <label>원금 (원)<input inputMode="numeric" required value={input.principal_minor} onChange={(e) => change({ principal_minor: e.target.value.replace(/[,\s]/g, '') })} /></label>
-      <label>이자 (원)<input inputMode="numeric" required value={input.interest_minor} onChange={(e) => change({ interest_minor: e.target.value.replace(/[,\s]/g, '') })} /></label>
+      <label>원금 (원)<MoneyInput required value={input.principal_minor} onChange={(e) => change({ principal_minor: e.target.value.replace(/[,\s]/g, '') })} /></label>
+      <label>이자 (원)<MoneyInput required value={input.interest_minor} onChange={(e) => change({ interest_minor: e.target.value.replace(/[,\s]/g, '') })} /></label>
       <label className="as-wide">출금 계좌
         <select value={input.from_account_id} onChange={(e) => change({ from_account_id: e.target.value })}>
           {data.repayAccounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}

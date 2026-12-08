@@ -13,6 +13,7 @@ import {
 import { sources } from './data'
 import { importFile, template } from './import-file'
 import { monthEnd } from '@/lib/home-dates'
+import MoneyInput from '../money-input'
 
 export function Editor({
   initial,
@@ -254,8 +255,7 @@ export function Editor({
         </label>
         <label>
           카드사 확정 청구액
-          <input
-            inputMode="numeric"
+          <MoneyInput
             required
             pattern="[0-9]{1,18}"
             value={s.billed}

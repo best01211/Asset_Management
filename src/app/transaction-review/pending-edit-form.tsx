@@ -7,6 +7,7 @@ import { cardPaymentMethod } from '@/lib/payment-cards'
 import type { PurchaseOptions } from '@/lib/supabase/purchase-options'
 import { useUnsavedDraft } from '../transactions/draft'
 import CategoryPicker from '../category-picker'
+import MoneyInput from '../money-input'
 
 /** How the purchase was paid: with a card (the account follows from the card), in cash, or
  * straight from an account without a card. */
@@ -154,7 +155,7 @@ export default function PendingEditForm({ row, saving, onSavingChange, onCancel,
               ruleRequest.current?.abort()
             if (suggested) { setCategoryId(''); setSuggested('') }
             }} /></label>
-          <label>금액 (원)<input name="amount_minor" inputMode="numeric" pattern="[1-9][0-9]{0,18}"
+          <label>금액 (원)<MoneyInput name="amount_minor" pattern="[1-9][0-9]{0,18}"
             defaultValue={row?.amount_minor} required disabled={saving} /></label>
           <label>거래 시각 (한국 시간)<input name="occurred_at" type="datetime-local" step="1"
             defaultValue={originalTime} required disabled={saving} /></label>

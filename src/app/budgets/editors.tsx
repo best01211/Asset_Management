@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { budgetWon, isBudgetAmount, sumAmounts } from '@/lib/monthly-budget'
 import type { BudgetCategory, BudgetWorkspaceData } from '@/lib/monthly-budget'
 import { canLeaveDraft, useUnsavedDraft } from '../transactions/draft'
+import MoneyInput from '../money-input'
 
 type Allocation = { category_id: string | null; amount_minor: string | null; expected_version: number }
 export type SaveBudget = (changes: Allocation[]) => Promise<string | null>
@@ -26,7 +27,7 @@ export function CategoryEditor({ category, save, close }: { category: BudgetCate
     else close()
   }}>
     <p className="budget-note">현재 설정 {category.limit === null ? '미설정' : budgetWon(category.limit)}</p>
-    <label>변경할 예산 (원)<input inputMode="numeric" value={amount} maxLength={19} onChange={(event) => setAmount(event.target.value)} aria-invalid={!valid} disabled={busy} /></label>
+    <label>변경할 예산 (원)<MoneyInput value={amount} maxLength={19} onChange={(event) => setAmount(event.target.value)} aria-invalid={!valid} disabled={busy} /></label>
     {isBudgetAmount(amount) && <p>변경 후 남은 예산 <strong>{budgetWon(BigInt(amount) - category.actual)}</strong></p>}
     <p className="budget-note">금액을 비우고 저장하면 예산 설정이 해제됩니다.</p>
     {(!valid || error) && <p className="budget-error" role="alert">{!valid ? '0 이상의 원화 정수를 입력해 주세요.' : error}</p>}
@@ -63,7 +64,7 @@ export function BudgetSettings({ data, save, close }: { data: BudgetWorkspaceDat
   }
 
   function field(row: typeof rows[number]) {
-    return <label key={key(row.category_id)}>{row.name}<input inputMode="numeric" maxLength={19} placeholder="미설정"
+    return <label key={key(row.category_id)}>{row.name}<MoneyInput maxLength={19} placeholder="미설정"
       value={value(row)} disabled={busy} aria-invalid={Boolean(value(row)) && !isBudgetAmount(value(row))}
       onChange={(event) => setAmounts({ ...amounts, [key(row.category_id)]: event.target.value })} /></label>
   }

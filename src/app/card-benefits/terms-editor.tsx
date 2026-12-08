@@ -2,6 +2,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { validateTerms, type BenefitRule, type BenefitTerms, type BenefitTier, type BenefitWorkspace } from '@/lib/card-benefits'
 import type { TermsInput } from './data'
+import MoneyInput from '../money-input'
 
 type Draft = Omit<TermsInput, 'request_id'>
 const emptyRule = (): BenefitRule => ({ label: '', category_ids: [], rate_bps: 100, min_purchase: '0', cap: null })
@@ -126,7 +127,7 @@ export function TermsEditor({
         </label>
         <label>
           연회비 (원)
-          <input inputMode="numeric" value={draft.annual_fee ?? ''} onChange={(e) => patch({ annual_fee: optional(e.target.value) })} placeholder="미입력" />
+          <MoneyInput value={draft.annual_fee ?? ''} onChange={(e) => patch({ annual_fee: optional(e.target.value) })} placeholder="미입력" />
         </label>
         <label>
           연회비 청구월
@@ -148,11 +149,11 @@ export function TermsEditor({
           <div key={i} className="cb-row">
             <label>
               {i + 1}구간 기준액 (원)
-              <input inputMode="numeric" required value={t.min_prior} onChange={(e) => tier(i, { min_prior: e.target.value.trim() })} />
+              <MoneyInput required value={t.min_prior} onChange={(e) => tier(i, { min_prior: e.target.value.trim() })} />
             </label>
             <label>
               월 통합 한도 (원)
-              <input inputMode="numeric" value={t.cap ?? ''} placeholder="제한 없음" onChange={(e) => tier(i, { cap: optional(e.target.value) })} />
+              <MoneyInput value={t.cap ?? ''} placeholder="제한 없음" onChange={(e) => tier(i, { cap: optional(e.target.value) })} />
             </label>
             {draft.tiers.length > 1 && (
               <button
@@ -205,7 +206,7 @@ export function TermsEditor({
             {r.flat ? (
               <label>
                 건당 할인액 (원)
-                <input inputMode="numeric" required value={r.flat} onChange={(e) => rule(i, { flat: e.target.value.trim() })} />
+                <MoneyInput required value={r.flat} onChange={(e) => rule(i, { flat: e.target.value.trim() })} />
               </label>
             ) : (
               <label>
@@ -215,14 +216,13 @@ export function TermsEditor({
             )}
             <label>
               건당 최소 결제액 (원)
-              <input inputMode="numeric" required value={r.min_purchase} onChange={(e) => rule(i, { min_purchase: e.target.value.trim() })} />
+              <MoneyInput required value={r.min_purchase} onChange={(e) => rule(i, { min_purchase: e.target.value.trim() })} />
             </label>
             {r.tier_caps ? (
               r.tier_caps.map((c, k) => (
                 <label key={k}>
                   {k + 1}구간 규칙 한도 (원)
-                  <input
-                    inputMode="numeric"
+                  <MoneyInput
                     value={c ?? ''}
                     placeholder="제한 없음"
                     onChange={(e) => rule(i, { tier_caps: r.tier_caps!.map((x, j) => (j === k ? optional(e.target.value) : x)) })}
@@ -232,7 +232,7 @@ export function TermsEditor({
             ) : (
               <label>
                 규칙 월 한도 (원)
-                <input inputMode="numeric" value={r.cap ?? ''} placeholder="제한 없음" onChange={(e) => rule(i, { cap: optional(e.target.value) })} />
+                <MoneyInput value={r.cap ?? ''} placeholder="제한 없음" onChange={(e) => rule(i, { cap: optional(e.target.value) })} />
               </label>
             )}
             <div className="cb-checks">
@@ -326,7 +326,7 @@ export function PerformanceForm({
       <fieldset className="cs-fields" disabled={busy}>
         <label>
           카드사 인정 실적 (원)
-          <input inputMode="numeric" required value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <MoneyInput required value={amount} onChange={(e) => setAmount(e.target.value)} />
         </label>
         <label>
           확인 출처

@@ -8,6 +8,7 @@ import { recoveryPageSize } from '@/lib/notification-recovery'
 import type { RecoveryAccount, RecoveryCategory, RecoveryCursor, RecoveryEvent, RecoveryPage } from '@/lib/notification-recovery'
 import { cardPaymentMethod } from '@/lib/payment-cards'
 import type { PaymentCard } from '@/lib/payment-cards'
+import MoneyInput from '../money-input'
 
 /** Paid with a card (the account follows from the card), in cash, or from an account without a card. */
 type Mode = 'card' | 'cash' | 'account'
@@ -218,7 +219,7 @@ export default function RecoveryWorkspace({ connected, initialAccounts, initialC
           <p>{reason(selected)} · {selected.source_package}</p>
           <div className="fields">
             <label>가맹점<input name="merchant" maxLength={200} required disabled={saving} /></label>
-            <label>금액 (원)<input name="amount" type="number" min="1" max="100000000000" required disabled={saving} /></label>
+            <label>금액 (원)<MoneyInput name="amount" min="1" max="100000000000" required disabled={saving} /></label>
             <label>거래 시각 (한국 시간)<input name="occurredAt" type="datetime-local" step="1" required defaultValue={localDateTime(selected.received_at)} disabled={saving} /></label>
           </div>
           <div className="fields">

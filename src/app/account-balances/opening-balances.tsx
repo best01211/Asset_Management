@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { formatSeoulTime, formatWon } from '@/lib/format-finance'
+import MoneyInput from '../money-input'
 
 type AccountBalance = {
   id: string
@@ -123,7 +124,7 @@ export default function OpeningBalances() {
           <p><strong>{selected.name}</strong></p>
           <p>기준 시각 전의 구매는 입력한 초기 잔액에 반영된 것으로 계산합니다. 저장 후에는 원장 기록을 직접 수정할 수 없습니다.</p>
           <div className="fields">
-            <label>초기 잔액 (원)<input name="amount" inputMode="numeric" pattern="0|[1-9][0-9]{0,18}" required disabled={saving} /></label>
+            <label>초기 잔액 (원)<MoneyInput name="amount" pattern="0|[1-9][0-9]{0,18}" required disabled={saving} /></label>
             <label>기준 시각 (한국 시간)<input type="datetime-local" name="effectiveAt" defaultValue={currentTime} required disabled={saving} /></label>
           </div>
           <div className="row-actions">

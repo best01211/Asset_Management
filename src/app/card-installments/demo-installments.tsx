@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { billsFor, outstandingAfter, validatePlan, type InstallmentPlan } from '@/lib/card-installments'
 import { formatWon } from '@/lib/format-finance'
 import { readDemoFinance, storageKey, type Finance } from '@/lib/local-finance'
+import MoneyInput from '../money-input'
 
 // The installment screen on the browser sample: the same schedule and plan editor, kept in localStorage.
 export default function DemoInstallments({ month, purchaseId }: { month: string; purchaseId: string | null }) {
@@ -89,8 +90,8 @@ export default function DemoInstallments({ month, purchaseId }: { month: string;
           <label>첫 청구 월<input name="firstMonth" type="month" min={purchase.date.slice(0, 7)} max="9998-12"
             defaultValue={plan?.first_month ?? purchase.date.slice(0, 7)} required /></label>
           <label>할부 회차<input name="paymentCount" type="number" min={2} max={60} defaultValue={plan?.payment_count ?? 2} required /></label>
-          <label>계획 원금 (원)<input name="principal" inputMode="numeric" defaultValue={plan?.principal_minor ?? String(purchase.amount)} required /></label>
-          <label>예상 수수료 합계 (원)<input name="fee" inputMode="numeric" defaultValue={plan?.fee_minor ?? '0'} required /></label>
+          <label>계획 원금 (원)<MoneyInput name="principal" defaultValue={plan?.principal_minor ?? String(purchase.amount)} required /></label>
+          <label>예상 수수료 합계 (원)<MoneyInput name="fee" defaultValue={plan?.fee_minor ?? '0'} required /></label>
         </div>
         <button type="submit">할부 계획 저장</button>
       </form>

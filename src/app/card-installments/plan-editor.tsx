@@ -5,6 +5,7 @@ import type { FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import type { CardInstallmentPlan } from '@/lib/card-installments'
 import { formatWon } from '@/lib/format-finance'
+import MoneyInput from '../money-input'
 
 const messages: Record<string, string> = {
   INSTALLMENT_VERSION_CONFLICT: '다른 화면에서 계획이 바뀌었습니다. 새로고침한 뒤 다시 시도해 주세요.',
@@ -68,10 +69,10 @@ export default function PlanEditor({ initialPlan }: { initialPlan: CardInstallme
             defaultValue={plan.first_month ?? plan.purchase_month} required disabled={saving} /></label>
           <label>할부 회차<input name="paymentCount" type="number" min={2} max={60}
             defaultValue={plan.payment_count ?? 2} required disabled={saving} /></label>
-          <label>계획 원금 (원)<input name="principal" inputMode="numeric" pattern="[1-9][0-9]{0,18}"
+          <label>계획 원금 (원)<MoneyInput name="principal" pattern="[1-9][0-9]{0,18}"
             defaultValue={plan.needs_review ? plan.available_minor : plan.principal_minor ?? plan.available_minor}
             required disabled={saving} /></label>
-          <label>예상 수수료 합계 (원)<input name="fee" inputMode="numeric" pattern="0|[1-9][0-9]{0,18}"
+          <label>예상 수수료 합계 (원)<MoneyInput name="fee" pattern="0|[1-9][0-9]{0,18}"
             defaultValue={plan.fee_minor ?? '0'} required disabled={saving} /></label>
         </div>
         <button type="submit" disabled={saving}>{saving ? '저장 중' : '할부 계획 저장'}</button>

@@ -9,6 +9,7 @@ import {
   type IncomeInput, type IncomeRecord, type RecurringIncome, type RecurringInput, type RecurringRow,
 } from '@/lib/income'
 import { load, recordIncome, reverseIncome, saveRecurring, type IncomeData, type RecordTarget } from './data'
+import MoneyInput from '../money-input'
 
 const tabs = ['수입 기록', '정기 수입'] as const
 type Tab = (typeof tabs)[number]
@@ -95,7 +96,7 @@ function IncomeForm({ data, demo, today, row, done }: { data: IncomeData; demo: 
           {data.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </select>
       </label>
-      <label>금액 (원)<input inputMode="numeric" required value={input.amount_minor} onChange={(e) => set('amount_minor')(e.target.value)} /></label>
+      <label>금액 (원)<MoneyInput required value={input.amount_minor} onChange={(e) => set('amount_minor')(e.target.value)} /></label>
       <label>입금일<input type="date" required max={today} value={input.received_on} onChange={(e) => set('received_on')(e.target.value)} /></label>
       <label>입금처 (선택)<input maxLength={100} value={input.payer} onChange={(e) => set('payer')(e.target.value)} placeholder="예: 회사, 거래 상대" /></label>
       <label>메모 (선택)<input maxLength={200} value={input.memo} onChange={(e) => set('memo')(e.target.value)} /></label>
@@ -171,7 +172,7 @@ function RecurringForm({ data, demo, today, plan, done }: { data: IncomeData; de
           {data.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </select>
       </label>
-      <label>예상 금액 (원)<input inputMode="numeric" required value={input.amount_minor} onChange={(e) => set('amount_minor')(e.target.value)} /></label>
+      <label>예상 금액 (원)<MoneyInput required value={input.amount_minor} onChange={(e) => set('amount_minor')(e.target.value)} /></label>
       <label>매월 입금일<input type="number" min={1} max={31} required value={input.day_of_month} onChange={(e) => set('day_of_month')(e.target.value)} /></label>
       {plan ? (
         <label className="gl-toggle"><input type="checkbox" checked={active} onChange={(e) => { request.current = crypto.randomUUID(); setActive(e.target.checked) }} /> 사용 중</label>

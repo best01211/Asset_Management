@@ -10,6 +10,7 @@ import {
 } from '@/lib/goals'
 import { averageIncome } from '@/lib/income'
 import { createGoal, load, recordContribution, saveIncome, updateGoal, type GoalData } from './data'
+import MoneyInput from '../money-input'
 
 const tabs = ['목표', '저축 계획'] as const
 type Tab = (typeof tabs)[number]
@@ -76,7 +77,7 @@ function GoalForm({ data, demo, today, goal, done }: { data: GoalData; demo: boo
   return (
     <form className="cs-fields as-form" onSubmit={submit}>
       <label>목표 이름<input required maxLength={100} value={input.name} onChange={set('name')} placeholder="예: 비상금, 여행" /></label>
-      <label>목표 금액 (원)<input inputMode="numeric" required value={input.target_minor} onChange={set('target_minor')} /></label>
+      <label>목표 금액 (원)<MoneyInput required value={input.target_minor} onChange={set('target_minor')} /></label>
       <label>목표일 (선택)<input type="date" min={goal ? undefined : today} value={input.target_date} onChange={set('target_date')} /></label>
       <label>저축 계좌
         <select value={input.account_id} onChange={set('account_id')} disabled={!!goal}>
@@ -90,7 +91,7 @@ function GoalForm({ data, demo, today, goal, done }: { data: GoalData; demo: boo
           </select>
         </label>
       ) : (
-        <label className="as-wide">이미 모은 금액 (원, 선택)<input inputMode="numeric" value={input.initial_minor} onChange={set('initial_minor')} placeholder="0" /></label>
+        <label className="as-wide">이미 모은 금액 (원, 선택)<MoneyInput value={input.initial_minor} onChange={set('initial_minor')} placeholder="0" /></label>
       )}
       <p className="as-hint">목표는 계좌의 돈을 용도별로 나눠 표시할 뿐 실제로 옮기지 않습니다. 다른 계좌로 옮겼다면 계좌 이체를 따로 기록하세요.
         {goal && ' 종료한 목표는 저축 기록을 받지 않고 계좌 배정액에서도 빠집니다.'}</p>
@@ -140,7 +141,7 @@ function ContributionForm({ goal, accounts, demo, today, suggested, done }: {
         <label><input type="radio" name="direction" checked={direction === 'in'} onChange={() => change(setDirection)('in')} /> 모으기</label>
         <label><input type="radio" name="direction" checked={direction === 'out'} onChange={() => change(setDirection)('out')} /> 꺼내기</label>
       </fieldset>
-      <label>금액 (원)<input inputMode="numeric" required value={amount} onChange={(e) => change(setAmount)(digits(e.target.value))} /></label>
+      <label>금액 (원)<MoneyInput required value={amount} onChange={(e) => change(setAmount)(digits(e.target.value))} /></label>
       <label>날짜<input type="date" required max={today} value={day} onChange={(e) => change(setDay)(e.target.value)} /></label>
       <label className="as-wide">{direction === 'in' ? '출금 계좌' : '입금 계좌'}
         <select value={partner} onChange={(e) => change(setPartner)(e.target.value)}>
@@ -178,7 +179,7 @@ function IncomeForm({ data, demo, done }: { data: GoalData; demo: boolean; done:
   }
   return (
     <form className="gl-income" onSubmit={submit}>
-      <label>월 예상 수입 (세후, 원)<input inputMode="numeric" value={value} onChange={(e) => setValue(digits(e.target.value))} placeholder="예: 3000000" /></label>
+      <label>월 예상 수입 (세후, 원)<MoneyInput value={value} onChange={(e) => setValue(digits(e.target.value))} placeholder="예: 3000000" /></label>
       <button type="submit" className="outline" disabled={busy}>{busy ? '저장 중' : '저장'}</button>
       {error && <p role="alert">{error}</p>}
     </form>

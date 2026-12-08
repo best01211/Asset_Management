@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { AccountActivity, ActivityType, BalanceCheck } from '@/lib/account-activity'
 import { formatSeoulTime, formatWon } from '@/lib/format-finance'
+import MoneyInput from '../money-input'
 
 const labels: Record<ActivityType, string> = {
   balance_check: '실제 잔액 대조',
@@ -216,12 +217,12 @@ export default function AccountActivityWorkspace({ purchaseId }: { purchaseId: s
                 <label>{kind === 'card_payment' ? '카드 부채 계좌' : '입금 계좌'}<select key={from} name="to" required disabled={saving || !from} defaultValue="">
                   <option value="">계좌 선택</option>{targets.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
               </>}
-            <label>{kind === 'balance_check' ? '실제 잔액 (원)' : '금액 (원)'}<input name="amount"
-              inputMode={kind === 'balance_check' ? 'text' : 'numeric'}
-              pattern={kind === 'balance_check' ? '0|-?[1-9][0-9]{0,18}' : '[1-9][0-9]{0,18}'} required disabled={saving} /></label>
+            <label>{kind === 'balance_check' ? '실제 잔액 (원)' : '금액 (원)'}{kind === 'balance_check'
+              ? <input key="balance" name="amount" inputMode="text" pattern="0|-?[1-9][0-9]{0,18}" required disabled={saving} />
+              : <MoneyInput key="amount" name="amount" pattern="[1-9][0-9]{0,18}" required disabled={saving} />}</label>
             <label>기준 시각 (한국 시간)<input name="at" type="datetime-local" step="1" defaultValue={now} required disabled={saving} /></label>
             {kind === 'own_transfer' && <>
-              <label>이체 수수료 (원)<input inputMode="numeric" pattern="0|[1-9][0-9]{0,18}"
+              <label>이체 수수료 (원)<MoneyInput pattern="0|[1-9][0-9]{0,18}"
                 value={fee} onChange={(event) => setFee(event.target.value)} required disabled={saving} /></label>
               {fee !== '0' && <label>수수료 카테고리<select name="feeCategory" required disabled={saving} defaultValue="">
                 <option value="">카테고리 선택</option>

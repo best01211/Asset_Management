@@ -6,6 +6,7 @@ import { formatWon } from '@/lib/format-finance'
 import type { ReviewTransaction } from '@/lib/transaction-review'
 import type { CategoryOption } from '@/lib/category-catalog'
 import CategoryPicker from '../category-picker'
+import MoneyInput from '../money-input'
 
 type Allocation = { category_id: string; amount_minor: string }
 type AllocationRow = Allocation & { key: string }
@@ -83,7 +84,7 @@ export default function SplitEditor({ transaction, saving, onSavingChange, onCan
       {rows.map((row, index) => <div className="fields" key={row.key}>
         <CategoryPicker label={'카테고리 ' + (index + 1)} required value={row.category_id} items={categories} disabled={saving}
           onChange={(next) => update(row.key, { category_id: next })} />
-        <label>배분 금액 {index + 1} (원)<input inputMode="numeric" pattern="[1-9][0-9]{0,18}" value={row.amount_minor}
+        <label>배분 금액 {index + 1} (원)<MoneyInput pattern="[1-9][0-9]{0,18}" value={row.amount_minor}
           required disabled={saving} onChange={(event) => update(row.key, { amount_minor: event.target.value })} /></label>
         <button type="button" className="outline" disabled={saving} onClick={() => setRows((items) => items.filter((item) => item.key !== row.key))}>
           항목 제거

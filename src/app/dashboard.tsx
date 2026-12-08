@@ -13,6 +13,7 @@ import SidebarNav from './sidebar-nav'
 import { navigation } from '@/lib/finance-navigation'
 import type { NavId } from '@/lib/finance-navigation'
 import './dashboard.css'
+import MoneyInput from './money-input'
 
 const currency = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 })
 const won = (value: number) => currency.format(value) + '원'
@@ -241,7 +242,7 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
         <div className="fields">
           <label>가맹점<input name="merchant" required maxLength={80} defaultValue={editing?.merchant} /></label>
           <label>거래일<input name="date" type="date" required defaultValue={editing?.date ?? today()} /></label>
-          <label>금액 (원)<input name="amount" type="number" min="1" max="100000000000" required defaultValue={editing?.amount} /></label>
+          <label>금액 (원)<MoneyInput name="amount" min="1" max="100000000000" required defaultValue={editing?.amount} /></label>
           <label>계좌<select name="accountId" required defaultValue={editing?.accountId}>{data.accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
           <label>카테고리<select name="categoryId" required defaultValue={editing?.categoryId}>{data.categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
         </div>
@@ -266,7 +267,7 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
         <form onSubmit={saveCategory}>
           <h3>카테고리·월 예산 설정</h3>
           <p>기존 카테고리 이름을 입력하면 예산을 변경합니다.</p>
-          <div className="fields"><label>카테고리 이름<input name="name" required maxLength={60} /></label><label>월 예산 (원)<input name="budget" type="number" min="0" max="100000000000" required /></label></div>
+          <div className="fields"><label>카테고리 이름<input name="name" required maxLength={60} /></label><label>월 예산 (원)<MoneyInput name="budget" min="0" max="100000000000" required /></label></div>
           <button type="submit">예산 저장</button>
         </form>
       </section>}

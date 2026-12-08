@@ -16,6 +16,13 @@ val local = Properties().apply {
 }
 fun config(name: String) = "\"" + (local.getProperty(name) ?: "") + "\""
 
+// The release signing key lives outside git. local.properties points at its properties file:
+//   release.signingProperties=D:/path/to/keystore.properties
+// (storeFile, storePassword, keyAlias, keyPassword). Without it, release builds use the debug key.
+val releaseSigning = local.getProperty("release.signingProperties")?.let(::file)?.takeIf { it.exists() }?.let { f ->
+    Properties().apply { f.inputStream().use { load(it) } }
+}
+
 android {
     namespace = "com.assetmanagement.app"
     compileSdk = 36
@@ -31,11 +38,20 @@ android {
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", config("supabase.publishableKey"))
     }
 
+    signingConfigs {
+        if (releaseSigning != null) create("release") {
+            storeFile = file(releaseSigning.getProperty("storeFile"))
+            storePassword = releaseSigning.getProperty("storePassword")
+            keyAlias = releaseSigning.getProperty("keyAlias")
+            keyPassword = releaseSigning.getProperty("keyPassword")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

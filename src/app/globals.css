@@ -368,3 +368,30 @@ td .budget-form { margin: 0; }
 /* Error screen shown when a page fails to render. */
 .error-screen { max-width: 32rem; margin: 15vh auto; padding: 0 1rem; }
 .error-screen h1 { font-size: 1.3rem; margin: 0 0 .6rem; }
+
+/* Folding main menu (SidebarToggle). Folded, the menu keeps only icons; names stay readable to screen readers and
+   show as tooltips. The <html> attribute beats the page-specific column widths. */
+.sidebar-head { display: flex; align-items: center; justify-content: space-between; gap: .25rem; }
+.sidebar-head .brand { min-width: 0; }
+.sidebar-fold {
+  width: 30px; min-height: 32px; flex: none; margin: 0; padding: 0; border: 0; border-radius: .45rem;
+  background: transparent; color: inherit; opacity: .75; font-size: 21px; font-weight: 400; line-height: 1;
+}
+.sidebar-fold:hover, .sidebar-fold:focus-visible { opacity: 1; background: var(--sidebar-active, #23473b); }
+html[data-sidebar="collapsed"] .shell:has(> .finance-sidebar) { grid-template-columns: 4.5rem minmax(0, 1fr); }
+html[data-sidebar="collapsed"] .finance-sidebar { padding-inline: .5rem; }
+html[data-sidebar="collapsed"] .finance-sidebar .sidebar-head { flex-direction: column; gap: .4rem; }
+html[data-sidebar="collapsed"] .finance-sidebar .brand { padding-inline: .35rem; }
+html[data-sidebar="collapsed"] .finance-sidebar .brand strong,
+html[data-sidebar="collapsed"] .finance-sidebar nav a > span:last-child:not(:first-child),
+html[data-sidebar="collapsed"] .finance-sidebar summary > span:last-child,
+html[data-sidebar="collapsed"] .finance-sidebar .nav-signout > span:last-child {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+html[data-sidebar="collapsed"] .finance-sidebar .nav-items,
+html[data-sidebar="collapsed"] .finance-sidebar .home-demo-link,
+html[data-sidebar="collapsed"] .finance-sidebar summary::after { display: none; }
+html[data-sidebar="collapsed"] .finance-sidebar nav a,
+html[data-sidebar="collapsed"] .finance-sidebar summary,
+html[data-sidebar="collapsed"] .finance-sidebar .nav-signout { justify-content: center; }
+html[data-sidebar="collapsed"] .finance-sidebar details:has(a[aria-current]) > summary { background: var(--sidebar-active, #23473b); }

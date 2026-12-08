@@ -7,14 +7,14 @@ export default function SidebarNav({ demo, current, id, hrefFor }: { demo: boole
   const { groups, footer } = navigationGroups(demo)
   const href = (itemId: NavId, value: string) => hrefFor ? hrefFor(itemId, value) : value
   const link = (item: { id: NavId; mark: string; label: string; href: string }, sub = false) =>
-    <a key={item.id} className={sub ? 'nav-sub' : undefined} href={href(item.id, item.href)} aria-current={item.id === current ? 'page' : undefined}>
+    <a key={item.id} className={sub ? 'nav-sub' : undefined} href={href(item.id, item.href)} aria-current={item.id === current ? 'page' : undefined} title={sub ? undefined : item.label}>
       {!sub && <span aria-hidden="true">{item.mark}</span>}<span>{item.label}</span>
     </a>
   return <nav id={id} className="sidebar-groups" aria-label="메인 메뉴">
     <div className="nav-main">
       {groups.map((group) => group.items.length === 1 ? link({ ...group.items[0], label: group.label, mark: group.mark })
         : <details key={group.label} open={group.items.some((item) => item.id === current)}>
-          <summary><span aria-hidden="true">{group.mark}</span><span>{group.label}</span></summary>
+          <summary title={group.label}><span aria-hidden="true">{group.mark}</span><span>{group.label}</span></summary>
           <div className="nav-items">{group.items.map((item) => link(item, true))}</div>
         </details>)}
     </div>

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Script from 'next/script'
 import type { ReactNode } from 'react'
 import AssistantLauncher from './assistant-launcher'
 import ErrorListener from './error-listener'
@@ -10,7 +11,9 @@ export const metadata: Metadata = {
 }
 
 export default function RootLayout({ children }: { children: ReactNode }) {
-  return <html lang="ko"><body>
+  // Applies the folded menu saved by SidebarToggle before the page paints.
+  return <html lang="ko" suppressHydrationWarning><body>
+    <Script id="sidebar-state" strategy="beforeInteractive">{`try{if(localStorage.getItem('sidebar')==='collapsed')document.documentElement.dataset.sidebar='collapsed'}catch(e){}`}</Script>
     {children}
     <AssistantLauncher />
     <ErrorListener />

@@ -51,7 +51,9 @@ fun AssetsScreen(onBack: () -> Unit, onTransfer: () -> Unit, onInvestments: () -
         AppCard {
             ListRow(
                 Icons.Outlined.Insights, "투자 평가액",
-                a.investments_at?.let { seoulStamp(it) + " 시세" } ?: "시세가 없는 종목이 있어요",
+                // No quote time and a zero value means nothing is held, not that a price is missing.
+                a.investments_at?.let { seoulStamp(it) + " 시세" }
+                    ?: if (a.investments_minor == "0") "보유 종목 없음" else "시세가 없는 종목이 있어요",
                 modifier = Modifier.clickable(onClick = onInvestments),
             ) { Amount(a.investments_minor?.let(::won) ?: "산정 보류") }
         }

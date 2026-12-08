@@ -1,5 +1,6 @@
 package com.assetmanagement.app.ui.screens
 
+import com.assetmanagement.app.ui.ThousandsTransformation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -89,6 +90,7 @@ fun RecommendScreen(onWeb: (String, String) -> Unit) {
                         amount, { amount = it.filter(Char::isDigit).trimStart('0').take(10) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         textStyle = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, color = Palette.Text),
+                        visualTransformation = ThousandsTransformation,
                         modifier = Modifier.width(110.dp),
                     )
                     Icon(Icons.Outlined.Edit, null, tint = Palette.Text3, modifier = Modifier.size(15.dp))

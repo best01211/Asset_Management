@@ -1,5 +1,6 @@
 package com.assetmanagement.app.ui.screens
 
+import com.assetmanagement.app.ui.ThousandsTransformation
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -136,6 +137,7 @@ private fun BudgetSheet(month: YearMonth, c: Budget.Category, onDismiss: () -> U
                 prefix = { Text("₩") }, singleLine = true, placeholder = { Text("0") },
                 textStyle = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                visualTransformation = ThousandsTransformation,
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Palette.Brand),
                 modifier = Modifier.fillMaxWidth(),
             )

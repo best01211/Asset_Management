@@ -55,6 +55,7 @@ import com.assetmanagement.app.ui.Load
 import com.assetmanagement.app.ui.Loading
 import com.assetmanagement.app.ui.Palette
 import com.assetmanagement.app.ui.rememberLoader
+import com.assetmanagement.app.ui.won
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -171,7 +172,7 @@ private fun Bubble(m: ChatMessage) {
 private fun JsonObject.text(key: String) = (this[key] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
 private fun JsonObject.rows(key: String) = (this[key] as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
 
-/** The number cards the assistant attaches: metrics, a list or progress bars. */
+/** The number cards the assistant attaches: metrics, a list or progress bars. Amounts arrive as plain won digits. */
 @Composable
 private fun NumberCard(card: JsonObject) {
     Column(
@@ -184,7 +185,7 @@ private fun NumberCard(card: JsonObject) {
             "metrics" -> card.rows("items").forEach { item ->
                 Row {
                     Text(item.text("label").orEmpty(), fontSize = 13.sp, color = Palette.Text2, modifier = Modifier.weight(1f))
-                    Text(item.text("amount").orEmpty(), fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    Text(won(item.text("amount").orEmpty()), fontSize = 13.sp, fontWeight = FontWeight.Bold,
                         color = when (item.text("tone")) { "positive" -> Palette.Positive; "negative" -> Palette.Negative; else -> Palette.Text })
                 }
                 item.text("note")?.let { Text(it, fontSize = 11.5.sp, color = Palette.Text3) }
@@ -195,7 +196,7 @@ private fun NumberCard(card: JsonObject) {
                         Text(row.text("label").orEmpty(), fontSize = 13.sp)
                         row.text("detail")?.takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 11.5.sp, color = Palette.Text3) }
                     }
-                    Text((row.text("sign") ?: "") + row.text("amount").orEmpty(), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text((row.text("sign") ?: "") + won(row.text("amount").orEmpty()), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
             "progress" -> card.rows("items").forEach { item ->

@@ -1,5 +1,7 @@
 package com.assetmanagement.app.ui.screens
 
+import com.assetmanagement.app.ui.ThousandsTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -265,6 +267,7 @@ private fun TextInput(value: String, onChange: (String) -> Unit, placeholder: St
         value, onChange, singleLine = true,
         textStyle = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, color = Palette.Text),
         keyboardOptions = if (numeric) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
+        visualTransformation = if (numeric) ThousandsTransformation else VisualTransformation.None,
         modifier = Modifier.width(200.dp),
         decorationBox = { inner ->
             Box(contentAlignment = Alignment.CenterEnd) {

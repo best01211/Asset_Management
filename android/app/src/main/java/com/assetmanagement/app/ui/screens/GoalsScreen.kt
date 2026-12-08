@@ -1,5 +1,6 @@
 package com.assetmanagement.app.ui.screens
 
+import com.assetmanagement.app.ui.ThousandsTransformation
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -129,6 +130,7 @@ private fun ContributeDialog(
                     amount, { v -> amount = v.filter(Char::isDigit).trimStart('0').take(13) },
                     prefix = { Text("₩") }, singleLine = true, label = { Text(if (saving) "저축할 금액" else "꺼낼 금액") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    visualTransformation = ThousandsTransformation,
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Palette.Brand), modifier = Modifier.fillMaxWidth(),
                 )
                 Column(Modifier.fillMaxWidth().clickable { picking = true }.padding(vertical = 4.dp)) {

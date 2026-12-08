@@ -1,5 +1,9 @@
 package com.assetmanagement.app.ui
 
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -62,7 +67,8 @@ fun <T> DetailScreen(
     trailing: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.(T) -> Unit,
 ) {
-    Column(Modifier.fillMaxSize()) {
+    // Detail screens sit outside the tab bar, so they keep clear of the phone's navigation buttons themselves.
+    Column(Modifier.fillMaxSize().navigationBarsPadding()) {
         DetailTopBar(title, onBack, action, onAction, trailing)
         when (val state = loader.state) {
             Load.Loading -> Loading()
@@ -150,5 +156,20 @@ fun CardHeader(title: String, amount: String? = null, color: Color = Palette.Tex
     Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         if (amount != null) Text(amount, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = color)
+    }
+}
+
+/** Shows a digits-only amount with thousands commas ("10000" → "10,000") while the stored text stays plain digits. */
+object ThousandsTransformation : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val digits = text.text
+        val out = digits.reversed().chunked(3).joinToString(",").reversed()
+        val mapping = object : OffsetMapping {
+            // A comma sits before digit i when a whole number of three-digit groups follows it.
+            override fun originalToTransformed(offset: Int): Int =
+                offset + (1 until offset.coerceAtMost(digits.length)).count { (digits.length - it) % 3 == 0 }
+            override fun transformedToOriginal(offset: Int): Int = out.take(offset).count(Char::isDigit)
+        }
+        return TransformedText(AnnotatedString(out), mapping)
     }
 }

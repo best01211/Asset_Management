@@ -37,6 +37,16 @@ class NotificationParserTest {
         assertEquals(Result.Parsed("쿠팡", 45000, "2026-12-31T23:58:00+09:00"), result)
     }
 
+    // Shapes seen on the phone on 2026-12-08 (account digits replaced).
+    @Test fun bankWithdrawalWithSecondsDoesNotTakeSecondsAsMerchant() {
+        val result = NotificationParser.parse("우리WON뱅킹 입출금알림", "[출금] 토스 노진우 1,000원\n1002-000-000***계좌 12/08 16:13:08", posted)
+        assertEquals(Result.Failed("missing_fields"), result)
+    }
+
+    @Test fun bankDepositIsIgnored() {
+        assertEquals(Result.Ignore, NotificationParser.parse("입금", "1,000원 노진우 입출금(0000)\n12.08 16:13 잔액 84,627원", posted))
+    }
+
     @Test fun paymentWithoutMerchantFails() {
         assertEquals(Result.Failed("missing_fields"), NotificationParser.parse("카드", "승인 5,000원", posted))
     }

@@ -22,7 +22,7 @@ object NotificationParser {
 
     private val seoul: ZoneId = ZoneId.of("Asia/Seoul")
     private val amountPattern = Regex("""([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\s*원""")
-    private val timePattern = Regex("""(\d{1,2})[/.-](\d{1,2})\s*(\d{1,2}):(\d{2})""")
+    private val timePattern = Regex("""(\d{1,2})[/.-](\d{1,2})\s*(\d{1,2}):(\d{2})(?::\d{2})?""")
     private val atPattern = Regex("""([^\n,]+?)에서\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\s*원""")
     private val paymentWords = listOf("승인", "결제", "사용", "출금", "이용")
     private val skipWords = listOf("취소", "거절", "입금", "환불", "충전")

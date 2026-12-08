@@ -46,8 +46,8 @@ function batchFailure(status: number) {
   return '승인 결과를 확인하지 못함'
 }
 
-export default function ReviewWorkspace({ initialId, openOnly = false, onChanged }: {
-  initialId?: string; openOnly?: boolean; onChanged?: () => void
+export default function ReviewWorkspace({ initialId, openOnly = false, startNew = false, onChanged }: {
+  initialId?: string; openOnly?: boolean; startNew?: boolean; onChanged?: () => void
 }) {
   const [status, setStatus] = useState<ReviewStatus>('pending_review')
   const [rows, setRows] = useState<ReviewTransaction[]>([])
@@ -55,7 +55,8 @@ export default function ReviewWorkspace({ initialId, openOnly = false, onChanged
   const [selected, setSelected] = useState<ReviewTransaction | null>(null)
   const [loading, setLoading] = useState(true)
   const [approving, setApproving] = useState(false)
-  const [editing, setEditing] = useState(false)
+  // 「거래 입력」 opens this screen with the new-purchase form already showing.
+  const [editing, setEditing] = useState(startNew)
   const [editingBusy, setEditingBusy] = useState(false)
   const [comparing, setComparing] = useState(false)
   const [splitting, setSplitting] = useState(false)

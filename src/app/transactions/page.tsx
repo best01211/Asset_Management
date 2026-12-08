@@ -14,7 +14,7 @@ import './transactions.css'
 export const metadata: Metadata = { title: '거래 | 개인 금융 관리' }
 
 export default async function TransactionsPage({ searchParams }: {
-  searchParams: Promise<{ tab?: string; id?: string; mode?: string; month?: string; category?: string; year?: string; type?: string }>
+  searchParams: Promise<{ tab?: string; id?: string; new?: string; mode?: string; month?: string; category?: string; year?: string; type?: string }>
 }) {
   const query = await searchParams
   const demo = query.mode === 'demo' || (query.mode !== 'connected' && !await createClient())
@@ -24,10 +24,11 @@ export default async function TransactionsPage({ searchParams }: {
     <FinanceSidebar demo={demo} current="transactions" />
     <main className="content">
       <PageHeader title="거래" meta={(demo ? '브라우저 샘플' : '확정 원장') + ' · ' + range.from + ' ~ ' + range.to}>
+        <Link className="button" href={demo ? '/transactions?tab=review&mode=demo#purchase-form' : '/transactions?tab=review&new=1'}>거래 입력</Link>
         <Link className="button outline" href={demo ? '/income?mode=demo' : '/income'}>수입 기록</Link><SettingsWindow demo={demo} />
       </PageHeader>
       <TransactionsWorkspace demo={demo} explicitConnected={query.mode === 'connected'} tab={query.tab === 'review' ? 'review' : 'history'}
-        reviewId={typeof query.id === 'string' ? query.id : undefined}
+        reviewId={typeof query.id === 'string' ? query.id : undefined} startNew={query.new === '1'}
         range={range} initialType={query.type==='income'||query.type==='expense'?query.type:''} category={typeof query.category === 'string' ? query.category : ''} />
     </main>
   </div>

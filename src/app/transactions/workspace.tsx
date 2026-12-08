@@ -9,8 +9,8 @@ import { readDemoFinance } from '@/lib/local-finance'
 
 import { canLeaveDraft } from './draft'
 
-export default function TransactionsWorkspace({ demo, explicitConnected, tab, reviewId, range, category, initialType }: {
-  demo: boolean; explicitConnected: boolean; tab: 'history' | 'review'; reviewId?: string; range: { from: string; to: string }; category: string; initialType?: string
+export default function TransactionsWorkspace({ demo, explicitConnected, tab, reviewId, startNew = false, range, category, initialType }: {
+  demo: boolean; explicitConnected: boolean; tab: 'history' | 'review'; reviewId?: string; startNew?: boolean; range: { from: string; to: string }; category: string; initialType?: string
 }) {
   const [queue, setQueue] = useState<number | null>(null)
   const [revision, setRevision] = useState(0)
@@ -55,7 +55,7 @@ export default function TransactionsWorkspace({ demo, explicitConnected, tab, re
           <Link href="/notification-recovery?mode=connected">알림 복구</Link>
           <Link href="/ledger-summary">확정 원장 집계</Link>
         </div>
-        <ReviewWorkspace key={reviewId} initialId={reviewId} onChanged={refreshBadge} openOnly />
+        <ReviewWorkspace key={(reviewId ?? '') + startNew} initialId={reviewId} startNew={startNew && !reviewId} onChanged={refreshBadge} openOnly />
       </>}
   </>
 }

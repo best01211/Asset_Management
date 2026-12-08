@@ -364,3 +364,7 @@ td .budget-form { margin: 0; }
   html body .iv-insight h2 { font-size: 15px; }
   html body .iv-insight p { margin: 0; font-size: 13px; }
 }
+
+/* Error screen shown when a page fails to render. */
+.error-screen { max-width: 32rem; margin: 15vh auto; padding: 0 1rem; }
+.error-screen h1 { font-size: 1.3rem; margin: 0 0 .6rem; }

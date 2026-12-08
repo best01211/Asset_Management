@@ -191,7 +191,7 @@ export function PeriodComparison({
         (series.length > 1 ? (
           <figure>
             <figcaption>확인 가능한 기간의 소비 지출</figcaption>
-            <svg viewBox="0 0 600 145" role="img" aria-label="소비 지출 추세">
+            <svg className="chart-draw" viewBox="0 0 600 145" role="img" aria-label="소비 지출 추세">
               {series.map((v, i) => {
                 const x = 40 + (i * 515) / (series.length - 1),
                   y = 62 - (Number(v.v) / peak) * 48

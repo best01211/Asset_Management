@@ -6,6 +6,7 @@ import { shiftMonth } from '@/lib/period-analysis'
 
 // The Android 결산 screen: the month's spending, income, net assets and savings rate against the month before,
 // and where the money went. Report files stay on the web.
+// latest_version counts the saved closings: 0 means the month was never confirmed.
 type Closing = { current: Snapshot; latest_version: number | null }
 
 const sum = (rows: { amount_minor: string }[] | undefined) => (rows ?? []).reduce((s, r) => s + BigInt(r.amount_minor), 0n)
@@ -37,7 +38,7 @@ export async function GET(request: NextRequest) {
 
   return financeJson({
     month,
-    confirmed: data.latest_version !== null,
+    confirmed: (data.latest_version ?? 0) > 0,
     spending_minor: now.spending.toString(),
     spending_change_minor: diff(now.spending, before?.spending),
     income_minor: now.income.toString(),

@@ -110,6 +110,8 @@ class Api(private val auth: AuthStore) {
     suspend fun approve(items: List<ApprovalItem>): ApprovalResults = post("/api/pending-transactions/batch-approve", ApprovalRequest(items))
     suspend fun options(): PurchaseOptions = get("/api/pending-transactions/options")
     suspend fun history(): History = get("/api/transactions")
+    /** Confirmed transactions between two days (YYYY-MM-DD), at most a year apart. */
+    suspend fun history(from: String, to: String): History = get("/api/transactions", mapOf("from" to from, "to" to to))
     suspend fun quickEntry(entry: QuickEntry): JsonObject = post("/api/mobile/quick-entry", entry)
     suspend fun recommend(categoryId: String?, amount: Long): Recommendations =
         get("/api/mobile/recommend", mapOf("category_id" to categoryId, "amount" to amount.toString()))

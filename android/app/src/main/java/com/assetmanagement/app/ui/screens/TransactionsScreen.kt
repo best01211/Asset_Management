@@ -21,8 +21,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,7 +41,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.assetmanagement.app.AssetApp
@@ -44,6 +51,7 @@ import com.assetmanagement.app.data.ApprovalItem
 import com.assetmanagement.app.data.HistoryRow
 import com.assetmanagement.app.data.PendingItem
 import com.assetmanagement.app.data.errorText
+import com.assetmanagement.app.data.matchesSearch
 import com.assetmanagement.app.ui.AppCard
 import com.assetmanagement.app.ui.ErrorBox
 import com.assetmanagement.app.ui.ListRow
@@ -228,8 +236,33 @@ private fun CheckBox(checked: Boolean, enabled: Boolean) {
 
 private val incoming = setOf("income", "purchase_refund")
 
+/** This month's confirmed transactions, or, while something is typed, matches from the last 12 months. */
 @Composable
 private fun HistoryTab() {
+    var query by rememberSaveable { mutableStateOf("") }
+    Column(Modifier.fillMaxSize()) {
+        OutlinedTextField(
+            query, { query = it.take(50) },
+            singleLine = true,
+            placeholder = { Text("가게, 카테고리, 카드, 메모, 금액으로 찾기") },
+            leadingIcon = { Icon(Icons.Outlined.Search, null, tint = Palette.Text3) },
+            trailingIcon = {
+                if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, "검색어 지우기", tint = Palette.Text3) }
+            },
+            shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Palette.Brand, unfocusedBorderColor = Palette.Border,
+                focusedContainerColor = Palette.Surface, unfocusedContainerColor = Palette.Surface,
+            ),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp),
+        )
+        if (query.isBlank()) MonthHistory() else SearchHistory(query)
+    }
+}
+
+@Composable
+private fun MonthHistory() {
     val loader = rememberLoader { AssetApp.instance.api.history().rows }
     when (val state = loader.state) {
         Load.Loading -> Loading()
@@ -239,23 +272,56 @@ private fun HistoryTab() {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("이번 달 확정 거래가 없어요", color = Palette.Text2) }
                 return
             }
-            val groups = state.value.groupBy { seoulDate(it.date) }
-            LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-                groups.forEach { (date, rows) ->
-                    item(key = date.toString()) {
-                        Text(dayLabel(date), color = Palette.Text3, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp, start = 2.dp))
-                        AppCard(padding = PaddingValues(horizontal = 14.dp, vertical = 2.dp)) {
-                            rows.forEachIndexed { index, row ->
-                                if (index > 0) HorizontalDivider(color = Palette.Divider)
-                                HistoryItem(row)
-                            }
-                        }
+            HistoryList(state.value)
+        }
+    }
+}
+
+/** Loads the last 12 months once when a search starts, then filters on the phone as the owner types. */
+@Composable
+private fun SearchHistory(query: String) {
+    val loader = rememberLoader {
+        val today = LocalDate.now(seoul)
+        val from = today.minusMonths(11).withDayOfMonth(1)
+        AssetApp.instance.api.history(from.toString(), today.withDayOfMonth(today.lengthOfMonth()).toString()).rows
+    }
+    when (val state = loader.state) {
+        Load.Loading -> Loading()
+        is Load.Failed -> ErrorBox(state.message, loader.reload)
+        is Load.Ok -> {
+            val found = state.value.filter { matchesSearch(it, query) }
+            if (found.isEmpty()) {
+                Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                    Text("최근 12개월에서 “${query.trim()}” 검색 결과가 없어요", color = Palette.Text2)
+                }
+                return
+            }
+            HistoryList(found, header = "최근 12개월 · ${found.size}건")
+        }
+    }
+}
+
+@Composable
+private fun HistoryList(rows: List<HistoryRow>, header: String? = null) {
+    val groups = rows.groupBy { seoulDate(it.date) }
+    LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+        if (header != null) item {
+            Text(header, color = Palette.Text3, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 2.dp, top = 2.dp))
+        }
+        groups.forEach { (date, dayRows) ->
+            item(key = date.toString()) {
+                Text(if (header != null && date.year != LocalDate.now(seoul).year) "${date.year}년 " + dayLabel(date) else dayLabel(date),
+                    color = Palette.Text3, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp, start = 2.dp))
+                AppCard(padding = PaddingValues(horizontal = 14.dp, vertical = 2.dp)) {
+                    dayRows.forEachIndexed { index, row ->
+                        if (index > 0) HorizontalDivider(color = Palette.Divider)
+                        HistoryItem(row)
                     }
                 }
-                item { Spacer(Modifier.height(12.dp)) }
             }
         }
+        item { Spacer(Modifier.height(12.dp)) }
     }
 }
 

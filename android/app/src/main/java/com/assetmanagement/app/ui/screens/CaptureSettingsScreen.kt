@@ -16,6 +16,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -86,6 +88,7 @@ fun CaptureSettingsScreen(onBack: () -> Unit) {
     }
     val seen = remember(refresh) { app.settings.seenApps }
     val hidden = remember(refresh) { app.settings.hiddenApps }
+    var showHidden by remember { mutableStateOf(false) }
     val waiting = remember(refresh) { EventQueue.get(context).count() }
     val held = remember(refresh) { EventQueue.get(context).heldByApp() }
     val cards = rememberLoader { app.api.options().cards.filter { it.active } }
@@ -168,29 +171,36 @@ fun CaptureSettingsScreen(onBack: () -> Unit) {
                 }
             }
 
-            if (hidden.isNotEmpty()) AppCard {
-                Text("숨긴 앱 ${hidden.size}개", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "카드 결제와 상관없어서 목록에서 뺀 앱이에요. 숨긴 앱의 결제 알림도 폰에 ${EventQueue.HOLD_DAYS}일 동안 보관하니, " +
-                        "잘못 숨겼다면 다시 보이게 한 뒤 카드를 연결하면 돼요.",
-                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
-                )
-                hidden.forEachIndexed { index, item ->
-                    if (index > 0) HorizontalDivider(color = Palette.Divider)
-                    ListRow(Icons.Outlined.VisibilityOff, item.label,
-                        held[item.packageName]?.let { "보관 중인 결제 ${it}건" } ?: "보관 중인 결제 없음") {
-                        Text("다시 보이기", color = Palette.Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
-                            modifier = Modifier.clickable { app.settings.showApp(item.packageName); refresh++ }
-                                .padding(start = 10.dp, top = 6.dp, bottom = 6.dp))
-                    }
-                }
-            }
-
             AppCard {
                 ListRow(Icons.Outlined.CloudUpload, "보내지 못한 알림 ${waiting}건",
                     if (waiting == 0) "모두 서버에 보냈어요" else "인터넷에 연결되면 자동으로 다시 보내요")
                 if (waiting > 0) Text("지금 보내기", color = Palette.Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
                     modifier = Modifier.fillMaxWidth().clickable { SyncWorker.enqueue(context); refresh++ }.padding(vertical = 6.dp))
+            }
+
+            // Last on the screen and folded by default: hidden apps are rarely needed, only to undo a mistake.
+            if (hidden.isNotEmpty()) AppCard {
+                ListRow(Icons.Outlined.VisibilityOff, "숨긴 앱 ${hidden.size}개", if (showHidden) "잘못 숨긴 앱을 다시 보이게 할 수 있어요" else null,
+                    modifier = Modifier.clickable { showHidden = !showHidden }) {
+                    Icon(if (showHidden) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                        if (showHidden) "숨긴 앱 접기" else "숨긴 앱 펼치기", tint = Palette.Text3)
+                }
+                if (showHidden) {
+                    Text(
+                        "카드 결제와 상관없어서 목록에서 뺀 앱이에요. 숨긴 앱의 결제 알림도 폰에 ${EventQueue.HOLD_DAYS}일 동안 보관하니, " +
+                            "잘못 숨겼다면 다시 보이게 한 뒤 카드를 연결하면 돼요.",
+                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 6.dp),
+                    )
+                    hidden.forEach { item ->
+                        HorizontalDivider(color = Palette.Divider)
+                        ListRow(null, item.label,
+                            held[item.packageName]?.let { "보관 중인 결제 ${it}건" } ?: "보관 중인 결제 없음") {
+                            Text("다시 보이기", color = Palette.Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                                modifier = Modifier.clickable { app.settings.showApp(item.packageName); refresh++ }
+                                    .padding(start = 10.dp, top = 6.dp, bottom = 6.dp))
+                        }
+                    }
+                }
             }
         }
     }

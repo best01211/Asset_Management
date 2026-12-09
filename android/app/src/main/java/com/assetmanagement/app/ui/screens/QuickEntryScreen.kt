@@ -390,13 +390,19 @@ private fun Keypad(onKey: (String) -> Unit) {
 }
 
 @Composable
-fun PickDialog(title: String, items: List<Pair<String, String>>, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+fun PickDialog(
+    title: String,
+    items: List<Pair<String, String>>,
+    onPick: (String) -> Unit,
+    onDismiss: () -> Unit,
+    empty: String = "고를 항목이 없어요. 웹에서 먼저 등록해 주세요.",
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title, fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (items.isEmpty()) Text("고를 항목이 없어요. 웹에서 먼저 등록해 주세요.", color = Palette.Text2)
+                if (items.isEmpty()) Text(empty, color = Palette.Text2)
                 items.forEach { (id, label) ->
                     Text(label, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().clickable { onPick(id) }.padding(vertical = 12.dp))
                 }

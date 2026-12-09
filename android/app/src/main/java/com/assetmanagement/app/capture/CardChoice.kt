@@ -23,3 +23,9 @@ fun withCard(event: NotificationUpload, links: List<CardLink>, digits: String?):
     return if (cardId != null || event.parsed == null) event.copy(card_id = cardId)
     else event.copy(card_id = null, parsed = null, failure = "ambiguous_payment")
 }
+
+/**
+ * Cards already linked to some app. A card's payments are tracked through one app only, so these are not offered
+ * to another app: two apps would send the same payment twice.
+ */
+fun linkedCardIds(links: Map<String, List<CardLink>>): Set<String> = links.values.flatten().mapTo(mutableSetOf()) { it.cardId }

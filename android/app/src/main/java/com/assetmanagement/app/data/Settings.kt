@@ -42,6 +42,28 @@ class Settings(context: Context) {
     fun rememberApp(packageName: String, label: String, at: Long) {
         seenApps = listOf(SeenApp(packageName, label, at)) + seenApps.filter { it.packageName != packageName }
     }
+
+    /**
+     * Apps the user took off the link list because they are not card apps (a messenger, a shopping app).
+     * Kept apart, with their names, so a mistake can be undone from the hidden list.
+     */
+    var hiddenApps: List<SeenApp>
+        get() = prefs.getString("hidden_apps", null)?.let { Json.decodeFromString<List<SeenApp>>(it) } ?: emptyList()
+        set(value) = prefs.edit().putString("hidden_apps", Json.encodeToString(value)).apply()
+
+    fun isHidden(packageName: String) = hiddenApps.any { it.packageName == packageName }
+
+    fun hideApp(app: SeenApp) {
+        hiddenApps = listOf(app) + hiddenApps.filter { it.packageName != app.packageName }
+        seenApps = seenApps.filter { it.packageName != app.packageName }
+    }
+
+    /** Puts a hidden app back on the link list. */
+    fun showApp(packageName: String) {
+        val app = hiddenApps.firstOrNull { it.packageName == packageName } ?: return
+        hiddenApps = hiddenApps.filter { it.packageName != packageName }
+        seenApps = listOf(app) + seenApps.filter { it.packageName != packageName }
+    }
 }
 
 /** A card an app reports payments for, and the last four digits its notifications show (null when not entered). */

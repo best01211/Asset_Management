@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -28,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.text.input.KeyboardType
 import com.assetmanagement.app.data.CardLink
+import com.assetmanagement.app.data.SeenApp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -83,6 +85,7 @@ fun CaptureSettingsScreen(onBack: () -> Unit) {
         refresh++
     }
     val seen = remember(refresh) { app.settings.seenApps }
+    val hidden = remember(refresh) { app.settings.hiddenApps }
     val waiting = remember(refresh) { EventQueue.get(context).count() }
     val held = remember(refresh) { EventQueue.get(context).heldByApp() }
     val cards = rememberLoader { app.api.options().cards.filter { it.active } }
@@ -123,6 +126,7 @@ fun CaptureSettingsScreen(onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
                 )
                 val packages = (links.keys + seen.map { it.packageName }).distinct()
+                    .filter { pkg -> pkg in links || hidden.none { it.packageName == pkg } }
                 if (packages.isEmpty()) Text("아직 결제 알림을 보낸 앱이 없어요.", color = Palette.Text3, fontSize = 13.sp)
                 val cardList = (cards.state as? Load.Ok<List<CardOption>>)?.value.orEmpty()
                 packages.forEachIndexed { index, pkg ->
@@ -134,6 +138,12 @@ fun CaptureSettingsScreen(onBack: () -> Unit) {
                         1 -> "카드 1장"
                         else -> "카드 ${linked.size}장 · 끝 4자리로 구별해요"
                     }, modifier = Modifier.clickable { adding = pkg }) {
+                        // An app that is not a card app can be hidden; the hidden list below brings it back.
+                        if (linked.isEmpty()) Text("숨기기", color = Palette.Text3, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                            modifier = Modifier.clickable {
+                                app.settings.hideApp(seen.firstOrNull { it.packageName == pkg } ?: SeenApp(pkg, label, 0))
+                                refresh++
+                            }.padding(horizontal = 10.dp, vertical = 6.dp))
                         Text(if (linked.isEmpty()) "연결" else "추가", color = Palette.Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     }
                     linked.forEach { link ->
@@ -155,6 +165,24 @@ fun CaptureSettingsScreen(onBack: () -> Unit) {
                         "끝 4자리가 없는 카드는 구별할 수 없어요. 구별하지 못한 결제는 웹의 알림 복구 목록에 남아요.",
                         fontSize = 12.sp, color = Palette.Warning, modifier = Modifier.padding(start = 48.dp, bottom = 8.dp),
                     )
+                }
+            }
+
+            if (hidden.isNotEmpty()) AppCard {
+                Text("숨긴 앱 ${hidden.size}개", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "카드 결제와 상관없어서 목록에서 뺀 앱이에요. 숨긴 앱의 결제 알림도 폰에 ${EventQueue.HOLD_DAYS}일 동안 보관하니, " +
+                        "잘못 숨겼다면 다시 보이게 한 뒤 카드를 연결하면 돼요.",
+                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
+                )
+                hidden.forEachIndexed { index, item ->
+                    if (index > 0) HorizontalDivider(color = Palette.Divider)
+                    ListRow(Icons.Outlined.VisibilityOff, item.label,
+                        held[item.packageName]?.let { "보관 중인 결제 ${it}건" } ?: "보관 중인 결제 없음") {
+                        Text("다시 보이기", color = Palette.Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                            modifier = Modifier.clickable { app.settings.showApp(item.packageName); refresh++ }
+                                .padding(start = 10.dp, top = 6.dp, bottom = 6.dp))
+                    }
                 }
             }
 

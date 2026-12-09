@@ -24,13 +24,11 @@ export async function GET() {
     loadHistory(supabase, user.id, month + '-01', monthEnd(date)),
   ])
 
-  const month_data = recurring.data as (RecurringMonth & { ledger_summary?: { spending_minor: string } }) | null
-  let spent = month_data?.ledger_summary?.spending_minor ?? null
-  if (spent === null) {
-    const summary = await supabase.rpc('summarize_confirmed_purchases', { p_month: month + '-01' })
-    spent = (summary.data as { spending_minor?: string } | null)?.spending_minor ?? null
-  }
+  const month_data = recurring.data as RecurringMonth | null
+  // Budget spending, as on the web home: installment purchases count by this month's bills
+  // (installment principal plus fee), not by the full purchase amount the ledger keeps.
   const plan = budget.data as MonthlyBudget | null
+  const spent = plan?.spent_minor ?? null
   const won = (review ?? []).filter((row) => row.currency === 'KRW').reduce((sum, row) => sum + BigInt(row.amount_minor), 0n)
   const recoveryRows = recovery.data as unknown
   const recoveryEvents = Array.isArray(recoveryRows) ? recoveryRows

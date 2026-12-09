@@ -105,7 +105,12 @@ data class HistoryRow(
     val kind: String,
     val categories: List<Option> = emptyList(),
     val payment: String? = null,
-)
+    val annotation: Annotation? = null,
+) {
+    /** The memo and tags the owner wrote on the web, which search also looks in. */
+    @Serializable
+    data class Annotation(val memo: String? = null, val tags: List<String> = emptyList())
+}
 
 @Serializable
 data class History(val rows: List<HistoryRow>)

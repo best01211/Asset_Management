@@ -71,7 +71,13 @@ data class Option(val id: String, val name: String)
 data class AccountOption(val id: String, val name: String, val kind: String)
 
 @Serializable
-data class CategoryOption(val id: String, val name: String, val group: String? = null)
+data class CategoryOption(
+    val id: String,
+    val name: String,
+    val group: String? = null,
+    val group_order: Int? = null,
+    val sort_order: Int? = null,
+)
 
 @Serializable
 data class CardOption(val id: String, val name: String, val kind: String, val account_id: String, val active: Boolean = true)

@@ -51,6 +51,7 @@ import com.assetmanagement.app.AssetApp
 import com.assetmanagement.app.data.ActivityOptions
 import com.assetmanagement.app.data.Income
 import com.assetmanagement.app.data.PurchaseOptions
+import com.assetmanagement.app.data.groupCategories
 import com.assetmanagement.app.data.QuickEntry
 import com.assetmanagement.app.data.errorText
 import com.assetmanagement.app.ui.Chip
@@ -292,7 +293,8 @@ private fun EntryForm(options: PurchaseOptions, onDone: () -> Unit) {
     // One id per form: a retry after a lost response saves the same expense once.
     var requestId by remember { mutableStateOf(UUID.randomUUID().toString()) }
     val scope = rememberCoroutineScope()
-    val shown = options.categories.take(5)
+    val groups = remember(options) { groupCategories(options.categories) }
+    var group by remember { mutableStateOf<String?>(null) }
 
     AmountForm(
         "얼마 썼나요?", amount, { amount = it }, error,
@@ -315,10 +317,24 @@ private fun EntryForm(options: PurchaseOptions, onDone: () -> Unit) {
             }
         },
     ) {
+        // Two steps: the major group first, then one of its categories. A group with a single category picks it at once.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            shown.forEach { c -> Chip(c.name, categoryId == c.id, categoryIcon(c.name)) { categoryId = c.id } }
-            val other = options.categories.firstOrNull { it.id == categoryId && it !in shown }
-            Chip(other?.name ?: "더보기", other != null) { picking = "category" }
+            groups.forEach { (name, items) ->
+                Chip(name, group == name) {
+                    if (group != name) {
+                        group = name
+                        categoryId = items.singleOrNull()?.id
+                    }
+                }
+            }
+        }
+        groups.firstOrNull { it.first == group }?.let { (name, items) ->
+            Spacer(Modifier.height(10.dp))
+            Text(if (categoryId == null) "$name 안에서 골라 주세요" else name, color = Palette.Text3, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items.forEach { c -> Chip(c.name, categoryId == c.id, categoryIcon(c.name)) { categoryId = c.id } }
+            }
         }
         Spacer(Modifier.height(6.dp))
         Field("내용") { TextInput(merchant, { merchant = it.take(200) }, "가게 이름") }
@@ -327,8 +343,6 @@ private fun EntryForm(options: PurchaseOptions, onDone: () -> Unit) {
     }
 
     when (picking) {
-        "category" -> PickDialog("카테고리", options.categories.map { it.id to (it.group?.let { g -> "$g · " }.orEmpty() + it.name) },
-            onPick = { categoryId = it; picking = null }, onDismiss = { picking = null })
         "payer" -> PickDialog("결제 수단", ways.mapIndexed { i, p -> i.toString() to p.label },
             onPick = { payer = ways[it.toInt()]; picking = null }, onDismiss = { picking = null })
         "date" -> DatePick({ date = it; picking = null }, { picking = null })

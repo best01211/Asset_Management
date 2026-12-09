@@ -108,7 +108,7 @@ export default async function ConnectedDashboard({ supabase }: { supabase: Supab
           <p>개인 금융 현황을 보려면 인증된 사용자 세션이 필요합니다.</p>
         </section> : <EditorialHome
           budget={<BudgetSummary href="/budgets" budget={budget?.total?.amount_minor != null ? BigInt(budget.total.amount_minor) : null}
-            spent={summary ? BigInt(summary.spending_minor) : null} scheduled={scheduled}
+            spent={budget ? BigInt(budget.spent_minor) : null} scheduled={scheduled}
             scheduleNotice={foreignScheduled ? '외화 환산 기준 필요' : undefined} />}
           flow={<HomeFlow demo={false} date={date} />}
           assets={<AssetChart date={date} points={points} monthly basis="원화 계좌 잔액 · 이전 월은 저장된 월말 결산"

@@ -206,3 +206,55 @@
 .cb-report-diff { font-size: 28px; letter-spacing: -.04em; }
 .cb-summary-text, .cb-report-note { margin: 4px 0; padding: 10px 12px; border-radius: 10px; background: var(--surface-muted); color: var(--text-secondary); font-size: 12px; }
 .cb-report-left td small { display: block; }
+
+/* Wallet: one tile per owned card with where to use it */
+.cb-wallet { display: grid; gap: 12px; margin: 4px 0 20px; }
+.cb-wallet-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.cb-wallet-head h2 { margin: 0; font-size: 18px; }
+.cb-wallet-head small { color: var(--text-secondary); font-size: 12px; }
+.cb-wallet > ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.cb-card { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 16px 16px 14px; border: 1px solid var(--border); border-radius: 16px;
+  background: linear-gradient(180deg, var(--surface-muted), var(--surface) 64px); transition: border-color var(--motion-fast, 150ms), box-shadow var(--motion-fast, 150ms); }
+.cb-card::before { content: ''; position: absolute; inset: 0 0 auto; height: 4px; border-radius: 16px 16px 0 0; background: var(--brand-primary); opacity: .75; }
+.cb-card:hover { border-color: var(--brand-primary); box-shadow: 0 4px 14px rgb(84 41 111 / .08); }
+.cb-card[data-selected] { border-color: var(--brand-primary); background: linear-gradient(180deg, var(--accent-light), var(--surface) 80px); }
+.cb-card[data-inactive]::before { background: var(--text-muted); }
+.cb-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cb-card-name { background: transparent; border: 0; padding: 0; color: var(--text-primary); font-size: 16px; font-weight: 700; text-align: left; cursor: pointer; }
+.cb-card-name::after { content: ''; position: absolute; inset: 0; border-radius: 16px; }
+.cb-card-name:focus-visible { outline: none; }
+.cb-card:has(.cb-card-name:focus-visible) { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+.cb-card-kind { flex: none; padding: 2px 8px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); color: var(--text-secondary); font-size: 11px; }
+.cb-card-status { margin: 0; color: var(--text-secondary); font-size: 12px; }
+.cb-card-status b { color: var(--budget-hero); }
+.cb-card-label { margin-top: 2px; color: var(--text-secondary); font-size: 12px; font-weight: 600; }
+.cb-card-uses { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cb-card-uses li { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 8px; padding: 8px 10px; border-radius: 10px; background: var(--surface-muted); }
+.cb-card-uses li[data-top] { background: var(--accent-light); }
+.cb-card-uses span { font-weight: 600; font-size: 14px; }
+.cb-card-uses i { font-style: normal; color: var(--brand-primary); }
+.cb-card-uses b { font-size: 16px; color: var(--brand-primary); white-space: nowrap; }
+.cb-card-uses small { grid-column: 1 / -1; color: var(--text-secondary); font-size: 11px; }
+.cb-card-uses .cb-card-more { display: block; background: transparent; padding: 0 2px; color: var(--text-secondary); font-size: 12px; }
+.cb-card[data-inactive] .cb-card-uses b, .cb-card[data-inactive] .cb-card-uses i { color: var(--text-muted); }
+.cb-card[data-inactive] .cb-card-uses li { background: var(--surface-muted); }
+.cb-card-empty { margin: 0; padding: 10px; border-radius: 10px; border: 1px dashed var(--border); color: var(--text-secondary); font-size: 13px; }
+.cb-card-foot { margin-top: auto; padding-top: 4px; display: grid; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+.cb-card-cap { display: block; height: 6px; border-radius: 999px; background: var(--border); overflow: hidden; }
+.cb-card-cap i { display: block; height: 100%; border-radius: inherit; background: var(--brand-primary); transform-origin: left; }
+.cb-card-next { color: var(--warning); font-size: 12px; }
+
+/* Benefit status: cards on the left, the chosen card on the right; each column scrolls inside itself. */
+.cs-grid.cb-split { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); }
+.cb-split .cb-wallet { margin: 0; align-content: start; padding-right: 4px; }
+.cb-split .cb-wallet > ul { grid-template-columns: 1fr; gap: 10px; }
+.cb-split .cb-card { gap: 6px; padding: 14px 14px 12px; }
+.cb-split .cb-card-uses { gap: 4px; }
+.cb-split .cb-card-uses li { padding: 5px 9px; }
+.cb-split .cb-card-uses b { font-size: 15px; }
+.cb-card-alert { position: relative; z-index: 1; justify-self: start; align-self: flex-start; padding: 3px 9px; min-height: 0; border: 1px solid var(--border); border-radius: 999px;
+  background: var(--surface); color: var(--warning); font-size: 12px; font-weight: 500; cursor: pointer; }
+.cb-card-alert:hover { border-color: var(--warning); }
+@media (max-width: 880px) {
+  .cs-grid.cb-split { grid-template-columns: 1fr; }
+}

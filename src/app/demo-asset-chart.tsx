@@ -1,6 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
+import CountUp from './count-up'
 import type { PointerEvent } from 'react'
 import { daysBetween, monthEnd, monthsBefore } from '@/lib/home-dates'
 import { accountBalance, postedIncomes, postedTransfers } from '@/lib/local-finance'
@@ -82,7 +83,7 @@ export function AssetChart({ date, points, basis, balanceStatus, unavailable, mo
         }}>{range === 12 ? '1년' : range + '개월'}</button>)}
       </div>
     </div>
-    <div className="home-asset-total"><strong>{latest == null ? '산정 불가' : homeWon(latest)}</strong>
+    <div className="home-asset-total"><strong>{latest == null ? '산정 불가' : <CountUp id="home-net-assets" text={homeWon(latest)} />}</strong>
       {difference !== null && <span data-change={difference > 0n ? 'positive' : difference < 0n ? 'negative' : undefined}>
         {signed(difference)}{rate !== null && ' · ' + (rate > 0 ? '+' : '') + rate.toFixed(1) + '%'} <small>전월 말 대비</small>
       </span>}

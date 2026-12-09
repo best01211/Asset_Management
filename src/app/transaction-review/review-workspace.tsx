@@ -66,6 +66,7 @@ export default function ReviewWorkspace({ initialId, openOnly = false, startNew 
   const [revision, setRevision] = useState(0)
   const [listError, setListError] = useState('')
   const [notice, setNotice] = useState('')
+  const [leaving, setLeaving] = useState<string[]>([])
   const [search, setSearch] = useState('')
   const requestKeys = useRef(new Map<string, string>())
   const busy = approving || editingBusy
@@ -77,6 +78,7 @@ export default function ReviewWorkspace({ initialId, openOnly = false, startNew 
     fetchPage(status, null, search, controller.signal).then((page) => {
       setRows(page.transactions)
       setCursor(page.next_cursor)
+      setLeaving([])
     }).catch((error: Error) => {
       if (!controller.signal.aborted) setListError(error.message)
     }).finally(() => {
@@ -170,6 +172,13 @@ export default function ReviewWorkspace({ initialId, openOnly = false, startNew 
     }
   }
 
+  // Confirmed rows slide out before the list reloads; they stay hidden until the reloaded list replaces them.
+  async function leave(ids: string[]) {
+    if (!ids.length) return
+    setLeaving(ids)
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) await new Promise((done) => setTimeout(done, 220))
+  }
+
   async function approve(row: ReviewTransaction) {
     if (busy || row.status !== 'pending_review') return
     setApproving(true)
@@ -197,6 +206,7 @@ export default function ReviewWorkspace({ initialId, openOnly = false, startNew 
         throw new Error('승인 결과를 확인하지 못했습니다. 다시 시도해 주세요.')
       }
       clearRequestKey(row)
+      await leave([row.id])
       setNotice(row.merchant + ' 거래를 확정했습니다.')
       refresh()
     } catch (error) {
@@ -233,6 +243,7 @@ export default function ReviewWorkspace({ initialId, openOnly = false, startNew 
         return { id: row.id, merchant: row.merchant, approved, message: approved ? '확정' : batchFailure(result.status) }
       })
       const approvedCount = lines.filter((item) => item.approved).length
+      await leave(lines.filter((item) => item.approved).map((item) => item.id))
       setBatchResults(lines)
       setNotice('확정 ' + approvedCount + '건 · 확인 필요 ' + (lines.length - approvedCount) + '건')
       refresh()
@@ -312,7 +323,7 @@ export default function ReviewWorkspace({ initialId, openOnly = false, startNew 
                 <th scope="col">가맹점</th><th scope="col">거래 시각</th><th scope="col">계좌 · 분류</th>
                 <th scope="col" className="numeric">금액</th>{(canReview || status === 'confirmed') && <th scope="col">작업</th>}</tr></thead>
               <tbody>{rows.map((row) => (
-                <tr key={row.id} data-selected={selected?.id === row.id}>
+                <tr key={row.id} data-selected={selected?.id === row.id} data-leaving={leaving.includes(row.id) || undefined}>
                   {status === 'pending_review' && <td><input type="checkbox" aria-label={row.merchant + ' 선택'}
                     disabled={busy || loading || (marked.length === approvalBatchLimit && !markedIds.includes(row.id))}
                     checked={markedIds.includes(row.id)} onChange={(event) => {
@@ -400,7 +411,7 @@ export default function ReviewWorkspace({ initialId, openOnly = false, startNew 
             </div>
           </>
         ) : !batchResults.length && <p className="recovery-message">검토 대기 거래를 선택해 승인할 수 있습니다.</p>}
-        <p className="recovery-message" role="status">{notice}</p>
+        <p className="recovery-message" role="status"><span key={notice} className="notice-text">{notice}</span></p>
         {batchResults.length > 0 && <ul className="review-batch-list" aria-label="일괄 승인 결과">
           {batchResults.map((line) => <li key={line.id}>
             <strong>{line.merchant}</strong> · <span className={line.approved ? '' : 'batch-warning'}>{line.message}</span>

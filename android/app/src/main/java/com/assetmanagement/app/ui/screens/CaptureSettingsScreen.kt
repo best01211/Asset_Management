@@ -16,11 +16,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.input.KeyboardType
+import com.assetmanagement.app.data.CardLink
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -66,11 +73,23 @@ fun CaptureSettingsScreen(onBack: () -> Unit) {
         onDispose { lifecycle.removeObserver(observer) }
     }
     val enabled = remember(refresh) { NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName) }
-    var links by remember { mutableStateOf(app.settings.cardApps) }
+    var links by remember { mutableStateOf(app.settings.cardLinks) }
+    fun save(next: Map<String, List<CardLink>>) {
+        links = next.filterValues { it.isNotEmpty() }
+        app.settings.cardLinks = links
+        // Payments that arrived before the app was linked go out now, with the card just linked.
+        val queue = EventQueue.get(context)
+        if (links.entries.sumOf { (pkg, cards) -> queue.release(pkg, cards) } > 0) SyncWorker.enqueue(context)
+        refresh++
+    }
     val seen = remember(refresh) { app.settings.seenApps }
     val waiting = remember(refresh) { EventQueue.get(context).count() }
+    val held = remember(refresh) { EventQueue.get(context).heldByApp() }
     val cards = rememberLoader { app.api.options().cards.filter { it.active } }
-    var picking by remember { mutableStateOf<String?>(null) }
+    /** The app a card is being added to. */
+    var adding by remember { mutableStateOf<String?>(null) }
+    /** The app and card whose last four digits are being edited. */
+    var editing by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     Column(Modifier.fillMaxSize().navigationBarsPadding()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -98,19 +117,44 @@ fun CaptureSettingsScreen(onBack: () -> Unit) {
 
             AppCard {
                 Text("앱과 카드 연결", style = MaterialTheme.typography.titleMedium)
-                Text("연결한 앱의 알림만 읽어요. 결제 알림을 한 번 받으면 앱이 여기에 나타나요.", style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 2.dp, bottom = 6.dp))
+                Text(
+                    "결제 알림을 한 번 받으면 앱이 여기에 나타나요. 카드를 연결하기 전에 온 결제는 폰에 " +
+                        "${EventQueue.HOLD_DAYS}일 동안 보관했다가 연결하면 보내요. 한 앱에 카드가 여러 장이면 카드마다 끝 4자리를 넣어 주세요.",
+                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
+                )
                 val packages = (links.keys + seen.map { it.packageName }).distinct()
                 if (packages.isEmpty()) Text("아직 결제 알림을 보낸 앱이 없어요.", color = Palette.Text3, fontSize = 13.sp)
                 val cardList = (cards.state as? Load.Ok<List<CardOption>>)?.value.orEmpty()
                 packages.forEachIndexed { index, pkg ->
                     if (index > 0) HorizontalDivider(color = Palette.Divider)
                     val label = seen.firstOrNull { it.packageName == pkg }?.label ?: pkg
-                    val card = cardList.firstOrNull { it.id == links[pkg] }
-                    ListRow(Icons.Outlined.Apps, label, card?.name ?: if (links[pkg] != null) "연결된 카드" else "카드를 골라 주세요",
-                        modifier = Modifier.clickable { picking = pkg }) {
-                        Text(if (links[pkg] != null) "변경" else "연결", color = Palette.Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    val linked = links[pkg].orEmpty()
+                    ListRow(Icons.Outlined.Apps, label, when (linked.size) {
+                        0 -> held[pkg]?.let { "카드를 연결하면 기다리던 결제 ${it}건을 보내요" } ?: "카드를 골라 주세요"
+                        1 -> "카드 1장"
+                        else -> "카드 ${linked.size}장 · 끝 4자리로 구별해요"
+                    }, modifier = Modifier.clickable { adding = pkg }) {
+                        Text(if (linked.isEmpty()) "연결" else "추가", color = Palette.Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     }
+                    linked.forEach { link ->
+                        val name = cardList.firstOrNull { it.id == link.cardId }?.name ?: "연결된 카드"
+                        val digits = link.last4?.let { "끝 $it" } ?: if (linked.size > 1) "끝 4자리를 넣어 주세요" else "끝 4자리 없음"
+                        Row(
+                            Modifier.fillMaxWidth().clickable { editing = pkg to link.cardId }.padding(start = 48.dp, top = 4.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(name, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                Text(digits, fontSize = 12.sp,
+                                    color = if (link.last4 == null && linked.size > 1) Palette.Warning else Palette.Text3)
+                            }
+                            Text("변경", color = Palette.Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        }
+                    }
+                    if (linked.size > 1 && linked.any { it.last4 == null }) Text(
+                        "끝 4자리가 없는 카드는 구별할 수 없어요. 구별하지 못한 결제는 웹의 알림 복구 목록에 남아요.",
+                        fontSize = 12.sp, color = Palette.Warning, modifier = Modifier.padding(start = 48.dp, bottom = 8.dp),
+                    )
                 }
             }
 
@@ -123,17 +167,72 @@ fun CaptureSettingsScreen(onBack: () -> Unit) {
         }
     }
 
-    picking?.let { pkg ->
-        val cardList = (cards.state as? Load.Ok<List<CardOption>>)?.value.orEmpty()
+    val cardList = (cards.state as? Load.Ok<List<CardOption>>)?.value.orEmpty()
+    adding?.let { pkg ->
+        val linked = links[pkg].orEmpty()
         PickDialog(
-            "이 앱의 결제 카드",
-            cardList.map { it.id to it.name } + ("" to "연결 끊기"),
+            "이 앱으로 결제하는 카드",
+            cardList.filter { card -> linked.none { it.cardId == card.id } }.map { it.id to it.name },
             onPick = { id ->
-                links = if (id.isEmpty()) links - pkg else links + (pkg to id)
-                app.settings.cardApps = links
-                picking = null
+                save(links + (pkg to linked + CardLink(id)))
+                adding = null
+                // A second card needs digits to tell the two apart.
+                if (linked.isNotEmpty()) editing = pkg to id
             },
-            onDismiss = { picking = null },
+            onDismiss = { adding = null },
         )
     }
+    editing?.let { (pkg, cardId) ->
+        val linked = links[pkg].orEmpty()
+        val link = linked.firstOrNull { it.cardId == cardId }
+        if (link != null) CardDigitsDialog(
+            cardName = cardList.firstOrNull { it.id == cardId }?.name ?: "연결된 카드",
+            initial = link.last4.orEmpty(),
+            taken = linked.filter { it.cardId != cardId }.mapNotNull { it.last4 }.toSet(),
+            onSave = { digits ->
+                save(links + (pkg to linked.map { if (it.cardId == cardId) it.copy(last4 = digits) else it }))
+                editing = null
+            },
+            onUnlink = {
+                save(links + (pkg to linked.filter { it.cardId != cardId }))
+                editing = null
+            },
+            onDismiss = { editing = null },
+        )
+    }
+}
+
+/** The last four digits a card's notifications show, so one app's several cards can be told apart. */
+@Composable
+private fun CardDigitsDialog(
+    cardName: String, initial: String, taken: Set<String>,
+    onSave: (String?) -> Unit, onUnlink: () -> Unit, onDismiss: () -> Unit,
+) {
+    var digits by remember { mutableStateOf(initial) }
+    val duplicate = digits in taken
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(cardName, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("결제 알림에 나오는 카드 끝 4자리를 넣어 주세요. 예: 신한카드(1234)승인 → 1234", fontSize = 13.sp, color = Palette.Text2)
+                OutlinedTextField(
+                    digits, { value -> digits = value.filter(Char::isDigit).take(4) },
+                    singleLine = true, placeholder = { Text("1234") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Palette.Brand),
+                    isError = duplicate,
+                    supportingText = { if (duplicate) Text("이 앱의 다른 카드와 끝 4자리가 같아요.") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                TextButton(onClick = onUnlink) { Text("이 카드 연결 끊기", color = Palette.Negative) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(digits.ifEmpty { null }) }, enabled = (digits.isEmpty() || digits.length == 4) && !duplicate) {
+                Text("저장", color = Palette.Brand)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("닫기", color = Palette.Text2) } },
+    )
 }

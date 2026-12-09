@@ -43,6 +43,11 @@ class PaymentNotificationService : NotificationListenerService() {
 
         val links = app.settings.cardLinks[sbn.packageName].orEmpty()
         if (links.isEmpty()) {
+            // A hidden app stays off the link list, but its payments are still held in case it was hidden by mistake.
+            if (app.settings.isHidden(sbn.packageName)) {
+                queue.hold(event, digits)
+                return
+            }
             val label = runCatching {
                 packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString()
             }.getOrDefault(sbn.packageName)

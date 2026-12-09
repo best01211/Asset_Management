@@ -3,7 +3,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','34343434-0000-4000-8000-000000000001',true);
 do $$
 declare
- card uuid:=public.create_krw_payment_account('혜택 카드','liability');
+ card uuid:=public.save_payment_card(jsonb_build_object('name','혜택 카드','kind','credit'));
  bank uuid:=public.create_krw_payment_account('혜택 통장','asset');
  food uuid:=public.create_krw_expense_category('혜택 식비');
  tax uuid:=public.create_krw_expense_category('혜택 세금');

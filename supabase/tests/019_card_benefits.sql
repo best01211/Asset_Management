@@ -3,7 +3,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','19191919-1919-4191-8191-111111111111',true);
 do $$
 declare
- card uuid := public.create_krw_payment_account('Example card','liability');
+ card uuid := public.save_payment_card(jsonb_build_object('name','Example card','kind','credit'));
  bank uuid := public.create_krw_payment_account('Example bank','asset');
  meals uuid := public.create_krw_expense_category('Meals');
  shopping uuid := public.create_krw_expense_category('Shopping');
@@ -51,6 +51,17 @@ begin
  exception when no_data_found then
   if sqlerrm<>'BENEFIT_CARD_NOT_FOUND' then raise; end if;
  end;
+ -- A liability account that is not a card (e.g. a loan) is refused, not a foreign key error.
+ begin
+  perform public.register_card_benefit_terms(public.create_krw_payment_account('Loan account','liability'),
+   gen_random_uuid(),'2024-02-01',null,'Invalid',null,500,'0',null);
+  raise exception 'EXPECTED_NON_CARD_LIABILITY_REJECTED';
+ exception when no_data_found then
+  if sqlerrm<>'BENEFIT_CARD_NOT_FOUND' then raise; end if;
+ end;
+ if public.register_card_benefit_terms(public.save_payment_card(jsonb_build_object('name','Example check','kind','check','account_id',bank)),
+  gen_random_uuid(),'2024-02-01',null,'Check card terms',null,100,'0',null)<>1
+ then raise exception 'CHECK_CARD_TERMS_REJECTED'; end if;
  registered := public.register_card_benefit_terms(card,gen_random_uuid(),'2024-02-01',null,'Corrected February terms',null,10000,'0',null);
  estimate := public.estimate_card_benefit(card,'2024-02-29',null,'9223372036854775807','0','0');
  if registered<>3 or estimate->>'terms_version' is distinct from '3'

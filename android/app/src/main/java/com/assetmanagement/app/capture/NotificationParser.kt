@@ -43,6 +43,23 @@ object NotificationParser {
         return Result.Parsed(merchant, amount, occurredAt(full, postedAt))
     }
 
+    // Card number endings. Four digits that are not part of an amount, a date, a time or an account number.
+    private const val notAfterDigits = """(?![\d,.:/\-원])"""
+    private val digitPatterns = listOf(
+        // 신한카드(1234)승인, KB국민카드1234승인, 신한체크(1234), 체크카드 1234
+        Regex("""(?:카드|체크|신용)[^\d\n]{0,4}?\(?\s*(\d{4})\s*\)?$notAfterDigits"""),
+        // 삼성1234승인, 우리(1234) 승인
+        Regex("""(?<![\d,.:/\-])\(?(\d{4})\)?\s*승인"""),
+        // ****1234, *1234, 끝자리 1234, 끝번호:1234
+        Regex("""(?:\*+-?|끝\s*(?:4\s*)?(?:자리|번호)\s*:?\s*)(\d{4})$notAfterDigits"""),
+    )
+
+    /** The last four digits of the card a notification names, or null when it shows none. */
+    fun cardDigits(title: String?, text: String?): String? {
+        val full = listOfNotNull(title, text).joinToString("\n").replace(' ', ' ')
+        return digitPatterns.firstNotNullOfOrNull { it.find(full)?.groupValues?.get(1) }
+    }
+
     private fun amount(full: String): Long? = amountPattern.findAll(full).firstOrNull { match ->
         val before = full.substring(maxOf(0, match.range.first - 6), match.range.first)
         notAmountBefore.none { it in before }

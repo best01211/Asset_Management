@@ -50,4 +50,24 @@ class NotificationParserTest {
     @Test fun paymentWithoutMerchantFails() {
         assertEquals(Result.Failed("missing_fields"), NotificationParser.parse("카드", "승인 5,000원", posted))
     }
+
+    // Card endings, so one card company app with several cards can tell them apart.
+    @Test fun readsCardEndingInCommonShapes() {
+        fun digits(title: String?, text: String) = NotificationParser.cardDigits(title, text)
+        // The 신한카드 app's shape, confirmed on the phone on 2026-12-09.
+        assertEquals("1234", digits("신한카드", "신한카드(1234)승인 홍*동 12,000원(일시불)12/08 09:30 김밥천국 누적 512,300원"))
+        assertEquals("1234", digits("KB국민카드", "KB국민카드1234승인\n홍*동님\n5,600원 일시불\n12/08 09:41\n스타벅스강남R"))
+        assertEquals("5678", digits(null, "[신한체크승인] 신한체크(5678) 홍*동 3,000원 12/08 10:00 GS25"))
+        assertEquals("4321", digits("삼성카드", "삼성4321승인 홍*동\n8,900원 일시불\n12/08 12:10 배달의민족"))
+        assertEquals("9876", digits("결제 알림", "체크카드 ****9876 15,000원 결제 12/08 18:20 올리브영"))
+        assertEquals("2468", digits("결제 알림", "카드 끝자리 2468 사용 4,500원 메가커피"))
+    }
+
+    @Test fun noCardEndingWhenOnlyAmountsDatesAndAccounts() {
+        fun digits(title: String?, text: String) = NotificationParser.cardDigits(title, text)
+        assertEquals(null, digits("현대카드", "현대카드 승인\n누적 300,000원\n45,000원\n12/31 23:58\n쿠팡"))
+        assertEquals(null, digits("우리WON뱅킹 입출금알림", "[출금] 토스 노진우 1,000원\n1002-000-000***계좌 12/08 16:13:08"))
+        assertEquals(null, digits("신한카드", "신한카드 2026.12.08 승인 1500원 편의점"))
+        assertEquals(null, digits("결제 완료", "GS25 역삼점에서 3,200원 결제했어요"))
+    }
 }

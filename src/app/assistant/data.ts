@@ -2,7 +2,7 @@ import { addMonths, cleanCards, type Card, type Snapshot, type Txn } from '@/lib
 import { rate, reasonText, recommend } from '@/lib/card-benefits'
 import { goalProgress } from '@/lib/goals'
 import { averageIncome, recurringStatus, seoulDay } from '@/lib/income'
-import { demoMonthlyPayments, postedIncomes, readDemoFinance, today as seoulToday } from '@/lib/local-finance'
+import { demoMonthlyPayments, installmentBudgetShift, postedIncomes, readDemoFinance, today as seoulToday } from '@/lib/local-finance'
 import type { BudgetWorkspaceData } from '@/lib/monthly-budget'
 import type { HistoryData } from '@/lib/transaction-history'
 import { demoData } from '../assets/data'
@@ -65,7 +65,8 @@ async function demoSnapshot(today: string): Promise<Snapshot> {
   ]
   const month = today.slice(0, 7)
   const payments = demoMonthlyPayments(f, month)
-  const spentBy = (id: string) => f.purchases.filter((p) => p.status === 'approved' && p.categoryId === id && p.date.startsWith(month))
+  const shift = installmentBudgetShift(f, month)
+  const spentBy = (id: string) => (shift.get(id) ?? 0n) + f.purchases.filter((p) => p.status === 'approved' && p.categoryId === id && p.date.startsWith(month))
     .reduce((s, p) => s + BigInt(Math.round(p.amount)), 0n)
   return {
     today, demo: true, transactions,

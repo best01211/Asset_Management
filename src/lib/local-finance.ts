@@ -1,6 +1,7 @@
 import type { RecoveryEvent } from './notification-recovery'
 import type { Annotation } from './transaction-history'
 import { seoulDay, type IncomeRecord, type RecurringIncome } from './income'
+import { installmentShare, paymentNumber } from './card-installments'
 
 export type AccountKind = 'asset' | 'credit'
 export type Account = { id: string; name: string; kind: AccountKind; opening: number; openedOn?: string }
@@ -64,9 +65,27 @@ export function demoMonthlyPayments(data: Finance, month: string) {
     .map(item => ({ ...item, paid: !!item.purchaseId && approvedIds.has(item.purchaseId) }))
   const remaining = payments.filter(item => !item.paid)
   const scheduled = remaining.reduce((sum, item) => sum + BigInt(item.amount), 0n)
-  const spent = approved.filter(p => p.date.startsWith(month)).reduce((sum,p) => sum + BigInt(p.amount), 0n)
+  const ledger = approved.filter(p => p.date.startsWith(month)).reduce((sum,p) => sum + BigInt(p.amount), 0n)
+  const spent = [...installmentBudgetShift(data, month).values()].reduce((sum, v) => sum + v, ledger)
   const budget = data.categories.reduce((sum,c) => sum + BigInt(c.budget), 0n)
   return { payments, remaining, scheduled, spent, budget }
+}
+
+/** Budgets count a card installment by its bills, per category: the purchase month drops the planned principal and
+ * each bill month adds that bill's principal and fee. The ledger keeps the whole purchase. */
+export function installmentBudgetShift(data: Finance, month: string) {
+  const shift = new Map<string, bigint>()
+  const approved = new Map(data.purchases.filter(p => p.status === 'approved').map(p => [p.id, p]))
+  for (const plan of data.installmentPlans ?? []) {
+    const purchase = approved.get(plan.purchase_id)
+    if (!purchase) continue
+    let amount = purchase.date.startsWith(month) ? -BigInt(plan.principal_minor) : 0n
+    const n = paymentNumber(plan, month)
+    if (n !== null) amount += installmentShare(BigInt(plan.principal_minor), plan.payment_count, n)
+      + installmentShare(BigInt(plan.fee_minor), plan.payment_count, n)
+    if (amount) shift.set(purchase.categoryId, (shift.get(purchase.categoryId) ?? 0n) + amount)
+  }
+  return shift
 }
 
 export function demoRecurringPayments(date: string): RecurringPayment[] {

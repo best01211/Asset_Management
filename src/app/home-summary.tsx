@@ -1,3 +1,4 @@
+import CountUp from './count-up'
 import { homeWon as won } from './editorial-home'
 
 export function HomeSource({ source, detail }: { source: string; detail: string }) {
@@ -15,7 +16,7 @@ export function BudgetSummary({ budget, spent, scheduled, href, scheduleNotice }
     <div className="home-section-heading"><h2 id="home-budget-heading">이번 달 실제 남은 예산</h2><a href={href}>예산 확인 <span aria-hidden="true">→</span></a></div>
     <div className="home-budget-body">
       <div>
-        <p className="home-budget-value" data-unavailable={available === null}>{available === null ? '산정 불가' : won(available)}</p>
+        <p className="home-budget-value" data-unavailable={available === null}>{available === null ? '산정 불가' : <CountUp id="home-budget" text={won(available)} />}</p>
         <p className="home-budget-caption">{available === null
           ? balance !== null && scheduled === null ? '정기 결제 반영 전 ' + won(balance) : '월 목표 또는 확정 지출을 확인해 주세요.'
           : available < 0n ? '정기 결제 반영 후 월 목표 초과' : available === 0n ? '정기 결제 반영 후 남은 예산 없음' : '정기 결제까지 반영한 지출 여유'}</p>
@@ -30,7 +31,7 @@ export function BudgetSummary({ budget, spent, scheduled, href, scheduleNotice }
       <span>{confirmed === null ? '사용률 산정 불가' : `${confirmed.toFixed(1)}% 사용`}</span>
       {confirmed !== null && <div className="home-budget-track" aria-hidden="true"><span style={{ width: `${usedWidth}%` }} /></div>}
     </div>
-    <p className="home-budget-note">월 목표 기준 · 은행 계좌 잔액은 순자산에서 확인</p>
+    <p className="home-budget-note">월 목표 기준 · 할부는 이번 달 청구분만 반영 · 은행 계좌 잔액은 순자산에서 확인</p>
   </section>
 }
 

@@ -297,7 +297,7 @@ export function PriceHistory({ book, row }: { book: Book; row: Holding }) {
       </h2>
       {series.length > 1 ? (
         <>
-          <svg viewBox="0 0 520 110" role="img" aria-label={row.name + '의 저장된 시세 추이'}>
+          <svg className="chart-draw" viewBox="0 0 520 110" role="img" aria-label={row.name + '의 저장된 시세 추이'}>
             <polyline
               fill="none"
               stroke="var(--brand-primary)"

@@ -1,0 +1,4 @@
+-keepattributes *Annotation*, InnerClasses
+-keep,includedescriptorclasses class com.assetmanagement.app.**$$serializer { *; }
+-keepclassmembers class com.assetmanagement.app.** { *** Companion; }
+-keepclasseswithmembers class com.assetmanagement.app.** { kotlinx.serialization.KSerializer serializer(...); }

@@ -50,6 +50,30 @@
 ```
 결과: 이벤트 UUID. 같은 사용자의 같은 `device_event_id` 재전송은 동일 UUID 반환. **이벤트 ID는 재시도에 안정적이어야 하며 결제의 고유 승인번호와 동일하다고 단정하면 안 된다.** 서버 측 allowlist/알림 출처 검증 강화는 Android 연동 단계의 필수 후속 작업.
 
+## Android 앱 API
+
+모든 웹 API는 브라우저 쿠키 외에 `Authorization: Bearer <Supabase 액세스 토큰>`도 받는다(`src/lib/supabase/server.ts`). 앱은 이 토큰으로 기존 API(`GET /api/pending-transactions`, `POST /api/pending-transactions/batch-approve`, `GET /api/pending-transactions/options`, `GET /api/transactions`)를 그대로 쓰고, 아래 앱 전용 API를 더 쓴다. 앱 번들에는 공개용 publishable key만 들어간다.
+
+- `GET /api/mobile/home`: 홈 한 화면에 필요한 값. `spent_minor`(이번 달 예산 기준 확정 지출. `get_monthly_budget`의 `spent_minor`로, 할부 결제는 전체 금액 대신 이번 달 청구되는 회차 원금과 수수료만 넣는다. 웹 홈의 '이번 달 실제 남은 예산'과 같은 값), `budget_minor`(월 예산 총액, 없으면 null), `review`(`count`, `duplicate_count`, `won_minor`), `recovery_count`(복구할 알림 수), `recurring`(오늘 이후 남은 정기 결제 3건), `recent`(이번 달 최근 확정 거래 5건). 조회에 실패한 항목은 null이다.
+- `POST /api/mobile/quick-entry`: `+` 지출 입력. 본문은 `request_id`(UUID), `merchant`, `amount_minor`(양의 정수), `occurred_at`, `payment_method`, `payment_account_id`, `category_id`, 선택 `card_id`. 웹과 같은 `create_manual_pending_expense`로 초안을 만들고 곧바로 `approve_pending_expense`로 승인한다(사용자가 직접 입력한 지출이므로 저장이 곧 승인). 같은 `request_id` 재전송은 같은 거래를 돌려준다. 승인에 실패하면 초안은 승인 대기 목록에 남고 오류와 `pending_transaction_id`를 반환한다.
+- `GET /api/mobile/recommend?category_id=&amount=`: 웹 카드 혜택 추천과 같은 계산(`recommend`)으로 보유 카드별 예상 혜택을 혜택 큰 순서로 반환한다. `categories`는 지난 지출이 많은 순서다. 원장에는 아무것도 쓰지 않는다.
+- `POST /api/mobile/notifications`: 앱이 알림에서 읽은 값을 보낸다. 본문은 `device_event_id`, `source_package`, `received_at`, `card_id`(사용자가 그 앱에 연결한 카드. 한 앱에 카드가 여러 장이면 앱이 알림의 카드 끝 4자리로 고르고, 고르지 못하면 `card_id` 없이 `failure: 'ambiguous_payment'`로 보내 웹 복구 목록에서 카드를 고르게 한다. 카드를 연결하기 전에 온 결제 알림은 폰에 30일 보관했다가 연결하면 보낸다), `parsed`(`merchant`, `amount_minor`, `occurred_at`) 또는 `failure`(`unrecognized_format`·`missing_fields`·`ambiguous_payment`). 서버가 카드에서 결제 계좌·결제 방식(신용카드 → `credit_card`, 체크카드 → `debit_card`)을 정하고, 가게 이름 분류 규칙(`match_merchant_category`), 없으면 `미분류`·`기타`·`기타 지출` 카테고리를 쓴다. 카드나 카테고리를 정하지 못하면 실패 이벤트로 저장해 웹 복구 목록에 보인다. 저장은 `POST /api/notification-events`와 같은 `ingest_notification_event`라 재전송·충돌 규칙이 같다. 알림 원문은 보내지 않는다.
+
+`전체` 메뉴 앱 화면은 아래 읽기 API를 쓴다. 모두 웹 화면과 같은 RPC와 `src/lib` 계산을 서버에서 돌려 화면에 바로 쓸 값을 돌려준다. 금액은 원 단위 정수 문자열이고, 알 수 없는 값은 null이다.
+
+- `GET /api/mobile/menu`: 전체 메뉴 옆 숫자. `income_minor`(이번 달 받은 수입), `recurring_left`(이번 달 남은 정기 결제 건수), `goals_active`(진행 중 목표 수), `statement_due`(가장 가까운 미납 명세서 납부일).
+- `GET /api/mobile/assets`: `asset_workspace` + 투자 장부로 `netWorth`. 순자산(`net_minor`, 잔액 모르는 계좌가 있으면 null이고 `known_net_minor`와 `unknown`을 함께 준다), 현금·계좌, 투자 평가액과 시세 시각, 부채(카드 대금·대출, 대출은 금리와 다음 상환).
+- `GET /api/mobile/budget?month=YYYY-MM`: `read_budget_workspace` + `analyzeBudget`. 남은 예산·사용률과 카테고리별 쓴 돈·예산·`version`·상태(`over`·`warning`·`normal`·`unknown`·`unset`)·지난달 쓴 돈. 금액 바꾸기는 `PUT /api/budgets`(`month`, `category_id`, `amount_minor`, `expected_version`).
+- `GET /api/mobile/income?month=YYYY-MM`: `income_workspace`. 받은 수입 합계·건수, 지난달 합계, 정기 수입 상태(`recurringStatus`), 받은 수입 목록, 입력에 쓸 분류·계좌. 웹 수입 화면처럼 투자 장부의 순배당도 수입에 넣는다. 입력은 `POST /api/income` `{ action: 'record' }`.
+- `GET /api/mobile/recurring?month=YYYY-MM`: `read_recurring_month` + `monthTotals`. 원화 예정·결제됨·남은 합계와 회차 목록(상태, D-day).
+- `GET /api/mobile/investments`: `read_investment_workspace` + `replay`·`holdings`. 평가액·원금·손익·수익률, 종목별 평가액·수익률, 올해 배당, 마지막 시세 시각. 시세 새로 받기는 `POST /api/investments/workspace` `{ action: 'refresh' }`.
+- `GET /api/mobile/goals`: `goals_workspace` + `goalProgress`. 목표별 모은 금액·진행률·매달 필요한 금액·예상 달성 월·상태. 저축·꺼내기는 `POST /api/goals` `{ action: 'contribute' }`(꺼내기는 음수 금액).
+- `GET /api/mobile/closing?month=YYYY-MM`: `get_monthly_financial_closing`(최신 거래 기준)으로 지출·수입·순자산·저축률과 지난달 대비, 많이 쓴 카테고리 6개, 확정 여부.
+- `GET /api/mobile/statements?month=YYYY-MM`: `statement_workspace`. 카드별 명세서(단계, 납부 상태, 청구·납부·남은 금액, 혜택, 출금 계좌)와 그달 할부, 출금 계좌 목록. 「납부했어요」는 `POST /api/card-statements` `{ action: 'manual' }`(확정 명세서만).
+- `GET /api/mobile/assistant`: 저장된 대화, 오늘 물어본 횟수, 하루 한도, 설정 여부.
+- `POST /api/mobile/assistant`: `request_id`(UUID), `question`(500자 이내). 웹 비서는 도구를 브라우저에서 돌리지만 앱은 그럴 수 없어서, 서버가 웹과 같은 장부 스냅샷(최근 13개월 거래, 예산, 수입, 목표, 카드 혜택)을 만들고 `runTool`로 도구를 돌린 뒤 답과 숫자 카드를 저장해 돌려준다. 하루 한도·중복 요청 규칙은 `POST /api/assistant`와 같다.
+- 이체는 `POST /api/account-activity` `{ kind: 'own_transfer' }`를 그대로 쓴다(선택지는 `GET /api/account-activity`).
+
 ## 미승인 거래 생성 API
 `POST /api/pending-transactions`
 

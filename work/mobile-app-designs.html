@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>모바일 앱 시안</title>
+<link rel="stylesheet" href="file:///D:/Git/Asset_Management/node_modules/pretendard/dist/web/variable/pretendardvariable.css">
+<style>
+  :root {
+    --brand: #7544B5; --brand-deep: #54296F; --brand-deeper: #48235F;
+    --accent: #EDE7F6; --bg: #FAF9F7; --surface: #fff; --surface-muted: #F5F2F7;
+    --border: #E5E2EA; --text: #21182C; --text-2: #746A7D; --text-3: #948B9C;
+    --pos: #247A5A; --neg: #C65359; --warn: #A46A27;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #ECE9EF; color: var(--text);
+    font-family: "Pretendard Variable", Pretendard, "Malgun Gothic", system-ui, sans-serif; }
+  header.page { padding: 24px 28px 8px; }
+  header.page h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: -.03em; }
+  header.page p { margin: 0; color: var(--text-2); font-size: 14px; }
+  .board { display: flex; flex-wrap: wrap; gap: 28px; padding: 20px 28px 48px; align-items: flex-start; }
+  .slot { display: grid; gap: 10px; }
+  .slot > b { font-size: 14px; color: var(--text-2); }
+  .slot > b span { display: inline-block; background: var(--brand); color: #fff; border-radius: 99px;
+    width: 20px; height: 20px; text-align: center; line-height: 20px; font-size: 12px; margin-right: 6px; }
+
+  .phone { width: 360px; height: 760px; background: var(--bg); border-radius: 36px; overflow: hidden;
+    position: relative; box-shadow: 0 0 0 9px #1d1622, 0 18px 40px rgba(30,20,40,.25); display: flex; flex-direction: column; }
+  .status { height: 30px; flex: none; display: flex; justify-content: space-between; align-items: center;
+    padding: 0 22px; font-size: 12px; font-weight: 600; }
+  .status .i { display: flex; gap: 4px; }
+  .status svg { width: 14px; height: 14px; }
+  .screen { flex: 1; overflow: hidden; padding: 6px 16px 0; display: flex; flex-direction: column; gap: 12px; }
+  .top { display: flex; justify-content: space-between; align-items: center; padding: 4px 2px; }
+  .top h2 { margin: 0; font-size: 21px; letter-spacing: -.04em; }
+  .top .act { display: flex; gap: 8px; align-items: center; color: var(--text-2); font-size: 12px; }
+  .top svg { width: 20px; height: 20px; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; border-radius: 99px; padding: 3px 9px; font-size: 11.5px; font-weight: 600; }
+  .pill svg { width: 12px; height: 12px; }
+  .pill.on { background: #E3F1EA; color: var(--pos); }
+  .pill.warn { background: #FBEFDF; color: var(--warn); }
+  .pill.cat { background: var(--surface-muted); color: var(--text-2); }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 14px 16px; }
+  .hero { background: linear-gradient(150deg, var(--brand) 0%, var(--brand-deep) 70%, var(--brand-deeper) 100%);
+    color: #fff; border-radius: 22px; padding: 18px 18px 16px; }
+  .hero small { opacity: .8; font-size: 13px; }
+  .hero strong { display: block; font-size: 30px; letter-spacing: -.04em; margin: 2px 0 12px; }
+  .bar { height: 8px; border-radius: 99px; background: rgba(255,255,255,.22); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: #fff; border-radius: 99px; }
+  .hero .row { display: flex; justify-content: space-between; font-size: 12.5px; margin-top: 8px; opacity: .9; }
+  .hero .tip { margin-top: 12px; background: rgba(255,255,255,.13); border-radius: 12px; padding: 8px 10px; font-size: 12.5px; }
+
+  .sec-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  .sec-h h3 { margin: 0; font-size: 15px; letter-spacing: -.02em; }
+  .sec-h a { font-size: 12.5px; color: var(--brand); text-decoration: none; font-weight: 600; }
+  .pending { display: flex; align-items: center; gap: 12px; }
+  .pending .ic { width: 40px; height: 40px; border-radius: 12px; background: var(--accent); color: var(--brand);
+    display: grid; place-items: center; flex: none; }
+  .pending .ic svg { width: 20px; height: 20px; }
+  .pending div { flex: 1; }
+  .pending b { display: block; font-size: 15px; }
+  .pending span { font-size: 12.5px; color: var(--text-2); }
+  .btn { background: var(--brand); color: #fff; border: 0; border-radius: 12px; padding: 9px 14px; font: inherit; font-size: 13.5px; font-weight: 700; }
+  .btn.block { width: 100%; padding: 14px; font-size: 15.5px; border-radius: 14px; }
+  .btn.ghost { background: var(--accent); color: var(--brand); }
+
+  .list { display: grid; }
+  .li { display: flex; align-items: center; gap: 11px; padding: 9px 0; }
+  .li + .li { border-top: 1px solid #F0EDF3; }
+  .li .lo { width: 34px; height: 34px; border-radius: 11px; background: var(--surface-muted); display: grid; place-items: center; flex: none; color: var(--text-2); }
+  .li .lo svg { width: 17px; height: 17px; }
+  .li .tx { flex: 1; min-width: 0; }
+  .li .tx b { display: block; font-size: 14px; font-weight: 600; }
+  .li .tx span { font-size: 12px; color: var(--text-3); }
+  .li .am { font-size: 14px; font-weight: 700; white-space: nowrap; }
+  .am.minus { color: var(--text); }
+  .am.plus { color: var(--pos); }
+
+  nav.tab { flex: none; height: 70px; background: var(--surface); border-top: 1px solid var(--border);
+    display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; padding-bottom: 6px; }
+  nav.tab a { display: grid; justify-items: center; gap: 3px; font-size: 10.5px; color: var(--text-3); text-decoration: none; position: relative; font-weight: 600; }
+  nav.tab a svg { width: 22px; height: 22px; }
+  nav.tab a.cur { color: var(--brand); }
+  nav.tab a .badge { position: absolute; top: -4px; left: 50%; margin-left: 5px; background: var(--neg); color: #fff;
+    font-size: 10px; border-radius: 99px; padding: 0 5px; line-height: 16px; }
+  nav.tab a.plus span { width: 50px; height: 50px; border-radius: 18px; background: var(--brand); color: #fff;
+    display: grid; place-items: center; margin-top: -18px; box-shadow: 0 6px 14px rgba(117,68,181,.35); }
+  nav.tab a.plus svg { width: 26px; height: 26px; }
+
+  /* 거래 */
+  .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-muted); border-radius: 12px; padding: 3px; }
+  .seg span { text-align: center; padding: 8px 0; font-size: 13.5px; font-weight: 600; color: var(--text-2); border-radius: 10px; }
+  .seg span.on { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .seg.three { grid-template-columns: repeat(3, 1fr); }
+  .notice { display: flex; align-items: center; gap: 8px; background: #FBEFDF; color: #7B4E19; border-radius: 12px; padding: 9px 12px; font-size: 12.5px; }
+  .notice svg { width: 16px; height: 16px; flex: none; }
+  .notice a { margin-left: auto; color: #7B4E19; font-weight: 700; text-decoration: none; }
+  .day { font-size: 12px; color: var(--text-3); font-weight: 600; margin: 4px 2px 2px; display: flex; justify-content: space-between; }
+  .chk { width: 22px; height: 22px; border-radius: 7px; border: 2px solid #CFC8D6; flex: none; display: grid; place-items: center; }
+  .chk.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .chk svg { width: 14px; height: 14px; stroke-width: 3; }
+  .tx .meta { display: flex; gap: 5px; align-items: center; margin-top: 2px; flex-wrap: wrap; }
+  .sticky { padding: 10px 16px 12px; background: linear-gradient(transparent, var(--bg) 30%); }
+
+  /* 입력 */
+  .amount { text-align: center; padding: 6px 0 2px; }
+  .amount small { font-size: 13px; color: var(--text-2); }
+  .amount strong { display: block; font-size: 38px; letter-spacing: -.04em; }
+  .amount strong em { font-style: normal; color: var(--text-3); font-size: 26px; margin-left: 2px; }
+  .field { display: flex; align-items: center; justify-content: space-between; padding: 11px 2px; border-bottom: 1px solid #F0EDF3; font-size: 14px; }
+  .field span { color: var(--text-2); }
+  .field b { font-weight: 600; display: flex; align-items: center; gap: 4px; }
+  .field b svg { width: 15px; height: 15px; color: var(--text-3); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { border: 1px solid var(--border); background: #fff; border-radius: 99px; padding: 6px 11px; font-size: 13px; font-weight: 600; color: var(--text-2); display: inline-flex; gap: 4px; align-items: center; }
+  .chip svg { width: 14px; height: 14px; }
+  .chip.on { background: var(--accent); border-color: #CDB9EA; color: var(--brand); }
+  .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: auto; }
+  .pad span { text-align: center; padding: 11px 0; font-size: 21px; font-weight: 500; border-radius: 12px; }
+  .pad span:active { background: var(--surface-muted); }
+  .pad svg { width: 22px; height: 22px; vertical-align: middle; }
+
+  /* 카드 추천 */
+  .search { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 11px 13px; font-size: 14px; color: var(--text-3); }
+  .search svg { width: 18px; height: 18px; }
+  .rank { display: flex; gap: 12px; align-items: center; }
+  .cardart { width: 52px; height: 34px; border-radius: 6px; flex: none; position: relative; }
+  .cardart::after { content: ""; position: absolute; left: 7px; top: 9px; width: 10px; height: 8px; border-radius: 2px; background: rgba(255,255,255,.7); }
+  .rank .tx { flex: 1; }
+  .rank .tx b { font-size: 14.5px; display: block; }
+  .rank .tx span { font-size: 12px; color: var(--text-2); }
+  .rank .gain { text-align: right; }
+  .rank .gain b { display: block; color: var(--brand); font-size: 16px; }
+  .rank .gain span { font-size: 11.5px; color: var(--text-3); }
+  .best { border: 2px solid var(--brand); position: relative; }
+  .best .tag { position: absolute; top: -10px; left: 14px; background: var(--brand); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; }
+  .mini { margin-top: 10px; display: grid; gap: 5px; font-size: 12px; color: var(--text-2); }
+  .mini .bar { background: var(--surface-muted); height: 6px; }
+  .mini .bar i { background: var(--brand); }
+  .foot { font-size: 11.5px; color: var(--text-3); text-align: center; }
+
+  /* 전체 */
+  .group { background: #fff; border: 1px solid var(--border); border-radius: 18px; padding: 4px 14px; }
+  .group h4 { margin: 10px 0 2px; font-size: 12px; color: var(--text-3); font-weight: 700; }
+  .menu { display: flex; align-items: center; gap: 11px; padding: 10px 0; font-size: 14.5px; }
+  .menu + .menu { border-top: 1px solid #F3F0F5; }
+  .menu > svg { width: 19px; height: 19px; color: var(--brand); }
+  .menu span { flex: 1; }
+  .menu em { font-style: normal; font-size: 12px; color: var(--text-3); display: flex; align-items: center; gap: 3px; }
+  .menu em svg { width: 13px; height: 13px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; padding: 6px 0 10px; }
+  .grid4 div { display: grid; justify-items: center; gap: 5px; font-size: 12px; font-weight: 600; }
+  .grid4 i { width: 42px; height: 42px; border-radius: 14px; background: var(--accent); color: var(--brand); display: grid; place-items: center; }
+  .grid4 svg { width: 20px; height: 20px; }
+
+  /* 알림 미리보기 */
+  .notif { width: 360px; background: #fff; border-radius: 20px; padding: 12px 14px; box-shadow: 0 6px 18px rgba(30,20,40,.14); display: flex; gap: 10px; }
+  .notif .ap { width: 30px; height: 30px; border-radius: 9px; background: var(--brand); color: #fff; display: grid; place-items: center; flex: none; }
+  .notif .ap svg { width: 17px; height: 17px; }
+  .notif b { font-size: 13.5px; }
+  .notif p { margin: 2px 0 0; font-size: 13px; color: var(--text-2); }
+  .notif small { color: var(--text-3); font-size: 11px; margin-left: 6px; font-weight: 400; }
+
+  /* v2 추가 화면 */
+  .divider { flex-basis: 100%; margin: 8px 0 -6px; font-size: 15px; font-weight: 700; color: var(--text); display:flex; align-items:center; gap:10px; }
+  .divider::after { content:""; flex:1; height:1px; background: #D5CFDC; }
+  .input { border: 1px solid #CFC8D6; border-radius: 12px; padding: 10px 14px; font-size: 14px; background:#fff; }
+  .input small { display:block; font-size: 11.5px; color: var(--brand); margin-bottom: 2px; }
+  .input.empty { color: var(--text-3); padding: 17px 14px; }
+  .center { flex:1; display:flex; flex-direction:column; justify-content:center; gap:12px; padding: 0 8px; }
+  .scrim { position:absolute; inset:0; background: rgba(20,12,28,.42); display:flex; align-items:center; justify-content:center; padding: 24px; }
+  .dialog { background:#fff; border-radius: 26px; padding: 22px 22px 12px; width: 100%; }
+  .dialog h5 { margin: 0 0 10px; font-size: 18px; }
+  .dialog div { padding: 12px 0; font-size: 15px; }
+  .dialog .end { text-align:right; color: var(--brand); font-weight:600; font-size:14px; padding: 8px 4px; margin:0; }
+  .bar2 { display:flex; align-items:center; gap:10px; padding: 6px 14px; font-size: 17px; font-weight: 700; }
+  .bar2 em { margin-left:auto; font-style:normal; font-size:12px; color: var(--text-3); font-weight:400; }
+  .bar2 svg { width: 22px; height: 22px; }
+  .webview { flex:1; background:#fff; border-top: 1px solid var(--border); padding: 14px 16px; display:flex; flex-direction:column; gap:10px; }
+  .webview .wb { height: 10px; border-radius: 6px; background: #ECE8F0; }
+  .progress { height: 3px; background: var(--accent); } .progress i { display:block; width: 62%; height:100%; background: var(--brand); }
+  .empty-state { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; }
+  .empty-state svg { width: 40px; height: 40px; color: var(--pos); }
+</style>
+</head>
+<body>
+<header class="page">
+  <h1>모바일 앱 전체 화면 v3</h1>
+  <p>웹과 같은 보라 톤 · 홈은 이번 달 지출·예산 우선 · 승인은 목록에서 체크해 한 번에 · 하단 메뉴 홈 / 거래 / + / 카드 추천 / 전체</p>
+</header>
+
+<div class="board">
+
+<!-- 1. 홈 -->
+<div class="slot"><b><span>1</span>홈</b>
+<div class="phone">
+  <div class="status"><span>9:41</span><span class="i"><svg aria-hidden="true" data-icon="signal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01" /><path d="M7 20v-4" /><path d="M12 20v-8" /><path d="M17 20V8" /><path d="M22 4v16" /></svg><svg aria-hidden="true" data-icon="wifi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /><path d="M2 8.82a15 15 0 0 1 20 0" /><path d="M5 12.859a10 10 0 0 1 14 0" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg aria-hidden="true" data-icon="battery-full" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="2" y="7" rx="2" ry="2" /><line x1="22" x2="22" y1="11" y2="13" /><line x1="6" x2="6" y1="11" y2="13" /><line x1="10" x2="10" y1="11" y2="13" /><line x1="14" x2="14" y1="11" y2="13" /></svg></span></div>
+  <div class="screen">
+    <div class="top"><h2>12월</h2><div class="act"><span class="pill on"><svg aria-hidden="true" data-icon="bell-ring" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0" /><path d="M22 8c0-2.3-.8-4.3-2-6" /><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /><path d="M4 2C2.8 3.7 2 5.7 2 8" /></svg>알림 수집 중</span><svg aria-hidden="true" data-icon="bot" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8" /><rect width="16" height="12" x="4" y="8" rx="2" /><path d="M2 14h2" /><path d="M20 14h2" /><path d="M15 13v2" /><path d="M9 13v2" /></svg></div></div>
+    <div class="hero">
+      <small>이번 달 지출</small>
+      <strong>₩1,284,000</strong>
+      <div class="bar"><i style="width:76%"></i></div>
+      <div class="row"><span>예산 ₩1,700,000의 76%</span><span>남음 ₩416,000</span></div>
+      <div class="tip">남은 23일 동안 하루 <b>₩18,000</b> 이하로 쓰면 예산 안이에요</div>
+    </div>
+    <div class="card pending">
+      <span class="ic"><svg aria-hidden="true" data-icon="inbox" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /></svg></span>
+      <div><b>승인 대기 5건</b><span>₩63,400 · 알림에서 모은 거래</span></div>
+      <button class="btn">검토</button>
+    </div>
+    <div class="card">
+      <div class="sec-h"><h3>다가오는 정기 결제</h3><a>전체</a></div>
+      <div class="list">
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="tv" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="15" x="2" y="7" rx="2" ry="2" /><polyline points="17 2 12 7 7 2" /></svg></span><div class="tx"><b>넷플릭스</b><span>12월 12일 · 4일 남음</span></div><span class="am">₩17,000</span></div>
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="smartphone" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2" /><path d="M12 18h.01" /></svg></span><div class="tx"><b>휴대폰 요금</b><span>12월 15일 · 7일 남음</span></div><span class="am">₩55,000</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="sec-h"><h3>최근 거래</h3><a>더보기</a></div>
+      <div class="list">
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="utensils" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" /><path d="M7 2v20" /><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" /></svg></span><div class="tx"><b>김밥천국</b><span>어제 · 식사 · 현금</span></div><span class="am minus">-₩8,000</span></div>
+      </div>
+    </div>
+  </div>
+  <nav class="tab">
+    <a class="cur"><svg aria-hidden="true" data-icon="house" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>홈</a>
+    <a><svg aria-hidden="true" data-icon="receipt-text" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" /><path d="M14 8H8" /><path d="M16 12H8" /><path d="M13 16H8" /></svg><em class="badge">5</em>거래</a>
+    <a class="plus"><span><svg aria-hidden="true" data-icon="plus" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /><path d="M12 5v14" /></svg></span></a>
+    <a><svg aria-hidden="true" data-icon="credit-card" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2" /><line x1="2" x2="22" y1="10" y2="10" /></svg>카드 추천</a>
+    <a><svg aria-hidden="true" data-icon="menu" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12" /><line x1="4" x2="20" y1="6" y2="6" /><line x1="4" x2="20" y1="18" y2="18" /></svg>전체</a>
+  </nav>
+</div></div>
+
+<!-- 2. 거래 -->
+<div class="slot"><b><span>2</span>거래 · 승인 대기</b>
+<div class="phone">
+  <div class="status"><span>9:41</span><span class="i"><svg aria-hidden="true" data-icon="signal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01" /><path d="M7 20v-4" /><path d="M12 20v-8" /><path d="M17 20V8" /><path d="M22 4v16" /></svg><svg aria-hidden="true" data-icon="wifi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /><path d="M2 8.82a15 15 0 0 1 20 0" /><path d="M5 12.859a10 10 0 0 1 14 0" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg aria-hidden="true" data-icon="battery-full" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="2" y="7" rx="2" ry="2" /><line x1="22" x2="22" y1="11" y2="13" /><line x1="6" x2="6" y1="11" y2="13" /><line x1="10" x2="10" y1="11" y2="13" /><line x1="14" x2="14" y1="11" y2="13" /></svg></span></div>
+  <div class="screen">
+    <div class="top"><h2>거래</h2><div class="act"><svg aria-hidden="true" data-icon="search" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg></div></div>
+    <div class="seg"><span class="on">승인 대기 5</span><span>확정 내역</span></div>
+    <div class="notice"><svg aria-hidden="true" data-icon="triangle-alert" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /><path d="M12 9v4" /><path d="M12 17h.01" /></svg>읽지 못한 알림 1건<a>확인</a></div>
+    <div>
+      <div class="day"><span>오늘 · 12월 8일</span><span>전체 선택</span></div>
+      <div class="list card" style="padding:2px 14px">
+        <div class="li"><span class="chk on"><svg aria-hidden="true" data-icon="check" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg></span><div class="tx"><b>스타벅스 강남R점</b><div class="meta"><span class="pill cat">카페</span><span>신한 Deep Dream</span></div></div><span class="am">-₩5,600</span></div>
+        <div class="li"><span class="chk on"><svg aria-hidden="true" data-icon="check" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg></span><div class="tx"><b>GS25 역삼점</b><div class="meta"><span class="pill cat">편의점</span><span>신한 Deep Dream</span></div></div><span class="am">-₩3,200</span></div>
+        <div class="li"><span class="chk"></span><div class="tx"><b>쿠팡</b><div class="meta"><span class="pill warn">중복 의심</span><span>국민 노리2</span></div></div><span class="am">-₩32,900</span></div>
+      </div>
+    </div>
+    <div>
+      <div class="day"><span>어제 · 12월 7일</span></div>
+      <div class="list card" style="padding:2px 14px">
+        <div class="li"><span class="chk on"><svg aria-hidden="true" data-icon="check" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg></span><div class="tx"><b>카카오T 택시</b><div class="meta"><span class="pill cat">교통</span><span>국민 노리2</span></div></div><span class="am">-₩13,700</span></div>
+        <div class="li"><span class="chk"></span><div class="tx"><b>올리브영</b><div class="meta"><span class="pill cat">분류 필요</span><span>신한 Deep Dream</span></div></div><span class="am">-₩8,000</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="sticky"><button class="btn block">선택한 3건 승인 · ₩22,500</button></div>
+  <nav class="tab">
+    <a><svg aria-hidden="true" data-icon="house" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>홈</a>
+    <a class="cur"><svg aria-hidden="true" data-icon="receipt-text" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" /><path d="M14 8H8" /><path d="M16 12H8" /><path d="M13 16H8" /></svg><em class="badge">5</em>거래</a>
+    <a class="plus"><span><svg aria-hidden="true" data-icon="plus" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /><path d="M12 5v14" /></svg></span></a>
+    <a><svg aria-hidden="true" data-icon="credit-card" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2" /><line x1="2" x2="22" y1="10" y2="10" /></svg>카드 추천</a>
+    <a><svg aria-hidden="true" data-icon="menu" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12" /><line x1="4" x2="20" y1="6" y2="6" /><line x1="4" x2="20" y1="18" y2="18" /></svg>전체</a>
+  </nav>
+</div></div>
+
+<!-- 3. + 입력 -->
+<div class="slot"><b><span>3</span>+ 빠른 입력</b>
+<div class="phone">
+  <div class="status"><span>9:41</span><span class="i"><svg aria-hidden="true" data-icon="signal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01" /><path d="M7 20v-4" /><path d="M12 20v-8" /><path d="M17 20V8" /><path d="M22 4v16" /></svg><svg aria-hidden="true" data-icon="wifi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /><path d="M2 8.82a15 15 0 0 1 20 0" /><path d="M5 12.859a10 10 0 0 1 14 0" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg aria-hidden="true" data-icon="battery-full" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="2" y="7" rx="2" ry="2" /><line x1="22" x2="22" y1="11" y2="13" /><line x1="6" x2="6" y1="11" y2="13" /><line x1="10" x2="10" y1="11" y2="13" /><line x1="14" x2="14" y1="11" y2="13" /></svg></span></div>
+  <div class="screen" style="gap:10px">
+    <div class="top"><svg aria-hidden="true" data-icon="x" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg><div class="seg three" style="width:210px"><span class="on">지출</span><span>수입</span><span>이체</span></div><span style="width:20px"></span></div>
+    <div class="amount"><small>얼마 썼나요?</small><strong>12,000<em>원</em></strong></div>
+    <div class="chips">
+      <span class="chip on"><svg aria-hidden="true" data-icon="utensils" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" /><path d="M7 2v20" /><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" /></svg>식사</span><span class="chip"><svg aria-hidden="true" data-icon="coffee" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v2" /><path d="M14 2v2" /><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1" /><path d="M6 2v2" /></svg>카페</span>
+      <span class="chip"><svg aria-hidden="true" data-icon="bus" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6v6" /><path d="M15 6v6" /><path d="M2 12h19.6" /><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3" /><circle cx="7" cy="18" r="2" /><path d="M9 18h5" /><circle cx="16" cy="18" r="2" /></svg>교통</span><span class="chip"><svg aria-hidden="true" data-icon="store" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7" /><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" /><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4" /><path d="M2 7h20" /><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7" /></svg>편의점</span>
+      <span class="chip"><svg aria-hidden="true" data-icon="shopping-bag" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" /><path d="M3 6h18" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>쇼핑</span><span class="chip">더보기</span>
+    </div>
+    <div>
+      <div class="field"><span>내용</span><b>점심 · 회사 앞 국밥 <svg aria-hidden="true" data-icon="pencil" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /><path d="m15 5 4 4" /></svg></b></div>
+      <div class="field"><span>결제 수단</span><b>현금 <svg aria-hidden="true" data-icon="chevron-down" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></b></div>
+      <div class="field"><span>날짜</span><b>오늘 12월 8일 <svg aria-hidden="true" data-icon="chevron-down" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></b></div>
+    </div>
+    <div class="pad">
+      <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span>
+      <span>7</span><span>8</span><span>9</span><span>00</span><span>0</span><span><svg aria-hidden="true" data-icon="delete" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z" /><path d="m12 9 6 6" /><path d="m18 9-6 6" /></svg></span>
+    </div>
+  </div>
+  <div class="sticky" style="padding-bottom:18px"><button class="btn block">저장</button></div>
+</div></div>
+
+<!-- 4. 카드 추천 -->
+<div class="slot"><b><span>4</span>결제 전 카드 추천</b>
+<div class="phone">
+  <div class="status"><span>9:41</span><span class="i"><svg aria-hidden="true" data-icon="signal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01" /><path d="M7 20v-4" /><path d="M12 20v-8" /><path d="M17 20V8" /><path d="M22 4v16" /></svg><svg aria-hidden="true" data-icon="wifi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /><path d="M2 8.82a15 15 0 0 1 20 0" /><path d="M5 12.859a10 10 0 0 1 14 0" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg aria-hidden="true" data-icon="battery-full" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="2" y="7" rx="2" ry="2" /><line x1="22" x2="22" y1="11" y2="13" /><line x1="6" x2="6" y1="11" y2="13" /><line x1="10" x2="10" y1="11" y2="13" /><line x1="14" x2="14" y1="11" y2="13" /></svg></span></div>
+  <div class="screen">
+    <div class="top"><h2>어떤 카드로 낼까요?</h2></div>
+    <div class="search"><svg aria-hidden="true" data-icon="search" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>가게나 업종 검색 · 예: 스타벅스</div>
+    <div class="chips">
+      <span class="chip on"><svg aria-hidden="true" data-icon="coffee" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v2" /><path d="M14 2v2" /><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1" /><path d="M6 2v2" /></svg>카페</span><span class="chip"><svg aria-hidden="true" data-icon="utensils" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" /><path d="M7 2v20" /><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" /></svg>식사</span>
+      <span class="chip"><svg aria-hidden="true" data-icon="store" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7" /><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" /><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4" /><path d="M2 7h20" /><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7" /></svg>편의점</span><span class="chip"><svg aria-hidden="true" data-icon="fuel" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" x2="15" y1="22" y2="22" /><line x1="4" x2="14" y1="9" y2="9" /><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18" /><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5" /></svg>주유</span><span class="chip"><svg aria-hidden="true" data-icon="shopping-cart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1" /><circle cx="19" cy="21" r="1" /><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" /></svg>온라인</span>
+    </div>
+    <div class="field" style="border:0;padding:2px"><span>결제 예정 금액</span><b>₩12,000 <svg aria-hidden="true" data-icon="pencil" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /><path d="m15 5 4 4" /></svg></b></div>
+    <div class="card best">
+      <span class="tag">추천</span>
+      <div class="rank"><span class="cardart" style="background:linear-gradient(135deg,#2B4C9B,#5A7FD6)"></span>
+        <div class="tx"><b>신한 Deep Dream</b><span>카페 10% 할인</span></div>
+        <div class="gain"><b>₩1,200</b><span>혜택 예상</span></div></div>
+      <div class="mini"><div style="display:flex;justify-content:space-between"><span>이번 달 카페 한도</span><span>₩8,800 남음 / ₩10,000</span></div><div class="bar"><i style="width:12%"></i></div>
+      <span>전월 실적 충족 ✓ (₩412,000 / ₩300,000)</span></div>
+    </div>
+    <div class="card">
+      <div class="rank"><span class="cardart" style="background:linear-gradient(135deg,#E0A300,#F5C842)"></span>
+        <div class="tx"><b>국민 노리2</b><span>카페 5% · 실적 ₩82,000 부족</span></div>
+        <div class="gain"><b style="color:var(--text-2)">₩0</b><span>실적 미달</span></div></div>
+    </div>
+    <div class="card">
+      <div class="rank"><span class="cardart" style="background:linear-gradient(135deg,#444,#888)"></span>
+        <div class="tx"><b>현대 M</b><span>포인트 1.5% 적립</span></div>
+        <div class="gain"><b style="color:var(--text)">₩180</b><span>포인트</span></div></div>
+    </div>
+    <p class="foot">등록한 약관과 이번 달 실적으로 계산해요. 발급은 권하지 않아요.</p>
+  </div>
+  <nav class="tab">
+    <a><svg aria-hidden="true" data-icon="house" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>홈</a>
+    <a><svg aria-hidden="true" data-icon="receipt-text" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" /><path d="M14 8H8" /><path d="M16 12H8" /><path d="M13 16H8" /></svg><em class="badge">5</em>거래</a>
+    <a class="plus"><span><svg aria-hidden="true" data-icon="plus" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /><path d="M12 5v14" /></svg></span></a>
+    <a class="cur"><svg aria-hidden="true" data-icon="credit-card" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2" /><line x1="2" x2="22" y1="10" y2="10" /></svg>카드 추천</a>
+    <a><svg aria-hidden="true" data-icon="menu" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12" /><line x1="4" x2="20" y1="6" y2="6" /><line x1="4" x2="20" y1="18" y2="18" /></svg>전체</a>
+  </nav>
+</div></div>
+
+<!-- 5. 전체 -->
+<div class="slot"><b><span>5</span>전체 (웹 화면 연결)</b>
+<div class="phone">
+  <div class="status"><span>9:41</span><span class="i"><svg aria-hidden="true" data-icon="signal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01" /><path d="M7 20v-4" /><path d="M12 20v-8" /><path d="M17 20V8" /><path d="M22 4v16" /></svg><svg aria-hidden="true" data-icon="wifi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /><path d="M2 8.82a15 15 0 0 1 20 0" /><path d="M5 12.859a10 10 0 0 1 14 0" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg aria-hidden="true" data-icon="battery-full" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="2" y="7" rx="2" ry="2" /><line x1="22" x2="22" y1="11" y2="13" /><line x1="6" x2="6" y1="11" y2="13" /><line x1="10" x2="10" y1="11" y2="13" /><line x1="14" x2="14" y1="11" y2="13" /></svg></span></div>
+  <div class="screen" style="gap:10px">
+    <div class="top"><h2>전체</h2><div class="act"><svg aria-hidden="true" data-icon="settings" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" /></svg></div></div>
+    <div class="group">
+      <div class="grid4">
+        <div><i><svg aria-hidden="true" data-icon="landmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" x2="21" y1="22" y2="22" /><line x1="6" x2="6" y1="18" y2="11" /><line x1="10" x2="10" y1="18" y2="11" /><line x1="14" x2="14" y1="18" y2="11" /><line x1="18" x2="18" y1="18" y2="11" /><polygon points="12 2 20 7 4 7" /></svg></i>계좌 잔액</div>
+        <div><i><svg aria-hidden="true" data-icon="piggy-bank" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z" /><path d="M2 9v1c0 1.1.9 2 2 2h1" /><path d="M16 11h.01" /></svg></i>예산</div>
+        <div><i><svg aria-hidden="true" data-icon="chart-line" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16" /><path d="m19 9-5 5-4-4-3 3" /></svg></i>투자</div>
+        <div><i><svg aria-hidden="true" data-icon="file-chart-column" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M8 18v-1" /><path d="M12 18v-6" /><path d="M16 18v-3" /></svg></i>결산</div>
+      </div>
+    </div>
+    <div class="group">
+      <h4>돈 관리</h4>
+      <div class="menu"><svg aria-hidden="true" data-icon="wallet" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" /><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" /></svg><span>자산·부채</span><em>웹 <svg aria-hidden="true" data-icon="arrow-up-right" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10" /><path d="M7 17 17 7" /></svg></em></div>
+      <div class="menu"><svg aria-hidden="true" data-icon="target" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" /></svg><span>목표 저축</span><em>웹 <svg aria-hidden="true" data-icon="arrow-up-right" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10" /><path d="M7 17 17 7" /></svg></em></div>
+      <div class="menu"><svg aria-hidden="true" data-icon="repeat" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4" /><path d="M3 11v-1a4 4 0 0 1 4-4h14" /><path d="m7 22-4-4 4-4" /><path d="M21 13v1a4 4 0 0 1-4 4H3" /></svg><span>정기 결제</span><em>웹 <svg aria-hidden="true" data-icon="arrow-up-right" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10" /><path d="M7 17 17 7" /></svg></em></div>
+      <div class="menu"><svg aria-hidden="true" data-icon="file-text" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" /></svg><span>카드 명세서·할부</span><em>웹 <svg aria-hidden="true" data-icon="arrow-up-right" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10" /><path d="M7 17 17 7" /></svg></em></div>
+    </div>
+    <div class="group">
+      <h4>앱 설정</h4>
+      <div class="menu"><svg aria-hidden="true" data-icon="bell-ring" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0" /><path d="M22 8c0-2.3-.8-4.3-2-6" /><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /><path d="M4 2C2.8 3.7 2 5.7 2 8" /></svg><span>결제 알림 수집</span><em>켜짐 · 앱 6개</em></div>
+      <div class="menu"><svg aria-hidden="true" data-icon="alarm-clock" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2 2" /><path d="M5 3 2 6" /><path d="m22 6-3-3" /><path d="M6.38 18.7 4 21" /><path d="M17.64 18.67 20 21" /></svg><span>하루 요약 알림</span><em>매일 21:00</em></div>
+      <div class="menu"><svg aria-hidden="true" data-icon="bot" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8" /><rect width="16" height="12" x="4" y="8" rx="2" /><path d="M2 14h2" /><path d="M20 14h2" /><path d="M15 13v2" /><path d="M9 13v2" /></svg><span>AI 금융 비서</span><em><svg aria-hidden="true" data-icon="chevron-right" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg></em></div>
+      <div class="menu"><svg aria-hidden="true" data-icon="log-out" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" x2="9" y1="12" y2="12" /></svg><span>로그아웃</span><em></em></div>
+    </div>
+  </div>
+  <nav class="tab">
+    <a><svg aria-hidden="true" data-icon="house" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>홈</a>
+    <a><svg aria-hidden="true" data-icon="receipt-text" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" /><path d="M14 8H8" /><path d="M16 12H8" /><path d="M13 16H8" /></svg><em class="badge">5</em>거래</a>
+    <a class="plus"><span><svg aria-hidden="true" data-icon="plus" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /><path d="M12 5v14" /></svg></span></a>
+    <a><svg aria-hidden="true" data-icon="credit-card" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2" /><line x1="2" x2="22" y1="10" y2="10" /></svg>카드 추천</a>
+    <a class="cur"><svg aria-hidden="true" data-icon="menu" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12" /><line x1="4" x2="20" y1="6" y2="6" /><line x1="4" x2="20" y1="18" y2="18" /></svg>전체</a>
+  </nav>
+</div></div>
+
+<!-- 6. 하루 요약 알림 -->
+<div class="slot"><b><span>6</span>하루 요약 알림 (휴대폰 알림창)</b>
+  <div class="notif"><span class="ap"><svg aria-hidden="true" data-icon="wallet" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" /><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" /></svg></span>
+    <div><b>오늘의 거래 확인 <small>자산 관리 · 21:00</small></b><p>결제 4건 · ₩31,500이 승인을 기다려요. 이번 달 예산은 ₩416,000 남았어요.</p></div>
+  </div>
+</div>
+
+
+<div class="divider">구현하면서 생긴 화면</div>
+
+<!-- 7. 로그인 -->
+<div class="slot"><b><span>7</span>로그인 (처음 한 번)</b>
+<div class="phone"><div class="status"><span>9:41</span><span class="i"><svg aria-hidden="true" data-icon="signal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01" /><path d="M7 20v-4" /><path d="M12 20v-8" /><path d="M17 20V8" /><path d="M22 4v16" /></svg><svg aria-hidden="true" data-icon="wifi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /><path d="M2 8.82a15 15 0 0 1 20 0" /><path d="M5 12.859a10 10 0 0 1 14 0" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg aria-hidden="true" data-icon="battery-full" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="2" y="7" rx="2" ry="2" /><line x1="22" x2="22" y1="11" y2="13" /><line x1="6" x2="6" y1="11" y2="13" /><line x1="10" x2="10" y1="11" y2="13" /><line x1="14" x2="14" y1="11" y2="13" /></svg></span></div>
+  <div class="screen"><div class="center">
+    <span class="pending"><span class="ic" style="width:52px;height:52px;border-radius:17px"><svg aria-hidden="true" data-icon="wallet" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" /><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" /></svg></span></span>
+    <div><div style="font-size:26px;font-weight:700;letter-spacing:-.03em">자산 관리</div><div style="color:var(--text-2);font-size:14px">웹과 같은 계정으로 로그인하세요.</div></div>
+    <div style="height:8px"></div>
+    <div class="input"><small>이메일</small>me@example.com</div>
+    <div class="input empty">비밀번호</div>
+    <div style="height:8px"></div>
+    <button class="btn block">로그인</button>
+  </div></div>
+</div></div>
+
+<!-- 8. 확정 내역 -->
+<div class="slot"><b><span>8</span>거래 · 확정 내역</b>
+<div class="phone"><div class="status"><span>9:41</span><span class="i"><svg aria-hidden="true" data-icon="signal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01" /><path d="M7 20v-4" /><path d="M12 20v-8" /><path d="M17 20V8" /><path d="M22 4v16" /></svg><svg aria-hidden="true" data-icon="wifi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /><path d="M2 8.82a15 15 0 0 1 20 0" /><path d="M5 12.859a10 10 0 0 1 14 0" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg aria-hidden="true" data-icon="battery-full" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="2" y="7" rx="2" ry="2" /><line x1="22" x2="22" y1="11" y2="13" /><line x1="6" x2="6" y1="11" y2="13" /><line x1="10" x2="10" y1="11" y2="13" /><line x1="14" x2="14" y1="11" y2="13" /></svg></span></div>
+  <div class="screen">
+    <div class="top"><h2>거래</h2></div>
+    <div class="seg"><span>승인 대기</span><span class="on">확정 내역</span></div>
+    <div>
+      <div class="day"><span>오늘 · 12월 8일</span></div>
+      <div class="list card" style="padding:2px 14px">
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="utensils" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" /><path d="M7 2v20" /><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" /></svg></span><div class="tx"><b>점심 · 회사 앞 국밥</b><span>식사 · 현금</span></div><span class="am">₩12,000</span></div>
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="coffee" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v2" /><path d="M14 2v2" /><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1" /><path d="M6 2v2" /></svg></span><div class="tx"><b>스타벅스 강남R점</b><span>카페 · 신한 Deep Dream</span></div><span class="am">₩5,600</span></div>
+      </div>
+    </div>
+    <div>
+      <div class="day"><span>어제 · 12월 7일</span></div>
+      <div class="list card" style="padding:2px 14px">
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="bus" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6v6" /><path d="M15 6v6" /><path d="M2 12h19.6" /><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3" /><circle cx="7" cy="18" r="2" /><path d="M9 18h5" /><circle cx="16" cy="18" r="2" /></svg></span><div class="tx"><b>카카오T 택시</b><span>교통 · 국민 노리2</span></div><span class="am">₩13,700</span></div>
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="banknote" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="12" x="2" y="6" rx="2" /><circle cx="12" cy="12" r="2" /><path d="M6 12h.01M18 12h.01" /></svg></span><div class="tx"><b>12월 급여</b><span>수입</span></div><span class="am plus">+₩3,200,000</span></div>
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="store" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7" /><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" /><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4" /><path d="M2 7h20" /><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7" /></svg></span><div class="tx"><b>GS25 역삼점</b><span>편의점 · 신한 Deep Dream</span></div><span class="am">₩3,200</span></div>
+      </div>
+    </div>
+  </div>
+  <nav class="tab"><a><svg aria-hidden="true" data-icon="house" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>홈</a><a class="cur"><svg aria-hidden="true" data-icon="receipt-text" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" /><path d="M14 8H8" /><path d="M16 12H8" /><path d="M13 16H8" /></svg><em class="badge">5</em>거래</a><a class="plus"><span><svg aria-hidden="true" data-icon="plus" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /><path d="M12 5v14" /></svg></span></a><a><svg aria-hidden="true" data-icon="credit-card" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2" /><line x1="2" x2="22" y1="10" y2="10" /></svg>카드 추천</a><a><svg aria-hidden="true" data-icon="menu" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12" /><line x1="4" x2="20" y1="6" y2="6" /><line x1="4" x2="20" y1="18" y2="18" /></svg>전체</a></nav>
+</div></div>
+
+<!-- 9. 빈 상태 -->
+<div class="slot"><b><span>9</span>승인을 다 했을 때</b>
+<div class="phone"><div class="status"><span>9:41</span><span class="i"><svg aria-hidden="true" data-icon="signal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01" /><path d="M7 20v-4" /><path d="M12 20v-8" /><path d="M17 20V8" /><path d="M22 4v16" /></svg><svg aria-hidden="true" data-icon="wifi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /><path d="M2 8.82a15 15 0 0 1 20 0" /><path d="M5 12.859a10 10 0 0 1 14 0" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg aria-hidden="true" data-icon="battery-full" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="2" y="7" rx="2" ry="2" /><line x1="22" x2="22" y1="11" y2="13" /><line x1="6" x2="6" y1="11" y2="13" /><line x1="10" x2="10" y1="11" y2="13" /><line x1="14" x2="14" y1="11" y2="13" /></svg></span></div>
+  <div class="screen">
+    <div class="top"><h2>거래</h2></div>
+    <div class="seg"><span class="on">승인 대기</span><span>확정 내역</span></div>
+    <div class="empty-state"><svg aria-hidden="true" data-icon="circle-check" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" /></svg><b>승인할 거래가 없어요</b><span style="color:var(--text-2);font-size:13px">3건을 승인했어요.</span></div>
+  </div>
+  <nav class="tab"><a><svg aria-hidden="true" data-icon="house" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>홈</a><a class="cur"><svg aria-hidden="true" data-icon="receipt-text" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" /><path d="M14 8H8" /><path d="M16 12H8" /><path d="M13 16H8" /></svg><em class="badge">5</em>거래</a><a class="plus"><span><svg aria-hidden="true" data-icon="plus" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /><path d="M12 5v14" /></svg></span></a><a><svg aria-hidden="true" data-icon="credit-card" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2" /><line x1="2" x2="22" y1="10" y2="10" /></svg>카드 추천</a><a><svg aria-hidden="true" data-icon="menu" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12" /><line x1="4" x2="20" y1="6" y2="6" /><line x1="4" x2="20" y1="18" y2="18" /></svg>전체</a></nav>
+</div></div>
+
+<!-- 10. 고르기 창 -->
+<div class="slot"><b><span>10</span>+ 입력 · 결제 수단 고르기</b>
+<div class="phone"><div class="status"><span>9:41</span><span class="i"><svg aria-hidden="true" data-icon="signal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01" /><path d="M7 20v-4" /><path d="M12 20v-8" /><path d="M17 20V8" /><path d="M22 4v16" /></svg><svg aria-hidden="true" data-icon="wifi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /><path d="M2 8.82a15 15 0 0 1 20 0" /><path d="M5 12.859a10 10 0 0 1 14 0" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg aria-hidden="true" data-icon="battery-full" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="2" y="7" rx="2" ry="2" /><line x1="22" x2="22" y1="11" y2="13" /><line x1="6" x2="6" y1="11" y2="13" /><line x1="10" x2="10" y1="11" y2="13" /><line x1="14" x2="14" y1="11" y2="13" /></svg></span></div>
+  <div class="screen" style="gap:10px">
+    <div class="top"><svg aria-hidden="true" data-icon="x" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg><div class="seg three" style="width:210px"><span class="on">지출</span><span>수입</span><span>이체</span></div><span style="width:20px"></span></div>
+    <div class="amount"><small>얼마 썼나요?</small><strong>12,000<em>원</em></strong></div>
+  </div>
+  <div class="scrim"><div class="dialog">
+    <h5>결제 수단</h5>
+    <div>현금</div><div>신한 Deep Dream</div><div>국민 노리2</div><div>현대 M</div>
+    <p class="end">닫기</p>
+  </div></div>
+</div></div>
+
+<!-- 11. 알림 수집 설정 -->
+<div class="slot"><b><span>11</span>전체 → 결제 알림 수집</b>
+<div class="phone"><div class="status"><span>9:41</span><span class="i"><svg aria-hidden="true" data-icon="signal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01" /><path d="M7 20v-4" /><path d="M12 20v-8" /><path d="M17 20V8" /><path d="M22 4v16" /></svg><svg aria-hidden="true" data-icon="wifi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /><path d="M2 8.82a15 15 0 0 1 20 0" /><path d="M5 12.859a10 10 0 0 1 14 0" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg aria-hidden="true" data-icon="battery-full" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="2" y="7" rx="2" ry="2" /><line x1="22" x2="22" y1="11" y2="13" /><line x1="6" x2="6" y1="11" y2="13" /><line x1="10" x2="10" y1="11" y2="13" /><line x1="14" x2="14" y1="11" y2="13" /></svg></span></div>
+  <div class="bar2"><svg aria-hidden="true" data-icon="arrow-left" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg>결제 알림 수집</div>
+  <div class="screen" style="gap:12px">
+    <div class="card">
+      <div class="sec-h"><h3>알림 접근 권한</h3><span class="pill on">켜짐</span></div>
+      <p style="margin:0;font-size:12.5px;color:var(--text-2)">은행·카드 앱이 보낸 결제 알림에서 금액·가게·시간만 읽어 대기 거래로 올려요. 알림 원문은 폰 밖으로 보내지 않아요. 알림을 받지 못한 결제는 모을 수 없어요.</p>
+    </div>
+    <div class="card">
+      <h3 style="margin:0;font-size:15px">앱과 카드 연결</h3>
+      <p style="margin:2px 0 6px;font-size:12.5px;color:var(--text-2)">연결한 앱의 알림만 읽어요. 결제 알림을 한 번 받으면 앱이 여기에 나타나요.</p>
+      <div class="list">
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="layout-grid" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="14" y="3" rx="1" /><rect width="7" height="7" x="14" y="14" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" /></svg></span><div class="tx"><b>신한 SOL페이</b><span>신한 Deep Dream</span></div><span class="am" style="color:var(--brand);font-size:13px">변경</span></div>
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="layout-grid" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="14" y="3" rx="1" /><rect width="7" height="7" x="14" y="14" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" /></svg></span><div class="tx"><b>KB Pay</b><span>국민 노리2</span></div><span class="am" style="color:var(--brand);font-size:13px">변경</span></div>
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="layout-grid" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="14" y="3" rx="1" /><rect width="7" height="7" x="14" y="14" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" /></svg></span><div class="tx"><b>토스</b><span>카드를 골라 주세요</span></div><span class="am" style="color:var(--brand);font-size:13px">연결</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="li" style="padding:2px 0"><span class="lo"><svg aria-hidden="true" data-icon="cloud-upload" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 13v8" /><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" /><path d="m8 17 4-4 4 4" /></svg></span><div class="tx"><b>보내지 못한 알림 2건</b><span>인터넷에 연결되면 자동으로 다시 보내요</span></div></div>
+      <span style="color:var(--brand);font-weight:600;font-size:13px">지금 보내기</span>
+    </div>
+  </div>
+</div></div>
+
+<!-- 12. 앱 안 웹 화면 -->
+<div class="slot"><b><span>12</span>전체 → 웹 화면 (예: 예산)</b>
+<div class="phone"><div class="status"><span>9:41</span><span class="i"><svg aria-hidden="true" data-icon="signal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01" /><path d="M7 20v-4" /><path d="M12 20v-8" /><path d="M17 20V8" /><path d="M22 4v16" /></svg><svg aria-hidden="true" data-icon="wifi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /><path d="M2 8.82a15 15 0 0 1 20 0" /><path d="M5 12.859a10 10 0 0 1 14 0" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg aria-hidden="true" data-icon="battery-full" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="2" y="7" rx="2" ry="2" /><line x1="22" x2="22" y1="11" y2="13" /><line x1="6" x2="6" y1="11" y2="13" /><line x1="10" x2="10" y1="11" y2="13" /><line x1="14" x2="14" y1="11" y2="13" /></svg></span></div>
+  <div class="bar2"><svg aria-hidden="true" data-icon="arrow-left" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg>예산<em>웹</em></div>
+  <div class="progress"><i></i></div>
+  <div class="webview">
+    <b style="font-size:15px">기존 웹 페이지가 그대로 열려요</b>
+    <span style="font-size:12.5px;color:var(--text-2)">처음 한 번은 웹 로그인 화면이 나오고, 그다음부터는 바로 열려요. 웹 밖 링크는 휴대폰 브라우저로 열려요.</span>
+    <div class="wb" style="width:70%"></div><div class="wb"></div><div class="wb" style="width:85%"></div>
+    <div class="wb" style="height:90px;border-radius:14px"></div><div class="wb" style="width:60%"></div><div class="wb"></div>
+  </div>
+</div></div>
+
+<div class="divider">전체 메뉴 → 앱 화면 (v3 새 시안)</div>
+
+<!-- 13. 전체 (바뀜) -->
+<div class="slot"><b><span>13</span>전체 (모두 앱 화면)</b>
+<div class="phone"><div class="status"><span>9:41</span><span class="i"><svg aria-hidden="true" data-icon="signal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01" /><path d="M7 20v-4" /><path d="M12 20v-8" /><path d="M17 20V8" /><path d="M22 4v16" /></svg><svg aria-hidden="true" data-icon="wifi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /><path d="M2 8.82a15 15 0 0 1 20 0" /><path d="M5 12.859a10 10 0 0 1 14 0" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg aria-hidden="true" data-icon="battery-full" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="2" y="7" rx="2" ry="2" /><line x1="22" x2="22" y1="11" y2="13" /><line x1="6" x2="6" y1="11" y2="13" /><line x1="10" x2="10" y1="11" y2="13" /><line x1="14" x2="14" y1="11" y2="13" /></svg></span></div>
+  <div class="screen" style="gap:10px">
+    <div class="top"><h2>전체</h2></div>
+    <div class="group">
+      <div class="grid4">
+        <div><i><svg aria-hidden="true" data-icon="wallet" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" /><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" /></svg></i>자산</div>
+        <div><i><svg aria-hidden="true" data-icon="piggy-bank" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z" /><path d="M2 9v1c0 1.1.9 2 2 2h1" /><path d="M16 11h.01" /></svg></i>예산</div>
+        <div><i><svg aria-hidden="true" data-icon="chart-line" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16" /><path d="m19 9-5 5-4-4-3 3" /></svg></i>투자</div>
+        <div><i><svg aria-hidden="true" data-icon="file-chart-column" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M8 18v-1" /><path d="M12 18v-6" /><path d="M16 18v-3" /></svg></i>결산</div>
+      </div>
+    </div>
+    <div class="group">
+      <h4>돈 관리</h4>
+      <div class="menu"><svg aria-hidden="true" data-icon="banknote" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="12" x="2" y="6" rx="2" /><circle cx="12" cy="12" r="2" /><path d="M6 12h.01M18 12h.01" /></svg><span>수입</span><em>이번 달 ₩3,200,000 <svg aria-hidden="true" data-icon="chevron-right" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg></em></div>
+      <div class="menu"><svg aria-hidden="true" data-icon="repeat" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4" /><path d="M3 11v-1a4 4 0 0 1 4-4h14" /><path d="m7 22-4-4 4-4" /><path d="M21 13v1a4 4 0 0 1-4 4H3" /></svg><span>정기 결제</span><em>남은 3건 <svg aria-hidden="true" data-icon="chevron-right" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg></em></div>
+      <div class="menu"><svg aria-hidden="true" data-icon="target" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" /></svg><span>목표 저축</span><em>2개 진행 중 <svg aria-hidden="true" data-icon="chevron-right" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg></em></div>
+      <div class="menu"><svg aria-hidden="true" data-icon="file-text" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" /></svg><span>카드 명세서·할부</span><em>12/14 납부 <svg aria-hidden="true" data-icon="chevron-right" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg></em></div>
+    </div>
+    <div class="group">
+      <h4>앱 설정</h4>
+      <div class="menu"><svg aria-hidden="true" data-icon="bell-ring" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0" /><path d="M22 8c0-2.3-.8-4.3-2-6" /><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /><path d="M4 2C2.8 3.7 2 5.7 2 8" /></svg><span>결제 알림 수집</span><em>켜짐 · 앱 3개</em></div>
+      <div class="menu"><svg aria-hidden="true" data-icon="alarm-clock" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2 2" /><path d="M5 3 2 6" /><path d="m22 6-3-3" /><path d="M6.38 18.7 4 21" /><path d="M17.64 18.67 20 21" /></svg><span>하루 요약 알림</span><em>매일 21:00</em></div>
+      <div class="menu"><svg aria-hidden="true" data-icon="bot" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8" /><rect width="16" height="12" x="4" y="8" rx="2" /><path d="M2 14h2" /><path d="M20 14h2" /><path d="M15 13v2" /><path d="M9 13v2" /></svg><span>AI 금융 비서</span><em><svg aria-hidden="true" data-icon="chevron-right" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg></em></div>
+      <div class="menu"><svg aria-hidden="true" data-icon="log-out" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" x2="9" y1="12" y2="12" /></svg><span>로그아웃</span><em></em></div>
+    </div>
+  </div>
+  <nav class="tab"><a><svg aria-hidden="true" data-icon="house" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>홈</a><a><svg aria-hidden="true" data-icon="receipt-text" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" /><path d="M14 8H8" /><path d="M16 12H8" /><path d="M13 16H8" /></svg><em class="badge">5</em>거래</a><a class="plus"><span><svg aria-hidden="true" data-icon="plus" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /><path d="M12 5v14" /></svg></span></a><a><svg aria-hidden="true" data-icon="credit-card" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2" /><line x1="2" x2="22" y1="10" y2="10" /></svg>카드 추천</a><a class="cur"><svg aria-hidden="true" data-icon="menu" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12" /><line x1="4" x2="20" y1="6" y2="6" /><line x1="4" x2="20" y1="18" y2="18" /></svg>전체</a></nav>
+</div></div>
+
+<!-- 14. 자산 -->
+<div class="slot"><b><span>14</span>자산 (계좌 잔액·자산·부채)</b>
+<div class="phone"><div class="status"><span>9:41</span><span class="i"><svg aria-hidden="true" data-icon="signal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01" /><path d="M7 20v-4" /><path d="M12 20v-8" /><path d="M17 20V8" /><path d="M22 4v16" /></svg><svg aria-hidden="true" data-icon="wifi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /><path d="M2 8.82a15 15 0 0 1 20 0" /><path d="M5 12.859a10 10 0 0 1 14 0" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg aria-hidden="true" data-icon="battery-full" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="2" y="7" rx="2" ry="2" /><line x1="22" x2="22" y1="11" y2="13" /><line x1="6" x2="6" y1="11" y2="13" /><line x1="10" x2="10" y1="11" y2="13" /><line x1="14" x2="14" y1="11" y2="13" /></svg></span></div>
+  <div class="bar2"><svg aria-hidden="true" data-icon="arrow-left" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg>자산<em style="color:var(--brand);font-weight:700;font-size:13px">이체 기록</em></div>
+  <div class="screen">
+    <div class="hero">
+      <small>순자산</small>
+      <strong>₩12,480,000</strong>
+      <div class="row" style="margin-top:0"><span>자산 ₩16,460,000</span><span>부채 ₩3,980,000</span></div>
+    </div>
+    <div class="card">
+      <div class="sec-h"><h3>현금·계좌</h3><span style="font-size:13px;font-weight:700">₩9,230,000</span></div>
+      <div class="list">
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="landmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" x2="21" y1="22" y2="22" /><line x1="6" x2="6" y1="18" y2="11" /><line x1="10" x2="10" y1="18" y2="11" /><line x1="14" x2="14" y1="18" y2="11" /><line x1="18" x2="18" y1="18" y2="11" /><polygon points="12 2 20 7 4 7" /></svg></span><div class="tx"><b>신한 주거래통장</b><span>입출금</span></div><span class="am">₩4,812,000</span></div>
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="landmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" x2="21" y1="22" y2="22" /><line x1="6" x2="6" y1="18" y2="11" /><line x1="10" x2="10" y1="18" y2="11" /><line x1="14" x2="14" y1="18" y2="11" /><line x1="18" x2="18" y1="18" y2="11" /><polygon points="12 2 20 7 4 7" /></svg></span><div class="tx"><b>카카오뱅크 세이프박스</b><span>저축</span></div><span class="am">₩4,405,000</span></div>
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="banknote" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="12" x="2" y="6" rx="2" /><circle cx="12" cy="12" r="2" /><path d="M6 12h.01M18 12h.01" /></svg></span><div class="tx"><b>현금</b><span>지갑</span></div><span class="am">₩13,000</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="list">
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="chart-line" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16" /><path d="m19 9-5 5-4-4-3 3" /></svg></span><div class="tx"><b>투자 평가액</b><span>12/8 09:00 시세</span></div><span class="am">₩7,230,000</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="sec-h"><h3>부채</h3><span style="font-size:13px;font-weight:700;color:var(--neg)">₩3,980,000</span></div>
+      <div class="list">
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="credit-card" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2" /><line x1="2" x2="22" y1="10" y2="10" /></svg></span><div class="tx"><b>카드 대금</b><span>12/14 납부 예정</span></div><span class="am">₩480,000</span></div>
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="house" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg></span><div class="tx"><b>전세자금대출</b><span>연 3.9% · 다음 상환 12/25</span></div><span class="am">₩3,500,000</span></div>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+<!-- 15. 이체 -->
+<div class="slot"><b><span>15</span>이체 기록 (+ 이체 탭과 같음)</b>
+<div class="phone"><div class="status"><span>9:41</span><span class="i"><svg aria-hidden="true" data-icon="signal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01" /><path d="M7 20v-4" /><path d="M12 20v-8" /><path d="M17 20V8" /><path d="M22 4v16" /></svg><svg aria-hidden="true" data-icon="wifi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /><path d="M2 8.82a15 15 0 0 1 20 0" /><path d="M5 12.859a10 10 0 0 1 14 0" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg aria-hidden="true" data-icon="battery-full" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="2" y="7" rx="2" ry="2" /><line x1="22" x2="22" y1="11" y2="13" /><line x1="6" x2="6" y1="11" y2="13" /><line x1="10" x2="10" y1="11" y2="13" /><line x1="14" x2="14" y1="11" y2="13" /></svg></span></div>
+  <div class="screen" style="gap:10px">
+    <div class="top"><svg aria-hidden="true" data-icon="x" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg><div class="seg three" style="width:210px"><span>지출</span><span>수입</span><span class="on">이체</span></div><span style="width:20px"></span></div>
+    <div class="amount"><small>얼마 옮겼나요?</small><strong>500,000<em>원</em></strong></div>
+    <div>
+      <div class="field"><span>보낸 계좌</span><b>신한 주거래통장 <svg aria-hidden="true" data-icon="chevron-down" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></b></div>
+      <div class="field"><span>받은 계좌</span><b>카카오뱅크 세이프박스 <svg aria-hidden="true" data-icon="chevron-down" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></b></div>
+      <div class="field"><span>수수료</span><b>없음 <svg aria-hidden="true" data-icon="chevron-down" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></b></div>
+      <div class="field"><span>날짜</span><b>오늘 12월 8일 <svg aria-hidden="true" data-icon="chevron-down" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></b></div>
+    </div>
+    <div class="pad">
+      <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span>
+      <span>7</span><span>8</span><span>9</span><span>00</span><span>0</span><span><svg aria-hidden="true" data-icon="delete" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z" /><path d="m12 9 6 6" /><path d="m18 9-6 6" /></svg></span>
+    </div>
+  </div>
+  <div class="sticky" style="padding-bottom:18px"><button class="btn block">저장</button></div>
+</div></div>
+
+<!-- 16. 예산 -->
+<div class="slot"><b><span>16</span>예산</b>
+<div class="phone"><div class="status"><span>9:41</span><span class="i"><svg aria-hidden="true" data-icon="signal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01" /><path d="M7 20v-4" /><path d="M12 20v-8" /><path d="M17 20V8" /><path d="M22 4v16" /></svg><svg aria-hidden="true" data-icon="wifi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /><path d="M2 8.82a15 15 0 0 1 20 0" /><path d="M5 12.859a10 10 0 0 1 14 0" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg aria-hidden="true" data-icon="battery-full" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="2" y="7" rx="2" ry="2" /><line x1="22" x2="22" y1="11" y2="13" /><line x1="6" x2="6" y1="11" y2="13" /><line x1="10" x2="10" y1="11" y2="13" /><line x1="14" x2="14" y1="11" y2="13" /></svg></span></div>
+  <div class="bar2"><svg aria-hidden="true" data-icon="arrow-left" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg>예산<em style="display:flex;gap:6px;align-items:center;color:var(--text);font-size:14px;font-weight:600"><svg aria-hidden="true" data-icon="chevron-left" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></svg>12월<svg aria-hidden="true" data-icon="chevron-right" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg></em></div>
+  <div class="screen">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:13px;color:var(--text-2)">남은 예산</span><span style="font-size:12px;color:var(--text-3)">₩1,700,000 중</span></div>
+      <strong style="font-size:26px;letter-spacing:-.03em">₩416,000</strong>
+      <div class="mini" style="margin-top:6px"><div class="bar"><i style="width:76%"></i></div><span>76% 사용 · 정기 결제 ₩72,000 남음</span></div>
+    </div>
+    <div class="card" style="padding:6px 16px">
+      <div class="li" style="display:block"><div style="display:flex;justify-content:space-between;font-size:14px"><b>식사</b><span>₩312,000 <span style="color:var(--text-3)">/ ₩400,000</span></span></div><div class="mini" style="margin-top:6px"><div class="bar"><i style="width:78%"></i></div></div></div>
+      <div class="li" style="display:block"><div style="display:flex;justify-content:space-between;font-size:14px"><b>카페</b><span style="color:var(--neg)">₩96,000 <span style="color:var(--text-3)">/ ₩80,000</span></span></div><div class="mini" style="margin-top:6px"><div class="bar"><i style="width:100%;background:var(--neg)"></i></div><span style="color:var(--neg)">₩16,000 넘었어요</span></div></div>
+      <div class="li" style="display:block"><div style="display:flex;justify-content:space-between;font-size:14px"><b>교통</b><span>₩88,000 <span style="color:var(--text-3)">/ ₩150,000</span></span></div><div class="mini" style="margin-top:6px"><div class="bar"><i style="width:58%"></i></div></div></div>
+      <div class="li" style="display:block"><div style="display:flex;justify-content:space-between;font-size:14px"><b>쇼핑</b><span>₩241,000 <span style="color:var(--text-3)">/ ₩300,000</span></span></div><div class="mini" style="margin-top:6px"><div class="bar"><i style="width:80%;background:var(--warn)"></i></div><span style="color:var(--warn)">80% 넘었어요</span></div></div>
+    </div>
+    <p class="foot">카테고리를 누르면 이번 달 금액을 바꿀 수 있어요</p>
+  </div>
+</div></div>
+
+<!-- 17. 예산 바꾸기 -->
+<div class="slot"><b><span>17</span>예산 금액 바꾸기</b>
+<div class="phone"><div class="status"><span>9:41</span><span class="i"><svg aria-hidden="true" data-icon="signal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01" /><path d="M7 20v-4" /><path d="M12 20v-8" /><path d="M17 20V8" /><path d="M22 4v16" /></svg><svg aria-hidden="true" data-icon="wifi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /><path d="M2 8.82a15 15 0 0 1 20 0" /><path d="M5 12.859a10 10 0 0 1 14 0" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg aria-hidden="true" data-icon="battery-full" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="2" y="7" rx="2" ry="2" /><line x1="22" x2="22" y1="11" y2="13" /><line x1="6" x2="6" y1="11" y2="13" /><line x1="10" x2="10" y1="11" y2="13" /><line x1="14" x2="14" y1="11" y2="13" /></svg></span></div>
+  <div class="bar2"><svg aria-hidden="true" data-icon="arrow-left" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg>예산</div>
+  <div class="screen"><div class="card" style="opacity:.5"><strong style="font-size:26px">₩416,000</strong></div></div>
+  <div class="scrim" style="align-items:flex-end;padding:0"><div class="dialog" style="border-radius:26px 26px 0 0;padding-bottom:20px">
+    <h5>카페 · 12월 예산</h5>
+    <div style="padding:4px 0 0;font-size:13px;color:var(--text-2)">이번 달 ₩96,000 썼어요 · 지난달 ₩74,000</div>
+    <div class="input" style="margin:12px 0;font-size:22px;font-weight:700">₩100,000</div>
+    <div class="chips" style="padding:0"><span class="chip">지난달만큼</span><span class="chip">+₩10,000</span><span class="chip">+₩50,000</span></div>
+    <div style="padding:14px 0 0"><button class="btn block">저장</button></div>
+  </div></div>
+</div></div>
+
+<!-- 18. 수입 -->
+<div class="slot"><b><span>18</span>수입</b>
+<div class="phone"><div class="status"><span>9:41</span><span class="i"><svg aria-hidden="true" data-icon="signal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01" /><path d="M7 20v-4" /><path d="M12 20v-8" /><path d="M17 20V8" /><path d="M22 4v16" /></svg><svg aria-hidden="true" data-icon="wifi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /><path d="M2 8.82a15 15 0 0 1 20 0" /><path d="M5 12.859a10 10 0 0 1 14 0" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg aria-hidden="true" data-icon="battery-full" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="2" y="7" rx="2" ry="2" /><line x1="22" x2="22" y1="11" y2="13" /><line x1="6" x2="6" y1="11" y2="13" /><line x1="10" x2="10" y1="11" y2="13" /><line x1="14" x2="14" y1="11" y2="13" /></svg></span></div>
+  <div class="bar2"><svg aria-hidden="true" data-icon="arrow-left" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg>수입<em style="color:var(--brand);font-weight:700;font-size:13px">+ 수입 입력</em></div>
+  <div class="screen">
+    <div class="hero"><small>12월 수입</small><strong>₩3,450,000</strong><div class="row" style="margin-top:0"><span>3건</span><span>지난달보다 +₩250,000</span></div></div>
+    <div class="card">
+      <div class="sec-h"><h3>정기 수입</h3></div>
+      <div class="list">
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="briefcase" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /><rect width="20" height="14" x="2" y="6" rx="2" /></svg></span><div class="tx"><b>월급</b><span>매월 25일 · 신한 주거래통장</span></div><span class="pill warn">예정</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="sec-h"><h3>받은 수입</h3></div>
+      <div class="list">
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="banknote" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="12" x="2" y="6" rx="2" /><circle cx="12" cy="12" r="2" /><path d="M6 12h.01M18 12h.01" /></svg></span><div class="tx"><b>12월 급여</b><span>12/7 · 급여 · 신한 주거래통장</span></div><span class="am plus">+₩3,200,000</span></div>
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="gift" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13" /><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" /><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" /></svg></span><div class="tx"><b>중고거래</b><span>12/3 · 기타 수입 · 현금</span></div><span class="am plus">+₩200,000</span></div>
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="percent" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" x2="5" y1="5" y2="19" /><circle cx="6.5" cy="6.5" r="2.5" /><circle cx="17.5" cy="17.5" r="2.5" /></svg></span><div class="tx"><b>예금 이자</b><span>12/1 · 이자 · 세이프박스</span></div><span class="am plus">+₩50,000</span></div>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+<!-- 19. 정기 결제 -->
+<div class="slot"><b><span>19</span>정기 결제</b>
+<div class="phone"><div class="status"><span>9:41</span><span class="i"><svg aria-hidden="true" data-icon="signal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01" /><path d="M7 20v-4" /><path d="M12 20v-8" /><path d="M17 20V8" /><path d="M22 4v16" /></svg><svg aria-hidden="true" data-icon="wifi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /><path d="M2 8.82a15 15 0 0 1 20 0" /><path d="M5 12.859a10 10 0 0 1 14 0" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg aria-hidden="true" data-icon="battery-full" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="2" y="7" rx="2" ry="2" /><line x1="22" x2="22" y1="11" y2="13" /><line x1="6" x2="6" y1="11" y2="13" /><line x1="10" x2="10" y1="11" y2="13" /><line x1="14" x2="14" y1="11" y2="13" /></svg></span></div>
+  <div class="bar2"><svg aria-hidden="true" data-icon="arrow-left" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg>정기 결제<em style="display:flex;gap:6px;align-items:center;color:var(--text);font-size:14px;font-weight:600"><svg aria-hidden="true" data-icon="chevron-left" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></svg>12월<svg aria-hidden="true" data-icon="chevron-right" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg></em></div>
+  <div class="screen">
+    <div class="card"><div style="display:flex;justify-content:space-between"><div><span style="font-size:13px;color:var(--text-2)">이번 달 남은 정기 결제</span><strong style="display:block;font-size:24px">₩72,000</strong></div><div style="text-align:right;font-size:12.5px;color:var(--text-2)">전체 ₩189,000<br>결제됨 ₩117,000</div></div></div>
+    <div class="card">
+      <div class="list">
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="tv" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="15" x="2" y="7" rx="2" ry="2" /><polyline points="17 2 12 7 7 2" /></svg></span><div class="tx"><b>넷플릭스</b><span>12/12 · 신한 Deep Dream</span></div><div style="text-align:right"><b style="font-size:14px">₩17,000</b><br><span class="pill warn">4일 남음</span></div></div>
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="smartphone" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2" /><path d="M12 18h.01" /></svg></span><div class="tx"><b>휴대폰 요금</b><span>12/15 · 신한 주거래통장</span></div><div style="text-align:right"><b style="font-size:14px">₩55,000</b><br><span class="pill cat">예정</span></div></div>
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="music" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg></span><div class="tx"><b>멜론</b><span>12/5 · 국민 노리2</span></div><div style="text-align:right"><b style="font-size:14px">₩10,900</b><br><span class="pill on">결제됨</span></div></div>
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="house" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg></span><div class="tx"><b>관리비</b><span>12/1 · 신한 주거래통장</span></div><div style="text-align:right"><b style="font-size:14px">₩106,100</b><br><span class="pill on">결제됨</span></div></div>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+<!-- 20. 투자 -->
+<div class="slot"><b><span>20</span>투자</b>
+<div class="phone"><div class="status"><span>9:41</span><span class="i"><svg aria-hidden="true" data-icon="signal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01" /><path d="M7 20v-4" /><path d="M12 20v-8" /><path d="M17 20V8" /><path d="M22 4v16" /></svg><svg aria-hidden="true" data-icon="wifi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /><path d="M2 8.82a15 15 0 0 1 20 0" /><path d="M5 12.859a10 10 0 0 1 14 0" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg aria-hidden="true" data-icon="battery-full" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="2" y="7" rx="2" ry="2" /><line x1="22" x2="22" y1="11" y2="13" /><line x1="6" x2="6" y1="11" y2="13" /><line x1="10" x2="10" y1="11" y2="13" /><line x1="14" x2="14" y1="11" y2="13" /></svg></span></div>
+  <div class="bar2"><svg aria-hidden="true" data-icon="arrow-left" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg>투자<em style="color:var(--brand);font-weight:700;font-size:13px;display:flex;gap:4px;align-items:center"><span style="display:inline-flex;width:15px;height:15px"><svg aria-hidden="true" data-icon="refresh-cw" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></svg></span>시세</em></div>
+  <div class="screen">
+    <div class="hero"><small>평가액</small><strong>₩7,230,000</strong><div class="row" style="margin-top:0"><span>원금 ₩6,500,000</span><span>+₩730,000 (+11.2%)</span></div></div>
+    <div class="card">
+      <div class="sec-h"><h3>보유 종목</h3><span style="font-size:12px;color:var(--text-3)">12/8 09:00 기준</span></div>
+      <div class="list">
+        <div class="li"><span class="lo" style="font-size:11px;font-weight:700">TIGER</span><div class="tx"><b>TIGER 미국S&amp;P500</b><span>120주 · ₩2,460,000</span></div><div style="text-align:right"><b style="font-size:14px;color:#D23F3F">+14.8%</b><br><span style="font-size:12px;color:#D23F3F">+₩317,000</span></div></div>
+        <div class="li"><span class="lo" style="font-size:11px;font-weight:700">삼성</span><div class="tx"><b>삼성전자</b><span>30주 · ₩2,130,000</span></div><div style="text-align:right"><b style="font-size:14px;color:#2F6BD9">-3.2%</b><br><span style="font-size:12px;color:#2F6BD9">-₩70,000</span></div></div>
+        <div class="li"><span class="lo" style="font-size:11px;font-weight:700">AAPL</span><div class="tx"><b>Apple</b><span>8주 · $1,912 · ₩2,640,000</span></div><div style="text-align:right"><b style="font-size:14px;color:#D23F3F">+21.5%</b><br><span style="font-size:12px;color:#D23F3F">+₩483,000</span></div></div>
+      </div>
+    </div>
+    <div class="card"><div class="list"><div class="li"><span class="lo"><svg aria-hidden="true" data-icon="coins" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6" /><path d="M18.09 10.37A6 6 0 1 1 10.34 18" /><path d="M7 6h1v4" /><path d="m16.71 13.88.7.71-2.82 2.82" /></svg></span><div class="tx"><b>올해 배당</b><span>4건</span></div><span class="am">₩86,400</span></div></div></div>
+  </div>
+</div></div>
+
+<!-- 21. 목표 저축 -->
+<div class="slot"><b><span>21</span>목표 저축</b>
+<div class="phone"><div class="status"><span>9:41</span><span class="i"><svg aria-hidden="true" data-icon="signal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01" /><path d="M7 20v-4" /><path d="M12 20v-8" /><path d="M17 20V8" /><path d="M22 4v16" /></svg><svg aria-hidden="true" data-icon="wifi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /><path d="M2 8.82a15 15 0 0 1 20 0" /><path d="M5 12.859a10 10 0 0 1 14 0" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg aria-hidden="true" data-icon="battery-full" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="2" y="7" rx="2" ry="2" /><line x1="22" x2="22" y1="11" y2="13" /><line x1="6" x2="6" y1="11" y2="13" /><line x1="10" x2="10" y1="11" y2="13" /><line x1="14" x2="14" y1="11" y2="13" /></svg></span></div>
+  <div class="bar2"><svg aria-hidden="true" data-icon="arrow-left" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg>목표 저축</div>
+  <div class="screen">
+    <div class="card">
+      <div class="sec-h"><h3>여행 자금</h3><span class="pill on">순조로워요</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:13px"><b style="font-size:18px">₩1,800,000</b><span style="color:var(--text-3);align-self:end">목표 ₩3,000,000</span></div>
+      <div class="mini"><div class="bar"><i style="width:60%"></i></div><span>60% · 2027년 6월까지 매달 ₩200,000 필요 · 카카오뱅크 세이프박스</span></div>
+      <div style="display:flex;gap:8px;margin-top:10px"><button class="btn" style="flex:1">저축하기</button><button class="btn ghost" style="flex:1">꺼내기</button></div>
+    </div>
+    <div class="card">
+      <div class="sec-h"><h3>비상금</h3><span class="pill warn">조금 늦어요</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:13px"><b style="font-size:18px">₩2,605,000</b><span style="color:var(--text-3);align-self:end">목표 ₩6,000,000</span></div>
+      <div class="mini"><div class="bar"><i style="width:43%;background:var(--warn)"></i></div><span>43% · 지금 속도면 2027년 11월 달성 (목표 9월)</span></div>
+      <div style="display:flex;gap:8px;margin-top:10px"><button class="btn" style="flex:1">저축하기</button><button class="btn ghost" style="flex:1">꺼내기</button></div>
+    </div>
+    <p class="foot">새 목표 만들기와 목표 수정은 PC 웹에서 해요</p>
+  </div>
+</div></div>
+
+<!-- 22. 결산 -->
+<div class="slot"><b><span>22</span>결산 (월간 보고서)</b>
+<div class="phone"><div class="status"><span>9:41</span><span class="i"><svg aria-hidden="true" data-icon="signal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01" /><path d="M7 20v-4" /><path d="M12 20v-8" /><path d="M17 20V8" /><path d="M22 4v16" /></svg><svg aria-hidden="true" data-icon="wifi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /><path d="M2 8.82a15 15 0 0 1 20 0" /><path d="M5 12.859a10 10 0 0 1 14 0" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg aria-hidden="true" data-icon="battery-full" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="2" y="7" rx="2" ry="2" /><line x1="22" x2="22" y1="11" y2="13" /><line x1="6" x2="6" y1="11" y2="13" /><line x1="10" x2="10" y1="11" y2="13" /><line x1="14" x2="14" y1="11" y2="13" /></svg></span></div>
+  <div class="bar2"><svg aria-hidden="true" data-icon="arrow-left" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg>결산<em style="display:flex;gap:6px;align-items:center;color:var(--text);font-size:14px;font-weight:600"><svg aria-hidden="true" data-icon="chevron-left" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></svg>11월<svg aria-hidden="true" data-icon="chevron-right" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg></em></div>
+  <div class="screen">
+    <div class="card" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div><span style="font-size:12px;color:var(--text-2)">지출</span><b style="display:block;font-size:17px">₩1,612,000</b><span style="font-size:11.5px;color:var(--pos)">예산보다 ₩88,000 덜</span></div>
+      <div><span style="font-size:12px;color:var(--text-2)">수입</span><b style="display:block;font-size:17px">₩3,200,000</b><span style="font-size:11.5px;color:var(--text-3)">2건</span></div>
+      <div><span style="font-size:12px;color:var(--text-2)">순자산</span><b style="display:block;font-size:17px">₩12,110,000</b><span style="font-size:11.5px;color:#D23F3F">지난달보다 +₩640,000</span></div>
+      <div><span style="font-size:12px;color:var(--text-2)">저축률</span><b style="display:block;font-size:17px">49.6%</b><span style="font-size:11.5px;color:var(--text-3)">수입 대비</span></div>
+    </div>
+    <div class="card">
+      <div class="sec-h"><h3>많이 쓴 곳</h3></div>
+      <div class="mini" style="gap:9px;font-size:13px">
+        <div><div style="display:flex;justify-content:space-between"><span>식사</span><b>₩402,000</b></div><div class="bar" style="margin-top:4px"><i style="width:100%"></i></div></div>
+        <div><div style="display:flex;justify-content:space-between"><span>쇼핑</span><b>₩318,000</b></div><div class="bar" style="margin-top:4px"><i style="width:79%"></i></div></div>
+        <div><div style="display:flex;justify-content:space-between"><span>주거</span><b>₩286,000</b></div><div class="bar" style="margin-top:4px"><i style="width:71%"></i></div></div>
+        <div><div style="display:flex;justify-content:space-between"><span>교통</span><b>₩142,000</b></div><div class="bar" style="margin-top:4px"><i style="width:35%"></i></div></div>
+      </div>
+    </div>
+    <p class="foot">마감한 달만 보여요 · 보고서 파일 내려받기는 PC 웹에서 해요</p>
+  </div>
+</div></div>
+
+<!-- 23. 카드 명세서 -->
+<div class="slot"><b><span>23</span>카드 명세서·할부</b>
+<div class="phone"><div class="status"><span>9:41</span><span class="i"><svg aria-hidden="true" data-icon="signal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01" /><path d="M7 20v-4" /><path d="M12 20v-8" /><path d="M17 20V8" /><path d="M22 4v16" /></svg><svg aria-hidden="true" data-icon="wifi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /><path d="M2 8.82a15 15 0 0 1 20 0" /><path d="M5 12.859a10 10 0 0 1 14 0" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg aria-hidden="true" data-icon="battery-full" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="2" y="7" rx="2" ry="2" /><line x1="22" x2="22" y1="11" y2="13" /><line x1="6" x2="6" y1="11" y2="13" /><line x1="10" x2="10" y1="11" y2="13" /><line x1="14" x2="14" y1="11" y2="13" /></svg></span></div>
+  <div class="bar2"><svg aria-hidden="true" data-icon="arrow-left" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg>카드 명세서<em style="display:flex;gap:6px;align-items:center;color:var(--text);font-size:14px;font-weight:600"><svg aria-hidden="true" data-icon="chevron-left" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></svg>12월<svg aria-hidden="true" data-icon="chevron-right" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg></em></div>
+  <div class="screen">
+    <div class="card">
+      <div class="rank"><span class="cardart" style="background:linear-gradient(135deg,#2B4C9B,#5A7FD6)"></span><div class="tx"><b>신한 Deep Dream</b><span>12/14 납부 · 11/1~11/30 사용분</span></div><span class="pill on">확정</span></div>
+      <div style="display:flex;justify-content:space-between;margin-top:10px;font-size:13px"><span style="color:var(--text-2)">청구 금액</span><b style="font-size:17px">₩412,300</b></div>
+      <div style="display:flex;justify-content:space-between;font-size:12.5px;color:var(--text-2)"><span>받은 혜택 ₩8,400</span><span>납부 전</span></div>
+      <button class="btn ghost" style="width:100%;margin-top:10px">납부했어요</button>
+    </div>
+    <div class="card">
+      <div class="rank"><span class="cardart" style="background:linear-gradient(135deg,#E0A300,#F5C842)"></span><div class="tx"><b>국민 노리2</b><span>12/25 납부 · 예상 금액</span></div><span class="pill warn">예상</span></div>
+      <div style="display:flex;justify-content:space-between;margin-top:10px;font-size:13px"><span style="color:var(--text-2)">청구 예상</span><b style="font-size:17px">₩67,700</b></div>
+    </div>
+    <div class="card">
+      <div class="sec-h"><h3>할부</h3><span style="font-size:12.5px;color:var(--text-2)">이번 달 ₩98,000</span></div>
+      <div class="list">
+        <div class="li"><span class="lo"><svg aria-hidden="true" data-icon="laptop" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16" /></svg></span><div class="tx"><b>노트북</b><span>신한 Deep Dream · 4/12회차</span></div><span class="am">₩98,000</span></div>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+<!-- 24. AI 비서 -->
+<div class="slot"><b><span>24</span>AI 금융 비서</b>
+<div class="phone"><div class="status"><span>9:41</span><span class="i"><svg aria-hidden="true" data-icon="signal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01" /><path d="M7 20v-4" /><path d="M12 20v-8" /><path d="M17 20V8" /><path d="M22 4v16" /></svg><svg aria-hidden="true" data-icon="wifi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /><path d="M2 8.82a15 15 0 0 1 20 0" /><path d="M5 12.859a10 10 0 0 1 14 0" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg aria-hidden="true" data-icon="battery-full" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="2" y="7" rx="2" ry="2" /><line x1="22" x2="22" y1="11" y2="13" /><line x1="6" x2="6" y1="11" y2="13" /><line x1="10" x2="10" y1="11" y2="13" /><line x1="14" x2="14" y1="11" y2="13" /></svg></span></div>
+  <div class="bar2"><svg aria-hidden="true" data-icon="arrow-left" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg>AI 금융 비서<em style="color:var(--text-2);font-size:13px">새 대화</em></div>
+  <div class="screen" style="gap:10px">
+    <div style="align-self:flex-end;max-width:78%;background:var(--brand);color:#fff;border-radius:16px 16px 4px 16px;padding:9px 12px;font-size:14px">이번 달 카페에 얼마 썼어?</div>
+    <div style="align-self:flex-start;max-width:86%;background:#fff;border:1px solid var(--border);border-radius:16px 16px 16px 4px;padding:10px 12px;font-size:14px;line-height:1.5">
+      12월 카페 지출은 <b>₩96,000</b>(14건)이에요. 예산 ₩80,000보다 ₩16,000 넘었어요.
+      <div style="margin-top:8px;background:var(--surface-muted);border-radius:12px;padding:8px 10px;display:flex;justify-content:space-between;font-size:13px"><span>카페 · 12월</span><b>₩96,000</b></div>
+      <div style="margin-top:6px;color:var(--brand);font-size:12.5px;font-weight:600">거래 14건 보기 ›</div>
+    </div>
+    <div style="margin-top:auto" class="chips">
+      <span class="chip">스타벅스는 어떤 카드로?</span><span class="chip">지난달과 비교</span><span class="chip">이번 달 코칭</span>
+    </div>
+    <div class="search" style="margin-bottom:12px"><span style="flex:1">궁금한 걸 물어보세요</span><span style="display:inline-flex;color:var(--brand)"><svg aria-hidden="true" data-icon="send" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" /><path d="m21.854 2.147-10.94 10.939" /></svg></span></div>
+  </div>
+</div></div>
+</div>
+</body>
+</html>

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -51,8 +52,11 @@ import com.assetmanagement.app.data.ApprovalItem
 import com.assetmanagement.app.data.HistoryRow
 import com.assetmanagement.app.data.PendingItem
 import com.assetmanagement.app.data.errorText
+import com.assetmanagement.app.data.categoryTags
+import com.assetmanagement.app.data.matchesCategory
 import com.assetmanagement.app.data.matchesSearch
 import com.assetmanagement.app.ui.AppCard
+import com.assetmanagement.app.ui.Chip
 import com.assetmanagement.app.ui.ErrorBox
 import com.assetmanagement.app.ui.ListRow
 import com.assetmanagement.app.ui.Load
@@ -236,10 +240,23 @@ private fun CheckBox(checked: Boolean, enabled: Boolean) {
 
 private val incoming = setOf("income", "purchase_refund")
 
-/** This month's confirmed transactions, or, while something is typed, matches from the last 12 months. */
+/**
+ * This month's confirmed transactions. Typing or picking a category tag searches the last 12 months instead, which
+ * load once, the first time, and stay for the rest of the visit so later searches filter on the phone.
+ */
 @Composable
 private fun HistoryTab() {
     var query by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf<String?>(null) }
+    val filtering = query.isNotBlank() || category != null
+    var wantYear by rememberSaveable { mutableStateOf(false) }
+    if (filtering) wantYear = true
+    val month = rememberLoader { AssetApp.instance.api.history().rows }
+    val year = if (wantYear) rememberLoader {
+        val today = LocalDate.now(seoul)
+        val from = today.minusMonths(11).withDayOfMonth(1)
+        AssetApp.instance.api.history(from.toString(), today.withDayOfMonth(today.lengthOfMonth()).toString()).rows
+    } else null
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
             query, { query = it.take(50) },
@@ -255,49 +272,43 @@ private fun HistoryTab() {
                 focusedContainerColor = Palette.Surface, unfocusedContainerColor = Palette.Surface,
             ),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         )
-        if (query.isBlank()) MonthHistory() else SearchHistory(query)
-    }
-}
-
-@Composable
-private fun MonthHistory() {
-    val loader = rememberLoader { AssetApp.instance.api.history().rows }
-    when (val state = loader.state) {
-        Load.Loading -> Loading()
-        is Load.Failed -> ErrorBox(state.message, loader.reload)
-        is Load.Ok -> {
-            if (state.value.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("이번 달 확정 거래가 없어요", color = Palette.Text2) }
-                return
-            }
-            HistoryList(state.value)
-        }
-    }
-}
-
-/** Loads the last 12 months once when a search starts, then filters on the phone as the owner types. */
-@Composable
-private fun SearchHistory(query: String) {
-    val loader = rememberLoader {
-        val today = LocalDate.now(seoul)
-        val from = today.minusMonths(11).withDayOfMonth(1)
-        AssetApp.instance.api.history(from.toString(), today.withDayOfMonth(today.lengthOfMonth()).toString()).rows
-    }
-    when (val state = loader.state) {
-        Load.Loading -> Loading()
-        is Load.Failed -> ErrorBox(state.message, loader.reload)
-        is Load.Ok -> {
-            val found = state.value.filter { matchesSearch(it, query) }
-            if (found.isEmpty()) {
-                Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-                    Text("최근 12개월에서 “${query.trim()}” 검색 결과가 없어요", color = Palette.Text2)
+        // Tags come from the 12 months once they are here, else from this month, so the row is never empty for long.
+        val tagRows = (year?.state as? Load.Ok)?.value ?: (month.state as? Load.Ok)?.value
+        if (tagRows != null) CategoryTags(categoryTags(tagRows, category), category) { category = it }
+        Spacer(Modifier.height(4.dp))
+        val loader = if (filtering) year!! else month
+        when (val state = loader.state) {
+            Load.Loading -> Loading()
+            is Load.Failed -> ErrorBox(state.message, loader.reload)
+            is Load.Ok -> {
+                if (!filtering) {
+                    if (state.value.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("이번 달 확정 거래가 없어요", color = Palette.Text2)
+                    } else HistoryList(state.value)
+                    return@Column
                 }
-                return
+                val found = state.value.filter { matchesCategory(it, category) && matchesSearch(it, query) }
+                if (found.isEmpty()) {
+                    val what = listOfNotNull(category, query.trim().ifEmpty { null }?.let { "“$it”" }).joinToString(" · ")
+                    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                        Text("최근 12개월에서 $what 거래가 없어요", color = Palette.Text2)
+                    }
+                } else HistoryList(found, header = listOfNotNull("최근 12개월", category, "${found.size}건").joinToString(" · "))
             }
-            HistoryList(found, header = "최근 12개월 · ${found.size}건")
         }
+    }
+}
+
+/** One row of category tags; the picked one shows first so it stays in view, and tapping it again clears it. */
+@Composable
+private fun CategoryTags(tags: List<String>, selected: String?, onSelect: (String?) -> Unit) {
+    if (tags.isEmpty()) return
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        item { Chip("전체", selected == null) { onSelect(null) } }
+        items(tags, key = { it }) { tag -> Chip(tag, tag == selected, categoryIcon(tag)) { onSelect(if (tag == selected) null else tag) } }
     }
 }
 

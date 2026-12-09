@@ -15,3 +15,13 @@ fun matchesSearch(row: HistoryRow, query: String): Boolean {
         word in text || (digits.isNotEmpty() && digits.all(Char::isDigit) && digits in amount)
     }
 }
+
+/** Whether a transaction belongs to the picked category tag; no tag matches everything. Split purchases match any of their categories. */
+fun matchesCategory(row: HistoryRow, category: String?): Boolean = category == null || row.categories.any { it.name == category }
+
+/** The category tags to offer, most used first; the picked one leads, even when no loaded row has it. */
+fun categoryTags(rows: List<HistoryRow>, selected: String? = null): List<String> {
+    val used = rows.flatMap { row -> row.categories.map { it.name }.distinct() }.groupingBy { it }.eachCount()
+    val ordered = used.entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).map { it.key }
+    return if (selected == null) ordered else listOf(selected) + (ordered - selected)
+}

@@ -144,3 +144,11 @@
   .transaction-list tr > :first-child, .transaction-list tr > :last-child { padding-inline: 6px; }
   .transaction-detail { inset-inline: 12px; width: auto; inset-block-end: 80px; }
 }
+
+/* One-screen layout on PC: the history row takes the height left under the filters and its list scrolls inside. */
+@media (min-width: 1280px) and (min-height: 760px) {
+  .transactions-shell main > * { flex: none; }
+  .transactions-shell main > .history-grid { flex: 1 1 0; min-height: 300px; grid-template-rows: minmax(0, 1fr); }
+  .transactions-shell main > .history-grid > * { max-height: 100%; overflow: auto; }
+  .transactions-shell .transaction-list thead th { position: sticky; top: 0; z-index: 1; background: var(--surface-muted); }
+}

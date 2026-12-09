@@ -3,7 +3,9 @@ import Script from 'next/script'
 import type { ReactNode } from 'react'
 import AssistantLauncher from './assistant-launcher'
 import ErrorListener from './error-listener'
+import PageTransition from './page-transition'
 import './globals.css'
+import './motion.css'
 
 export const metadata: Metadata = {
   title: '개인 금융 관리',
@@ -14,7 +16,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   // Applies the folded menu saved by SidebarToggle before the page paints.
   return <html lang="ko" suppressHydrationWarning><body>
     <Script id="sidebar-state" strategy="beforeInteractive">{`try{if(localStorage.getItem('sidebar')==='collapsed')document.documentElement.dataset.sidebar='collapsed'}catch(e){}`}</Script>
-    {children}
+    <PageTransition>{children}</PageTransition>
     <AssistantLauncher />
     <ErrorListener />
   </body></html>

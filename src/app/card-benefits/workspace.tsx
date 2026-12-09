@@ -105,6 +105,93 @@ function explain(r: Recommendation) {
   return reasonText[r.reason]
 }
 
+type WalletCard = { card: BenefitWorkspace['cards'][number]; result: MonthResult }
+type Guide = ReturnType<typeof categoryGuide>
+type Alert = { card: string; tab: string; text: string }
+
+// Each owned card as a tile: where to pay with it, at what rate, and how much room is left this month.
+function Wallet({ cards, guide, name, selectedId, month, current, onSelect, alerts, onAlert }: {
+  cards: WalletCard[]; guide: Guide; name: (id: string) => string; selectedId?: string; month: string; current: boolean; onSelect: (id: string) => void
+  alerts: Alert[]; onAlert: (alert: Alert) => void
+}) {
+  const best = new Map(guide.filter((g) => g.best).map((g) => [g.category.id, g.best!.card.id]))
+  return (
+    <section className="cb-wallet" aria-labelledby="cb-wallet-title">
+      <div className="cb-wallet-head">
+        <h2 id="cb-wallet-title">내 카드 {cards.length}장</h2>
+        <small>어디서 쓰면 혜택을 받는지 · {month} 기준 · ★ 내 지출에 가장 유리한 카드</small>
+      </div>
+      <ul>
+        {cards.map(({ card, result: r }) => {
+          const active = !!r.terms && r.tier >= 0
+          const uses = (r.terms?.rules ?? [])
+            .map((rule) => ({
+              key: rule.label + rule.category_ids.join(),
+              where: rule.category_ids.length ? rule.category_ids.map(name).join('·') : '모든 가맹점',
+              rate: benefitText(rule.rate_bps, rule.flat),
+              top: rule.category_ids.some((id) => best.get(id) === card.id),
+              order: rule.flat ? 0 : rule.rate_bps,
+              note: [
+                BigInt(rule.min_purchase) > 0n && '건당 ' + won(rule.min_purchase) + ' 이상',
+                rule.exclude_installment && '할부 제외',
+                rule.exclude_overseas && '해외 제외',
+              ].filter(Boolean).join(' · '),
+            }))
+            .sort((a, b) => Number(b.top) - Number(a.top) || b.order - a.order)
+          const left = r.cap === null ? null : r.cap - r.used > 0n ? r.cap - r.used : 0n
+          return (
+            <li key={card.id} className="cb-card" data-selected={card.id === selectedId || undefined} data-inactive={!active || undefined}>
+              <div className="cb-card-top">
+                <button type="button" className="cb-card-name" aria-pressed={card.id === selectedId} onClick={() => onSelect(card.id)}>
+                  {card.name}
+                </button>
+                {card.kind && <span className="cb-card-kind">{card.kind === 'check' ? '체크' : '신용'}</span>}
+              </div>
+              <p className="cb-card-status">
+                {!r.terms ? '약관 미등록' : tierText(r)}
+                {active && <> · 이번 달 혜택 <b>{won(r.total)}</b></>}
+              </p>
+              {!r.terms ? (
+                <p className="cb-card-empty">약관을 등록하면 어디서 쓰면 좋은지 알려 드려요.</p>
+              ) : (
+                <>
+                  <span className="cb-card-label">{active ? '여기서 쓰세요' : r.prior.amount === null ? '전월 실적을 입력하면 적용돼요' : '전월 실적 미달 · 이번 달은 혜택 없음'}</span>
+                  <ul className="cb-card-uses">
+                    {uses.slice(0, 4).map((u) => (
+                      <li key={u.key} data-top={u.top || undefined}>
+                        <span>{u.top && <><i aria-hidden="true">★ </i><span className="home-visually-hidden">가장 유리: </span></>}{u.where}</span>
+                        <b>{u.rate}</b>
+                        {u.note && <small>{u.note}</small>}
+                      </li>
+                    ))}
+                    {uses.length > 4 && <li className="cb-card-more">외 {uses.length - 4}개 혜택</li>}
+                  </ul>
+                </>
+              )}
+              {active && (
+                <div className="cb-card-foot">
+                  <span>{left === null ? '혜택 한도 없음' : '남은 한도 ' + won(left)}</span>
+                  {left !== null && r.cap! > 0n && (
+                    <span className="cb-card-cap" aria-hidden="true"><i style={{ width: Number((left * 100n) / r.cap!) + '%' }} /></span>
+                  )}
+                </div>
+              )}
+              {current && r.terms && r.gap !== null && r.gap > 0n && (
+                <small className="cb-card-next">{won(r.gap)} 더 쓰면 다음 달 {r.achieved + 2}구간</small>
+              )}
+              {alerts.filter((a) => a.card === card.id).map((a) => (
+                <button key={a.text} type="button" className="cb-card-alert" onClick={() => onAlert(a)}>
+                  {a.text.slice(card.name.length + 3)}
+                </button>
+              ))}
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
 export default function CardBenefits({ demo }: { demo: boolean }) {
   const params = useSearchParams()
   const date = seoulToday()
@@ -258,40 +345,32 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
         </section>
       ) : (
         <>
-          {tab !== '월간 보고서' && <><section className="iv-summary">
-            <div>
-              <span>이번 달 예상 혜택</span>
-              <strong>{won(total)}</strong>
-              <small>원장 추정 · 원장에 반영하지 않음</small>
-            </div>
-            <div>
-              <span>남은 월 혜택 한도</span>
-              <b>{capped ? won(capLeft) : '제한 없음'}</b>
-              <small>한도 있는 카드 {capped}장 합계</small>
-            </div>
-            <div>
-              <span>다음 달 실적 달성</span>
-              <b>
-                {achieved} / {withTerms}장
-              </b>
-              <small>이번 달 이용 실적 기준</small>
-            </div>
-            <div>
-              <span>다음 연회비</span>
-              <b>{nextFee ? nextFee.feeMonth + '월 ' + won(nextFee.fee!) : '—'}</b>
-              <small>{nextFee ? nextFee.card.name : '연회비 정보 없음'}</small>
-            </div>
-          </section>
-          {!!alerts.length && (
-            <div className="cs-alerts" aria-label="카드 혜택 알림">
-              {alerts.slice(0, 4).map((a) => (
-                <button className="outline" key={a.text} onClick={() => navigate({ tab: a.tab, card: a.card })}>
-                  {a.text}
-                </button>
-              ))}
-              {alerts.length > 4 && <small>외 {alerts.length - 4}건</small>}
-            </div>
-          )}</>}
+          {tab !== '월간 보고서' && (
+            <section className="iv-summary">
+              <div>
+                <span>이번 달 예상 혜택</span>
+                <strong>{won(total)}</strong>
+                <small>원장 추정 · 원장에 반영하지 않음</small>
+              </div>
+              <div>
+                <span>남은 월 혜택 한도</span>
+                <b>{capped ? won(capLeft) : '제한 없음'}</b>
+                <small>한도 있는 카드 {capped}장 합계</small>
+              </div>
+              <div>
+                <span>다음 달 실적 달성</span>
+                <b>
+                  {achieved} / {withTerms}장
+                </b>
+                <small>이번 달 이용 실적 기준</small>
+              </div>
+              <div>
+                <span>다음 연회비</span>
+                <b>{nextFee ? nextFee.feeMonth + '월 ' + won(nextFee.fee!) : '—'}</b>
+                <small>{nextFee ? nextFee.card.name : '연회비 정보 없음'}</small>
+              </div>
+            </section>
+          )}
           {tab !== '월간 보고서' && <TabNav tab={tab} go={(t) => navigate({ tab: t })} />}
           {tab === '월간 보고서' && (
             <MonthlyReport demo={demo} data={data} date={date} reportMonth={params.get('report')} tabs={<TabNav tab={tab} go={(t) => navigate({ tab: t })} />}
@@ -299,43 +378,9 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
           )}
 
           {tab === '혜택 현황' && (
-            <div className="cs-grid">
-              <section className="iv-panel">
-                <h2>카드별 {month} 혜택</h2>
-                <div className="cs-scroll">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>카드 / 전월 실적</th>
-                        <th>적용 구간</th>
-                        <th>예상 혜택</th>
-                        <th>남은 한도</th>
-                        <th>이번 달 실적</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {view.cards.map(({ card, result: r }) => (
-                        <tr key={card.id} aria-selected={card.id === selectedId}>
-                          <td>
-                            <button className="cs-select" onClick={() => navigate({ card: card.id })}>
-                              {card.name}
-                            </button>
-                            <small>
-                              {r.terms && !needsPerformance(r.terms) && r.prior.amount === null
-                                ? '전월 실적 조건 없음'
-                                : (r.prior.amount === null ? '확인 필요' : won(r.prior.amount)) + ' · ' + basisText(r.prior)}
-                            </small>
-                          </td>
-                          <td>{tierText(r)}</td>
-                          <td>{won(r.total)}</td>
-                          <td>{r.cap === null ? (r.terms && r.tier >= 0 ? '제한 없음' : '—') : won(r.cap - r.used > 0n ? r.cap - r.used : 0n)}</td>
-                          <td>{r.terms ? <Progress result={r} /> : <small>약관 등록 필요</small>}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
+            <div className="cs-grid cb-split">
+              <Wallet cards={view.cards} guide={view.guide} name={name} selectedId={selectedId} month={month} current={month === date.slice(0, 7)}
+                alerts={alerts.filter((a) => a.tab !== '혜택 현황')} onSelect={(card) => navigate({ card })} onAlert={(a) => navigate({ tab: a.tab, card: a.card })} />
               {selected && (
                 <aside className="iv-panel">
                   <small>
@@ -358,6 +403,7 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
                       </div>
                     ))}
                   </dl>
+                  {selected.result.terms && <><h3>이번 달 실적</h3><Progress result={selected.result} /></>}
                   <div className="iv-tools">
                     <button className="outline" onClick={() => open({ kind: 'performance', card: selected.card.id })}>
                       {prior} 카드사 실적 입력
@@ -623,7 +669,7 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
           )}
 
           {tab === '연회비·점검' && (
-            <>
+            <div className="cs-grid">
               <section className="iv-panel">
                 <h2>연회비 대비 혜택</h2>
                 <p>최근 12개월 혜택은 카드사 명세서에서 확인한 혜택이 있으면 그 합계를, 없으면 원장 추정치를 사용합니다.</p>
@@ -698,7 +744,7 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
                   <p>이용 기간이 등록된 확정 명세서가 없습니다. 카드 명세서·납부에서 청구 할인을 포함해 등록하면 비교할 수 있습니다.</p>
                 )}
               </section>
-            </>
+            </div>
           )}
         </>
       )}

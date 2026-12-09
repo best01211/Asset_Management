@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { accountBalance, postedIncomes, postedTransfers, amount, demoFinance, demoMonthlyPayments, demoRecurringHref, demoRecoveryEvents, readDemoFinance, storageKey, today } from '@/lib/local-finance'
+import { accountBalance, postedIncomes, postedTransfers, amount, demoFinance, demoMonthlyPayments, demoRecurringHref, installmentBudgetShift, demoRecoveryEvents, readDemoFinance, storageKey, today } from '@/lib/local-finance'
 import type { Account, Finance, Purchase } from '@/lib/local-finance'
 import DemoAssetChart from './demo-asset-chart'
 import { EditorialHome, RecurringPayments, ReviewPanel, homeWon } from './editorial-home'
@@ -27,6 +27,7 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
   const reviewPage = page === 'transactions'
   const [finance, setFinance] = useState<Finance | null>(null)
   const [notice, setNotice] = useState('')
+  const [leaving, setLeaving] = useState<string[]>([])
   const [storageWarning, setStorageWarning] = useState('')
   const [menuOpen, setMenuOpen] = useState(true)
   const [editing, setEditing] = useState<Purchase | null>(null)
@@ -87,6 +88,8 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
   for (const purchase of approvedThisMonth) {
     categoryTotals.set(purchase.categoryId, (categoryTotals.get(purchase.categoryId) ?? 0) + purchase.amount)
   }
+  // Budgets count installment purchases by this month's bills; the spending card keeps the ledger.
+  const budgetShift = installmentBudgetShift(data, month)
   const categorySpending = data.categories.filter((item) => categoryTotals.has(item.id)).map((item) => ({
     id: item.id, name: item.name, amount: BigInt(categoryTotals.get(item.id) ?? 0),
     href: '/transactions?' + new URLSearchParams({ mode: 'demo', category: item.id, month }),
@@ -127,16 +130,24 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
     setNotice(editing ? '대기 거래를 수정했습니다.' : '거래를 검토 대기에 추가했습니다.')
   }
 
+  // Confirmed rows leave the pending list, so they slide out first and only then change status.
   function approve(ids: string[]) {
-    const valid = new Set(pending.filter((purchase) => ids.includes(purchase.id)).map((purchase) => purchase.id))
+    const valid = new Set(pending.filter((purchase) => ids.includes(purchase.id) && !leaving.includes(purchase.id)).map((purchase) => purchase.id))
     if (!valid.size) return
+    setLeaving((current) => [...current, ...valid])
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    setTimeout(() => confirmPurchases(valid), reduce ? 0 : 220)
+  }
+
+  function confirmPurchases(valid: Set<string>) {
+    setLeaving((current) => current.filter((id) => !valid.has(id)))
     setFinance((current) => current && ({
       ...current,
       purchases: current.purchases.map((purchase) => purchase.status === 'pending' && valid.has(purchase.id)
         ? { ...purchase, status: 'approved' } : purchase),
     }))
     setSelected((current) => current.filter((id) => !valid.has(id)))
-    if (editing && valid.has(editing.id)) setEditing(null)
+    setEditing((current) => current && valid.has(current.id) ? null : current)
     setNotice(`${valid.size}건을 확정했습니다.`)
   }
 
@@ -200,10 +211,10 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
           </li>)}</ul>}
         </ReviewPanel>}
         recurring={<RecurringPayments payments={remainingPayments} date={todayDate} href={demoRecurringHref(month)} />}
-        categories={<CategorySpending entries={categorySpending} total={spent} />}
+        categories={<CategorySpending entries={categorySpending} total={approvedThisMonth.reduce((sum, purchase) => sum + BigInt(purchase.amount), 0n)} />}
       />
     </section>}
-    <div className="feedback" role="status">{storageWarning || notice}</div>
+    <div className="feedback" role="status"><span key={storageWarning || notice} className="notice-text">{storageWarning || notice}</span></div>
     {reviewPage && <section id="transactions" className="panel" aria-labelledby="transactions-title">
       <div className="section-heading demo-heading"><h2 id="transactions-title">거래 목록</h2><div className="row-actions">
         <a className="button outline" href="/transactions?tab=review&mode=connected">연결된 거래 검토</a>
@@ -221,7 +232,7 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
         <table>
           <thead><tr><th scope="col">선택</th><th scope="col">가맹점</th><th scope="col">거래일</th><th scope="col">계좌</th><th scope="col">카테고리</th><th scope="col" className="numeric">금액</th><th scope="col">상태</th><th scope="col">작업</th></tr></thead>
           <tbody>
-            {visible.map((purchase) => <tr key={purchase.id}>
+            {visible.map((purchase) => <tr key={purchase.id} data-leaving={leaving.includes(purchase.id) || undefined}>
               <td>{purchase.status === 'pending' && <input type="checkbox" aria-label={`${purchase.merchant} 선택`} checked={selected.includes(purchase.id)} onChange={(event) => {
                 const checked = event.target.checked
                 setSelected((current) => checked ? [...current, purchase.id] : current.filter((id) => id !== purchase.id))
@@ -261,7 +272,7 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
     {page === 'budgets' && <section id="budgets" className="panel" aria-labelledby="budgets-title">
         <div className="section-heading demo-heading"><h1 id="budgets-title">카테고리·예산 설정</h1></div>
         <ul className="summary-list">{data.categories.map((category) => {
-          const used = categoryTotals.get(category.id) ?? 0
+          const used = (categoryTotals.get(category.id) ?? 0) + Number(budgetShift.get(category.id) ?? 0n)
           return <li key={category.id} className="budget-item"><div><strong>{category.name}</strong><small>{won(used)} / {won(category.budget)}</small></div><progress aria-label={`${category.name} 예산 사용량`} value={Math.min(used, category.budget)} max={category.budget || 1} /><small>{used > category.budget ? `초과 ${won(used - category.budget)}` : `남은 예산 ${won(category.budget - used)}`}</small></li>
         })}</ul>
         <form onSubmit={saveCategory}>

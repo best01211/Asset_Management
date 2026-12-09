@@ -1,0 +1,143 @@
+/* Shared motion for the web screens: dialogs fade and rise in, folding sections grow to their height, and buttons
+   answer hover and press. Movements stay short (150–220ms) so they never hold up the work, and every one of them
+   is switched off when the device asks for reduced motion. Browsers without @starting-style, ::details-content or
+   interpolate-size simply keep the old instant behaviour. */
+
+:root {
+  --motion-fast: 150ms;
+  --motion-base: 220ms;
+  --motion-ease: cubic-bezier(.2, .7, .2, 1);
+  interpolate-size: allow-keywords;
+}
+
+/* Dialogs (every showModal window): fade in while rising a little, and fade out on close.
+   display/overlay transition discretely so the closing frames still paint. */
+dialog {
+  opacity: 0;
+  transform: translateY(10px) scale(.985);
+  transition:
+    opacity var(--motion-base) var(--motion-ease),
+    transform var(--motion-base) var(--motion-ease),
+    overlay var(--motion-base) allow-discrete,
+    display var(--motion-base) allow-discrete;
+}
+dialog[open] { opacity: 1; transform: none; }
+@starting-style {
+  dialog[open] { opacity: 0; transform: translateY(10px) scale(.985); }
+}
+dialog::backdrop {
+  opacity: 0;
+  transition:
+    opacity var(--motion-base) ease,
+    overlay var(--motion-base) allow-discrete,
+    display var(--motion-base) allow-discrete;
+}
+dialog[open]::backdrop { opacity: 1; }
+@starting-style {
+  dialog[open]::backdrop { opacity: 0; }
+}
+
+/* Folding sections (<details>): the content grows from nothing to its own height and fades in. */
+details::details-content {
+  block-size: 0;
+  opacity: 0;
+  overflow-y: clip;
+  transition:
+    block-size var(--motion-base) var(--motion-ease),
+    opacity var(--motion-base) ease,
+    content-visibility var(--motion-base) allow-discrete;
+}
+details[open]::details-content { block-size: auto; opacity: 1; }
+/* Arrows drawn on a summary turn instead of jumping. */
+summary::after, summary::before { transition: transform var(--motion-base) var(--motion-ease); }
+
+/* Buttons: colour changes ease in, and a pressed button sinks slightly. */
+button, .button {
+  transition:
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease,
+    opacity var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease,
+    transform var(--motion-fast) ease;
+}
+button:not(:disabled):active, .button:active { transform: scale(.97); }
+summary { transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease; }
+nav a { transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease; }
+
+/* Progress bars: the fill grows from zero when the screen shows it, and follows later value changes. */
+.as-bar i, .ai-bar span, .cb-progress i, .cb-card-cap i, .home-budget-track span, .home-category-track > span, .mr-bar i {
+  transform-origin: left center;
+  animation: motion-bar-grow 600ms var(--motion-ease) both;
+  transition: width 400ms var(--motion-ease);
+}
+.cs-bars span {
+  transform-origin: center bottom;
+  animation: motion-bar-rise 600ms var(--motion-ease) both;
+}
+/* A native <progress> cannot animate its fill on its own, so the whole bar is revealed from the left instead. */
+progress { animation: motion-chart-reveal 600ms var(--motion-ease) both; }
+progress::-webkit-progress-value { transition: width 400ms var(--motion-ease); }
+@keyframes motion-bar-grow { from { transform: scaleX(0); } }
+@keyframes motion-bar-rise { from { transform: scaleY(0); } }
+
+/* Line charts are revealed from left to right; ring charts sweep round from the top. */
+.budget-chart-frame svg, .iv-trend-plot svg, .home-asset-plot svg, .chart-draw {
+  animation: motion-chart-reveal 700ms var(--motion-ease) both;
+}
+@keyframes motion-chart-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@property --motion-sweep { syntax: '<angle>'; inherits: false; initial-value: 360deg; }
+.mr-ring svg, .iv-donut {
+  mask-image: conic-gradient(#000 var(--motion-sweep), transparent 0);
+  animation: motion-ring-sweep 800ms var(--motion-ease) both;
+}
+@keyframes motion-ring-sweep { from { --motion-sweep: 0deg; } to { --motion-sweep: 360deg; } }
+.mr-ring circle { transition: stroke-width var(--motion-fast) ease; }
+
+/* Transaction review: a confirmed row slides out of the pending list before it is removed, and the result message
+   fades in each time it changes. */
+tr[data-leaving] {
+  opacity: 0;
+  transform: translateX(16px);
+  transition: opacity var(--motion-base) ease, transform var(--motion-base) var(--motion-ease);
+}
+.notice-text { display: inline-block; animation: motion-notice-in var(--motion-base) var(--motion-ease); }
+@keyframes motion-notice-in { from { opacity: 0; transform: translateY(4px); } }
+
+/* Screen changes (PageTransition for in-app links, @view-transition for whole page loads): the old screen fades
+   out quickly and the new one rises in. The sidebar keeps its place, and clicks pass through to the new screen
+   while the animation runs. */
+::view-transition { pointer-events: none; }
+/* Most menu links are plain links that load a whole new page; the browser animates those page loads too. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+::view-transition-old(root) { animation: 120ms ease-in both motion-page-out; }
+::view-transition-new(root) { animation: var(--motion-base) var(--motion-ease) 80ms both motion-page-in; }
+::view-transition-old(.page-exit) { animation: 120ms ease-in both motion-page-out; }
+::view-transition-new(.page-enter) { animation: var(--motion-base) var(--motion-ease) 80ms both motion-page-in; }
+@keyframes motion-page-out { to { opacity: 0; } }
+@keyframes motion-page-in { from { opacity: 0; transform: translateY(8px); } }
+.sidebar { view-transition-name: app-sidebar; }
+::view-transition-group(app-sidebar) { animation: none; z-index: 10; }
+/* The old sidebar stays underneath until the new page has drawn its own (opaque) sidebar over it. */
+::view-transition-old(app-sidebar), ::view-transition-new(app-sidebar) { animation: none; }
+
+/* Folding the main menu narrows the sidebar column smoothly instead of snapping. */
+.shell { transition: grid-template-columns var(--motion-base) var(--motion-ease); }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*), ::view-transition-new(*), ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+  .shell { transition: none; }
+  dialog, dialog::backdrop, details::details-content, summary, summary::after, summary::before,
+  button, .button, nav a, tr[data-leaving], .mr-ring circle,
+  .as-bar i, .ai-bar span, .cb-progress i, .cb-card-cap i, .home-budget-track span, .home-category-track > span, .mr-bar i,
+  progress::-webkit-progress-value { transition: none; }
+  button:not(:disabled):active, .button:active { transform: none; }
+  .as-bar i, .ai-bar span, .cb-progress i, .cb-card-cap i, .home-budget-track span, .home-category-track > span, .mr-bar i,
+  .cs-bars span, progress, .budget-chart-frame svg, .iv-trend-plot svg, .home-asset-plot svg, .chart-draw,
+  .mr-ring svg, .iv-donut, .notice-text { animation: none; }
+}

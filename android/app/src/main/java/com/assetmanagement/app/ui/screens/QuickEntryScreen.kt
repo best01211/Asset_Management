@@ -2,6 +2,7 @@ package com.assetmanagement.app.ui.screens
 
 import com.assetmanagement.app.ui.ThousandsTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,7 +51,11 @@ import androidx.compose.ui.unit.sp
 import com.assetmanagement.app.AssetApp
 import com.assetmanagement.app.data.ActivityOptions
 import com.assetmanagement.app.data.Income
+import com.assetmanagement.app.data.ExpenseStart
+import com.assetmanagement.app.data.ExpenseValues
 import com.assetmanagement.app.data.PurchaseOptions
+import com.assetmanagement.app.data.occurredAt
+import com.assetmanagement.app.data.payersWith
 import com.assetmanagement.app.data.groupCategories
 import com.assetmanagement.app.data.QuickEntry
 import com.assetmanagement.app.data.errorText
@@ -74,18 +79,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
 
-/** A way to pay: a card, or a cash/bank account paid directly. */
-private data class Payer(val label: String, val method: String, val accountId: String, val cardId: String?)
-
-private fun payers(options: PurchaseOptions): List<Payer> {
-    val cash = options.accounts.filter { it.kind == "asset" && "현금" in it.name }
-        .map { Payer(it.name, "cash", it.id, null) }
-    val cards = options.cards.filter { it.active }.map {
-        Payer(it.name, if (it.kind == "credit") "credit_card" else "debit_card", it.account_id, it.id)
-    }
-    return cash + cards
-}
-
 @Composable
 fun QuickEntryScreen(onClose: () -> Unit, initialTab: Int = 0) {
     var tab by remember { mutableStateOf(initialTab.coerceIn(0, 2)) }
@@ -98,7 +91,7 @@ fun QuickEntryScreen(onClose: () -> Unit, initialTab: Int = 0) {
         when (tab) {
             0 -> {
                 val loader = rememberLoader { AssetApp.instance.api.options() }
-                Loaded(loader) { EntryForm(it, onClose) }
+                Loaded(loader) { NewExpenseForm(it, onClose) }
             }
             1 -> {
                 val loader = rememberLoader { AssetApp.instance.api.income(YearMonth.now(seoul).toString()) }
@@ -115,7 +108,7 @@ fun QuickEntryScreen(onClose: () -> Unit, initialTab: Int = 0) {
 private val seoul: ZoneId = ZoneId.of("Asia/Seoul")
 
 @Composable
-private fun <T> Loaded(loader: com.assetmanagement.app.ui.Loader<T>, content: @Composable (T) -> Unit) {
+internal fun <T> Loaded(loader: com.assetmanagement.app.ui.Loader<T>, content: @Composable (T) -> Unit) {
     when (val state = loader.state) {
         Load.Loading -> Loading()
         is Load.Failed -> ErrorBox(state.message, loader.reload)
@@ -137,6 +130,7 @@ private fun AmountForm(
     saveEnabled: Boolean,
     busy: Boolean,
     onSave: () -> Unit,
+    saveLabel: String = "저장",
     fields: @Composable () -> Unit,
 ) {
     val number = remember { NumberFormat.getNumberInstance(Locale.KOREA) }
@@ -153,19 +147,22 @@ private fun AmountForm(
             error?.let { Text(it, color = Palette.Negative, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
         }
         Keypad { key -> onAmount(if (key == "del") amount.dropLast(1) else (amount + key).trimStart('0').take(11)) }
-        PrimaryButton("저장", modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), enabled = saveEnabled, loading = busy, onClick = onSave)
+        PrimaryButton(saveLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), enabled = saveEnabled, loading = busy, onClick = onSave)
     }
 }
 
 private fun dayLabel(date: LocalDate): String {
     val today = LocalDate.now(seoul)
-    return when (date) { today -> "오늘 "; today.minusDays(1) -> "어제 "; else -> "" } + "${date.monthValue}월 ${date.dayOfMonth}일"
+    return when (date) { today -> "오늘 "; today.minusDays(1) -> "어제 "; else -> "" } +
+        (if (date.year != today.year) "${date.year}년 " else "") + "${date.monthValue}월 ${date.dayOfMonth}일"
 }
 
+/** The last seven days, and [also] (the day an expense being fixed is on) when it is older. */
 @Composable
-private fun DatePick(onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
+private fun DatePick(onPick: (LocalDate) -> Unit, onDismiss: () -> Unit, also: LocalDate? = null) {
     val today = LocalDate.now(seoul)
-    PickDialog("날짜", (0L..6L).map { today.minusDays(it) }.map { it.toString() to "${it.monthValue}월 ${it.dayOfMonth}일" + if (it == today) " (오늘)" else "" },
+    val days = (0L..6L).map { today.minusDays(it) }.let { week -> if (also != null && also !in week && !also.isAfter(today)) week + also else week }
+    PickDialog("날짜", days.map { it.toString() to (if (it.year != today.year) "${it.year}년 " else "") + "${it.monthValue}월 ${it.dayOfMonth}일" + if (it == today) " (오늘)" else "" },
         onPick = { onPick(LocalDate.parse(it)) }, onDismiss = onDismiss)
 }
 
@@ -279,44 +276,76 @@ private fun TextInput(value: String, onChange: (String) -> Unit, placeholder: St
     )
 }
 
+/** The + entry: a new expense, saved and approved at once. */
 @Composable
-private fun EntryForm(options: PurchaseOptions, onDone: () -> Unit) {
-    val ways = remember(options) { payers(options) }
-    var amount by remember { mutableStateOf("") }
-    var merchant by remember { mutableStateOf("") }
-    var categoryId by remember { mutableStateOf<String?>(null) }
-    var payer by remember { mutableStateOf(ways.firstOrNull()) }
-    var date by remember { mutableStateOf(LocalDate.now(seoul)) }
+private fun NewExpenseForm(options: PurchaseOptions, onDone: () -> Unit) {
+    // One id per form: a retry after a lost response saves the same expense once.
+    var requestId by remember { mutableStateOf(UUID.randomUUID().toString()) }
+    ExpenseForm(options, start = null, question = "얼마 썼나요?", onDone = onDone) { v ->
+        try {
+            AssetApp.instance.api.quickEntry(QuickEntry(requestId, v.merchant, v.amount, v.occurredAt, v.payer.method, v.payer.accountId, v.categoryId, v.payer.cardId))
+        } catch (e: com.assetmanagement.app.data.ApiException) {
+            if (e.code == "MANUAL_REQUEST_CONFLICT") requestId = UUID.randomUUID().toString()
+            throw e
+        }
+    }
+}
+
+/**
+ * An expense: amount, category, shop, way to pay and day. Empty for a new expense, or filled from [start] when it fixes
+ * one, keeping its time of day unless the day changes. [onSave] stores it; what it throws shows through [errorFor].
+ */
+@Composable
+fun ExpenseForm(
+    options: PurchaseOptions,
+    start: ExpenseStart?,
+    question: String,
+    onDone: () -> Unit,
+    saveLabel: String = "저장",
+    notice: String? = null,
+    errorFor: (Throwable) -> String = ::errorText,
+    onSave: suspend (ExpenseValues) -> Unit,
+) {
+    val ways = remember(options) { payersWith(options, start?.payer) }
+    val groups = remember(options) { groupCategories(options.categories) }
+    var amount by remember { mutableStateOf(start?.amount?.toString().orEmpty()) }
+    var merchant by remember { mutableStateOf(start?.merchant.orEmpty()) }
+    var categoryId by remember { mutableStateOf(start?.categoryId?.takeIf { id -> options.categories.any { it.id == id } }) }
+    var group by remember { mutableStateOf(groups.firstOrNull { (_, items) -> items.any { it.id == categoryId } }?.first) }
+    var payer by remember { mutableStateOf(start?.payer?.let { p -> ways.firstOrNull { it.same(p) } } ?: ways.firstOrNull()) }
+    var date by remember { mutableStateOf(start?.date ?: LocalDate.now(seoul)) }
     var picking by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    // One id per form: a retry after a lost response saves the same expense once.
-    var requestId by remember { mutableStateOf(UUID.randomUUID().toString()) }
     val scope = rememberCoroutineScope()
-    val groups = remember(options) { groupCategories(options.categories) }
-    var group by remember { mutableStateOf<String?>(null) }
 
     AmountForm(
-        "얼마 썼나요?", amount, { amount = it }, error,
+        question, amount, { amount = it }, error,
         amount.isNotEmpty() && merchant.isNotBlank() && categoryId != null && payer != null, busy,
+        saveLabel = saveLabel,
         onSave = {
-            val way = payer!!
+            // The expense keeps its time of day on its own day; on another day it takes the time now, as a new one does.
+            val time = if (start != null && date == start.date) start.time else LocalTime.now(seoul)
+            val values = ExpenseValues(merchant.trim(), amount.toLong(), occurredAt(date, time), payer!!, categoryId!!)
             busy = true; error = null
             scope.launch {
                 try {
-                    AssetApp.instance.api.quickEntry(
-                        QuickEntry(requestId, merchant.trim(), amount.toLong(), seoulAt(date), way.method, way.accountId, categoryId!!, way.cardId),
-                    )
+                    onSave(values)
                     onDone()
                 } catch (e: Exception) {
-                    error = errorText(e)
-                    if ((e as? com.assetmanagement.app.data.ApiException)?.code == "MANUAL_REQUEST_CONFLICT") requestId = UUID.randomUUID().toString()
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    error = errorFor(e)
                 } finally {
                     busy = false
                 }
             }
         },
     ) {
+        notice?.let {
+            Text(it, color = Palette.Text2, fontSize = 12.5.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                .background(Palette.SurfaceMuted).padding(10.dp))
+            Spacer(Modifier.height(10.dp))
+        }
         // Two steps: the major group first, then one of its categories. A group with a single category picks it at once.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             groups.forEach { (name, items) ->
@@ -345,7 +374,7 @@ private fun EntryForm(options: PurchaseOptions, onDone: () -> Unit) {
     when (picking) {
         "payer" -> PickDialog("결제 수단", ways.mapIndexed { i, p -> i.toString() to p.label },
             onPick = { payer = ways[it.toInt()]; picking = null }, onDismiss = { picking = null })
-        "date" -> DatePick({ date = it; picking = null }, { picking = null })
+        "date" -> DatePick({ date = it; picking = null }, { picking = null }, also = start?.date)
     }
 }
 

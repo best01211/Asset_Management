@@ -52,6 +52,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.assetmanagement.app.AssetApp
 import com.assetmanagement.app.capture.EventQueue
 import com.assetmanagement.app.capture.SyncWorker
+import com.assetmanagement.app.capture.linkedCardIds
 import com.assetmanagement.app.data.CardOption
 import com.assetmanagement.app.ui.AppCard
 import com.assetmanagement.app.ui.ListRow
@@ -208,9 +209,11 @@ fun CaptureSettingsScreen(onBack: () -> Unit) {
     val cardList = (cards.state as? Load.Ok<List<CardOption>>)?.value.orEmpty()
     adding?.let { pkg ->
         val linked = links[pkg].orEmpty()
+        // A card already tracked through any app is left out, so one payment never arrives from two apps.
+        val taken = linkedCardIds(links)
         PickDialog(
             "이 앱으로 결제하는 카드",
-            cardList.filter { card -> linked.none { it.cardId == card.id } }.map { it.id to it.name },
+            cardList.filter { it.id !in taken }.map { it.id to it.name },
             onPick = { id ->
                 save(links + (pkg to linked + CardLink(id)))
                 adding = null
@@ -218,6 +221,8 @@ fun CaptureSettingsScreen(onBack: () -> Unit) {
                 if (linked.isNotEmpty()) editing = pkg to id
             },
             onDismiss = { adding = null },
+            empty = if (cardList.isEmpty()) "등록된 카드가 없어요. 웹에서 먼저 카드를 등록해 주세요."
+            else "모든 카드가 이미 다른 앱과 연결돼 있어요. 옮기려면 그 앱에서 카드를 눌러 연결을 먼저 끊어 주세요.",
         )
     }
     editing?.let { (pkg, cardId) ->

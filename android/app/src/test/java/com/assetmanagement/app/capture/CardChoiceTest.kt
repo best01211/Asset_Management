@@ -47,4 +47,10 @@ class CardChoiceTest {
         assertEquals(failed, withCard(failed, listOf(credit, check), null))
         assertEquals(failed.copy(card_id = "credit-card"), withCard(failed, listOf(credit), null))
     }
+
+    @Test fun aCardLinkedToAnyAppIsTaken() {
+        val links = mapOf("shinhan" to listOf(credit, check), "kb" to emptyList(), "samsung" to listOf(CardLink("pay-card")))
+        assertEquals(setOf("credit-card", "check-card", "pay-card"), linkedCardIds(links))
+        assertEquals(emptySet<String>(), linkedCardIds(emptyMap()))
+    }
 }

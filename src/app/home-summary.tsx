@@ -31,7 +31,7 @@ export function BudgetSummary({ budget, spent, scheduled, href, scheduleNotice }
       <span>{confirmed === null ? '사용률 산정 불가' : `${confirmed.toFixed(1)}% 사용`}</span>
       {confirmed !== null && <div className="home-budget-track" aria-hidden="true"><span style={{ width: `${usedWidth}%` }} /></div>}
     </div>
-    <p className="home-budget-note">월 목표 기준 · 할부는 이번 달 청구분만 반영 · 은행 계좌 잔액은 순자산에서 확인</p>
+    <p className="home-budget-note">월 목표 기준 · 할부는 회차마다 쓴 달에 반영 · 은행 계좌 잔액은 순자산에서 확인</p>
   </section>
 }
 

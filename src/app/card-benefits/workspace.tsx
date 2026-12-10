@@ -27,6 +27,8 @@ import { PerformanceForm, TermsEditor } from './terms-editor'
 import Modal from './modal'
 import MonthlyReport from './monthly-report'
 import MoneyInput from '../money-input'
+import CardImage from '../card-image'
+import GorillaBenefits, { type CardLink, type TermsSeed } from './gorilla-draft'
 
 const tabs = ['혜택 현황', '결제 추천', '월간 보고서', '약관 관리', '연회비·점검'] as const
 type Tab = (typeof tabs)[number]
@@ -110,9 +112,9 @@ type Guide = ReturnType<typeof categoryGuide>
 type Alert = { card: string; tab: string; text: string }
 
 // Each owned card as a tile: where to pay with it, at what rate, and how much room is left this month.
-function Wallet({ cards, guide, name, selectedId, month, current, onSelect, alerts, onAlert }: {
+function Wallet({ cards, guide, name, selectedId, month, current, onSelect, alerts, onAlert, links }: {
   cards: WalletCard[]; guide: Guide; name: (id: string) => string; selectedId?: string; month: string; current: boolean; onSelect: (id: string) => void
-  alerts: Alert[]; onAlert: (alert: Alert) => void
+  alerts: Alert[]; onAlert: (alert: Alert) => void; links: Record<string, CardLink>
 }) {
   const best = new Map(guide.filter((g) => g.best).map((g) => [g.category.id, g.best!.card.id]))
   return (
@@ -142,6 +144,7 @@ function Wallet({ cards, guide, name, selectedId, month, current, onSelect, aler
           return (
             <li key={card.id} className="cb-card" data-selected={card.id === selectedId || undefined} data-inactive={!active || undefined}>
               <div className="cb-card-top">
+                <CardImage src={links[card.id]?.image_url} name={card.name} size="sm" />
                 <button type="button" className="cb-card-name" aria-pressed={card.id === selectedId} onClick={() => onSelect(card.id)}>
                   {card.name}
                 </button>
@@ -200,7 +203,9 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
   const [result, set] = useState<{ month: string; data: BenefitWorkspace }>()
   const [error, fail] = useState('')
   const [refresh, bump] = useState(0)
-  const [dialog, open] = useState<null | { kind: 'terms'; card: string; base: BenefitTerms | null } | { kind: 'performance'; card: string }>(null)
+  const [dialog, open] = useState<null | { kind: 'terms'; card: string; base: BenefitTerms | null; seed?: TermsSeed; seeded?: number } | { kind: 'performance'; card: string }>(null)
+  // Each card's CardGorilla link and image, from the card list (connected mode only).
+  const [links, setLinks] = useState<Record<string, CardLink>>({})
   const [notice, notify] = useState('')
   const [query, setQuery] = useState<{ category: string; amount: string; date: string; installment: boolean; overseas: boolean }>({
     category: '',
@@ -238,6 +243,17 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
       live = false
     }
   }, [demo, month, date, refresh])
+  useEffect(() => {
+    if (demo) return
+    const controller = new AbortController()
+    fetch('/api/payment-cards', { cache: 'no-store', signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: { cards?: { id: string; gorilla_id?: number | null; image_url?: string | null }[] } | null) => {
+        if (body?.cards) setLinks(Object.fromEntries(body.cards.map((c) => [c.id, { gorilla_id: c.gorilla_id ?? null, image_url: c.image_url ?? null }])))
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [demo, refresh])
   useEffect(() => {
     if (!demo) return
     window.addEventListener('storage', reload)
@@ -379,7 +395,7 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
 
           {tab === '혜택 현황' && (
             <div className="cs-grid cb-split">
-              <Wallet cards={view.cards} guide={view.guide} name={name} selectedId={selectedId} month={month} current={month === date.slice(0, 7)}
+              <Wallet cards={view.cards} guide={view.guide} name={name} selectedId={selectedId} month={month} current={month === date.slice(0, 7)} links={links}
                 alerts={alerts.filter((a) => a.tab !== '혜택 현황')} onSelect={(card) => navigate({ card })} onAlert={(a) => navigate({ tab: a.tab, card: a.card })} />
               {selected && (
                 <aside className="iv-panel">
@@ -750,10 +766,25 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
       )}
       {dialog?.kind === 'terms' && data && (
         <Modal title={dialog.base ? '약관 새 버전' : '약관 등록'} close={() => open(null)}>
+          {!demo && dialog.card && (
+            <details className="gb-wrap" open={!dialog.base && !dialog.seed}>
+              <summary>카드고릴라에서 혜택 가져오기</summary>
+              <GorillaBenefits
+                card={data.cards.find((c) => c.id === dialog.card) ?? { id: dialog.card, name: '' }}
+                link={links[dialog.card] ?? null}
+                categories={data.categories}
+                today={date}
+                onApply={(seed) => open({ ...dialog, seed, seeded: (dialog.seeded ?? 0) + 1 })}
+                onLinked={(link) => setLinks((m) => ({ ...m, [dialog.card]: link }))}
+              />
+            </details>
+          )}
           <TermsEditor
+            key={dialog.seeded ?? 0}
             data={data}
             card={dialog.card}
             base={dialog.base}
+            seed={dialog.seed}
             today={date}
             onSave={async (terms) => {
               const version = await saveTerms(demo, terms, date)

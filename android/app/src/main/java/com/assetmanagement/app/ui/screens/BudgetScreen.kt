@@ -78,7 +78,7 @@ fun BudgetScreen(onBack: () -> Unit) {
             if (b.categories.isEmpty()) Note("카테고리가 없어요.")
             b.categories.forEach { c -> CategoryBudget(c) { editing = c } }
         }
-        Note("쓴 돈은 확정 지출 기준이고, 할부는 산 달부터 매달 한 회차(원금과 수수료)씩 반영해요. 카테고리를 누르면 이번 달 예산 금액을 바꿀 수 있어요. 전체 예산과 여러 달 한꺼번에 나누기는 PC 웹에서 할 수 있어요.")
+        Note("쓴 돈은 확정 지출 기준이에요. 할부 원금과 수수료는 각 청구월의 전달에 반영하고, 구매월보다 이른 회차는 구매월에 합산해요. 대분류를 누르면 이번 달 예산 금액을 바꿀 수 있어요. 전체 예산과 여러 달 한꺼번에 나누기는 PC 웹에서 할 수 있어요.")
     }
 
     editing?.let { c ->

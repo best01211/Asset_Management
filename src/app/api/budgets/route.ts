@@ -30,7 +30,9 @@ export async function PUT(request: NextRequest) {
   const input = body as Record<string, unknown> | null
   if (!input || !isBudgetMonth(input.month)) return reply({ error: 'INVALID_INPUT' }, 400)
   const batch = Array.isArray(input.changes)
-  const raw: unknown[] = batch ? input.changes as unknown[] : [input]
+  // Installed Android clients send the ID returned by /api/mobile/budget as category_id.
+  const single = 'group_id' in input ? input : { ...input, group_id: input.category_id }
+  const raw: unknown[] = batch ? input.changes as unknown[] : [single]
   if (!raw.length || raw.length > 512 || !raw.every(isChange)
     || new Set(raw.map((change) => change.group_id?.toLowerCase() ?? null)).size !== raw.length) return reply({ error: 'INVALID_INPUT' }, 400)
   const { supabase, response } = await authorize()

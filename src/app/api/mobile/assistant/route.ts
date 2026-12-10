@@ -44,7 +44,7 @@ async function snapshot(supabase: SupabaseClient, userId: string, date: string):
     budget: b ? {
       month, total: b.total?.amount_minor == null ? null : BigInt(b.total.amount_minor), spent: BigInt(b.spent_minor),
       scheduled: b.scheduled.filter((s) => s.currency === 'KRW').reduce((sum, s) => sum + BigInt(s.remaining_minor), 0n),
-      categories: b.categories.map((x) => ({ id: x.category_id, name: x.name, budget: x.amount_minor == null ? null : BigInt(x.amount_minor), spent: BigInt(x.spent_minor) })),
+      groups: b.groups.map((x) => ({ id: x.group_id, name: x.name, budget: x.amount_minor == null ? null : BigInt(x.amount_minor), spent: BigInt(x.spent_minor) })),
     } : null,
     income: i ? {
       received: received(month), previous: received(addMonths(month, -1)), average: averageIncome(i.records, date).average,

@@ -145,8 +145,8 @@ class Api(private val auth: AuthStore) {
     suspend fun menu(): MenuSummary = get("/api/mobile/menu")
     suspend fun assets(): Assets = get("/api/mobile/assets")
     suspend fun budget(month: String): Budget = get("/api/mobile/budget", mapOf("month" to month))
-    suspend fun saveBudget(month: String, categoryId: String?, amount: Long?, version: Int) = write("PUT", "/api/budgets", buildJsonObject {
-        put("month", month); put("category_id", categoryId); put("amount_minor", amount?.toString()); put("expected_version", version)
+    suspend fun saveBudget(month: String, groupId: String?, amount: Long?, version: Int) = write("PUT", "/api/budgets", buildJsonObject {
+        put("month", month); put("group_id", groupId); put("amount_minor", amount?.toString()); put("expected_version", version)
     })
     suspend fun income(month: String): Income = get("/api/mobile/income", mapOf("month" to month))
     suspend fun recordIncome(

@@ -64,7 +64,7 @@
 
 - `GET /api/mobile/menu`: 전체 메뉴 옆 숫자. `income_minor`(이번 달 받은 수입), `recurring_left`(이번 달 남은 정기 결제 건수), `goals_active`(진행 중 목표 수), `statement_due`(가장 가까운 미납 명세서 납부일).
 - `GET /api/mobile/assets`: `asset_workspace` + 투자 장부로 `netWorth`. 순자산(`net_minor`, 잔액 모르는 계좌가 있으면 null이고 `known_net_minor`와 `unknown`을 함께 준다), 현금·계좌, 투자 평가액과 시세 시각, 부채(카드 대금·대출, 대출은 금리와 다음 상환).
-- `GET /api/mobile/budget?month=YYYY-MM`: `read_budget_workspace` + `analyzeBudget`. 남은 예산·사용률과 카테고리별 쓴 돈·예산·`version`·상태(`over`·`warning`·`normal`·`unknown`·`unset`)·지난달 쓴 돈. 금액 바꾸기는 `PUT /api/budgets`(`month`, `category_id`, `amount_minor`, `expected_version`).
+- `GET /api/mobile/budget?month=YYYY-MM`: `read_budget_workspace` + `analyzeBudget`. 남은 예산·사용률과 대분류별 쓴 돈·예산·`version`·상태(`over`·`warning`·`normal`·`unknown`·`unset`)·지난달 쓴 돈. 응답의 `categories[].id`는 대분류 ID다. 기존 앱은 이를 `category_id`로 보내도 된다. 금액 바꾸기는 `PUT /api/budgets`(`month`, `group_id`, `amount_minor`, `expected_version`).
 - `GET /api/mobile/income?month=YYYY-MM`: `income_workspace`. 받은 수입 합계·건수, 지난달 합계, 정기 수입 상태(`recurringStatus`), 받은 수입 목록, 입력에 쓸 분류·계좌. 웹 수입 화면처럼 투자 장부의 순배당도 수입에 넣는다. 입력은 `POST /api/income` `{ action: 'record' }`.
 - `GET /api/mobile/recurring?month=YYYY-MM`: `read_recurring_month` + `monthTotals`. 원화 예정·결제됨·남은 합계와 회차 목록(상태, D-day).
 - `GET /api/mobile/investments`: `read_investment_workspace` + `replay`·`holdings`. 평가액·원금·손익·수익률, 종목별 평가액·수익률, 올해 배당, 마지막 시세 시각. 시세 새로 받기는 `POST /api/investments/workspace` `{ action: 'refresh' }`.
@@ -341,7 +341,7 @@ merchant,amount_minor,occurred_at,payment_method,payment_account_id,category_id
 
 ### 월별 예산과 CSV 내보내기
 
-- `GET /api/budgets?month=YYYY-MM`는 전체 예산과 카테고리별 예산·확정 순지출을 반환한다. `PUT /api/budgets`는 `month`, `category_id`(전체 예산은 `null`), `amount_minor`(해제 시 `null`), `expected_version`을 받는다. 존재하지 않는 예산의 초기 버전은 0이다. 해제 후에도 서버 버전을 유지한다.
+- `GET /api/budgets?month=YYYY-MM`는 전체 예산과 대분류별 예산·확정 순지출을 반환한다. `PUT /api/budgets`는 `month`, `group_id`(전체 예산은 `null`), `amount_minor`(해제 시 `null`), `expected_version`을 받는다. 존재하지 않는 예산의 초기 버전은 0이다. 해제 후에도 서버 버전을 유지한다.
 - `GET /api/ledger-export?month=YYYY-MM&kind=transactions|entries`는 인증된 사용자의 월별 확정 거래 또는 분개 CSV를 내려준다. 월 구분은 한국 시간이며 CSV의 시각 값은 UTC다. 초기 잔액과 비지출 금융 기록도 내보내기에 포함한다.
 - `GET /api/finance-settings`는 현재 사용자의 원화 결제 계좌와 비용 카테고리를 반환한다. `POST`는 `type`(`account` 또는 `category`)과 `name`을 받으며, 계좌에는 `kind`(`asset` 또는 `liability`)가 필요하다.
 - `GET /api/category-rules`는 개인 가맹점 규칙과 카테고리 목록을 반환한다. `POST`의 `action: "save"`는 `merchant`, `category_id`를 받고, `category_id: null`로 해제한다. `action: "match"`는 가맹점의 대소문자와 앞뒤 공백을 정규화해 정확히 일치하는 카테고리를 제안한다. 이미 선택한 분류와 기존 거래는 변경하지 않는다.

@@ -28,6 +28,12 @@ import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,6 +61,9 @@ import com.assetmanagement.app.data.ExpenseStart
 import com.assetmanagement.app.data.ExpenseValues
 import com.assetmanagement.app.data.PurchaseOptions
 import com.assetmanagement.app.data.occurredAt
+import com.assetmanagement.app.data.calendarDay
+import com.assetmanagement.app.data.calendarMillis
+import com.assetmanagement.app.data.pickableDay
 import com.assetmanagement.app.data.payersWith
 import com.assetmanagement.app.data.groupCategories
 import com.assetmanagement.app.data.QuickEntry
@@ -157,13 +166,52 @@ private fun dayLabel(date: LocalDate): String {
         (if (date.year != today.year) "${date.year}년 " else "") + "${date.monthValue}월 ${date.dayOfMonth}일"
 }
 
-/** The last seven days, and [also] (the day an expense being fixed is on) when it is older. */
+/**
+ * A month calendar opened on [current]. Any day up to today in Seoul can be picked, so an expense being fixed can stay
+ * on its own day however old it is; later days are greyed out.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DatePick(onPick: (LocalDate) -> Unit, onDismiss: () -> Unit, also: LocalDate? = null) {
-    val today = LocalDate.now(seoul)
-    val days = (0L..6L).map { today.minusDays(it) }.let { week -> if (also != null && also !in week && !also.isAfter(today)) week + also else week }
-    PickDialog("날짜", days.map { it.toString() to (if (it.year != today.year) "${it.year}년 " else "") + "${it.monthValue}월 ${it.dayOfMonth}일" + if (it == today) " (오늘)" else "" },
-        onPick = { onPick(LocalDate.parse(it)) }, onDismiss = onDismiss)
+private fun DatePick(current: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
+    val today = remember { LocalDate.now(seoul) }
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = calendarMillis(current.coerceAtMost(today)),
+        yearRange = 2000..today.year,
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = pickableDay(utcTimeMillis, today)
+            override fun isSelectableYear(year: Int) = year <= today.year
+        },
+    )
+    val colors = DatePickerDefaults.colors(
+        containerColor = Palette.Surface,
+        selectedDayContainerColor = Palette.Brand,
+        todayDateBorderColor = Palette.Brand,
+        todayContentColor = Palette.Brand,
+        selectedYearContainerColor = Palette.Brand,
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = { state.selectedDateMillis?.let { onPick(calendarDay(it)) } }, enabled = state.selectedDateMillis != null) {
+                Text("확인", color = Palette.Brand, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("닫기", color = Palette.Text2) } },
+        colors = colors,
+    ) {
+        DatePicker(
+            state,
+            colors = colors,
+            showModeToggle = false,
+            title = { Text("날짜", color = Palette.Text2, fontSize = 13.sp, modifier = Modifier.padding(start = 24.dp, top = 16.dp)) },
+            headline = {
+                Text(
+                    state.selectedDateMillis?.let { dayLabel(calendarDay(it)) } ?: "날짜를 골라 주세요",
+                    fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 24.dp, bottom = 8.dp),
+                )
+            },
+        )
+    }
 }
 
 @Composable
@@ -205,7 +253,7 @@ private fun IncomeForm(data: Income, onDone: () -> Unit) {
     when (picking) {
         "category" -> PickDialog("수입 분류", data.categories.map { it.id to it.name }, onPick = { categoryId = it; picking = null }, onDismiss = { picking = null })
         "account" -> PickDialog("입금 계좌", data.accounts.map { it.id to it.name }, onPick = { accountId = it; picking = null }, onDismiss = { picking = null })
-        "date" -> DatePick({ date = it; picking = null }, { picking = null })
+        "date" -> DatePick(date, { date = it; picking = null }, { picking = null })
     }
 }
 
@@ -255,7 +303,7 @@ private fun TransferForm(data: ActivityOptions, onDone: () -> Unit) {
         "to" -> PickDialog("받은 계좌", accounts.map { it.id to it.name }, onPick = { to = it; picking = null }, onDismiss = { picking = null })
         "fee" -> PickDialog("수수료 분류", data.categories.map { it.id to (it.group?.let { g -> "$g · " }.orEmpty() + it.name) },
             onPick = { feeCategory = it; picking = null }, onDismiss = { picking = null })
-        "date" -> DatePick({ date = it; picking = null }, { picking = null })
+        "date" -> DatePick(date, { date = it; picking = null }, { picking = null })
     }
 }
 
@@ -374,7 +422,7 @@ fun ExpenseForm(
     when (picking) {
         "payer" -> PickDialog("결제 수단", ways.mapIndexed { i, p -> i.toString() to p.label },
             onPick = { payer = ways[it.toInt()]; picking = null }, onDismiss = { picking = null })
-        "date" -> DatePick({ date = it; picking = null }, { picking = null }, also = start?.date)
+        "date" -> DatePick(date, { date = it; picking = null }, { picking = null })
     }
 }
 

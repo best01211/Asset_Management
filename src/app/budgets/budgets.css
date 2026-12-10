@@ -50,6 +50,13 @@
 .budget-section { min-width: 0; }
 .budget-section + .budget-section { margin-top: 24px; border-top: 1px solid var(--border); padding-top: 18px; }
 .budget-section > h2 { margin-bottom: 12px; }
+/* The list and its risks sit on the left and the chosen group's detail on the right, so the tab fits one screen. */
+.budget-overview-board { display: grid; grid-template-columns: minmax(0, 1.56fr) minmax(0, 1fr); grid-template-areas: 'list detail' 'risk detail';
+  grid-template-rows: auto 1fr; gap: 0 22px; align-items: start; }
+.budget-overview-board > .budget-board-list { grid-area: list; }
+.budget-overview-board > .budget-detail-slot { grid-area: detail; }
+.budget-overview-board > .budget-risk-section { grid-area: risk; margin-top: 16px; border-top: 1px solid var(--border); padding-top: 14px; }
+.budget-overview-board .budget-risk-section .budget-risk-list { max-height: 120px; }
 .budget-category-grid { display: grid; grid-template-columns: minmax(0, 1.56fr) minmax(0, 1fr); gap: 22px; align-items: start; }
 .budget-analysis-grid { display: grid; grid-template-columns: minmax(0, 1.56fr) minmax(0, 1fr); align-items: start; gap: 24px; }
 .budget-analysis-notes { min-width: 0; border-inline-start: 1px solid var(--border); padding-inline-start: 24px; }
@@ -61,7 +68,7 @@
 .budget-category-list { min-width: 0; }
 .budget-category-search { margin-bottom: 8px; }
 .budget-category-search input { width: min(280px, 100%); }
-.budget-category-list ul { list-style: none; margin: 0; padding: 2px; max-height: clamp(210px, calc(100dvh - 520px), 330px); overflow: auto; }
+.budget-category-list ul { list-style: none; margin: 0; padding: 2px; max-height: clamp(170px, calc(100dvh - 645px), 330px); overflow: auto; }
 .budget-category-list li { border-bottom: 1px solid var(--border); }
 .budget-category-list li > button { display: grid; justify-content: stretch; width: 100%; gap: 5px; text-align: start; padding: 9px 12px; border: 0; border-radius: 8px;
   background: transparent; color: var(--text-primary); font-weight: 400; white-space: normal; }
@@ -88,9 +95,18 @@
 .budget-detail-close { display: none; }
 .budget-category-detail { border: 1px solid var(--border); background: var(--surface); border-radius: 12px; padding: 22px; }
 .budget-category-detail h3 { font-size: 20px; margin-bottom: 6px; }
-.budget-detail-numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
+.budget-detail-numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; margin: 14px 0; }
 .budget-detail-numbers dt, .budget-comparison-totals dt { color: var(--text-secondary); font-size: 13px; }
 .budget-detail-numbers dd, .budget-comparison-totals dd { margin: 3px 0 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.budget-parts { border-top: 1px solid var(--border); padding-top: 12px; }
+.budget-parts h4 { margin: 0 0 6px; font-size: 13px; color: var(--text-secondary); font-weight: 600; }
+.budget-parts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; max-height: 150px; overflow: auto; }
+.budget-parts > .budget-note { margin-top: 6px; }
+.budget-parts li { display: grid; grid-template-columns: minmax(84px, 7.5em) minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 13px; }
+.budget-parts li a { color: var(--text-primary); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.budget-parts li a:hover { color: var(--brand-hover); text-decoration: underline; }
+.budget-part-track { height: 6px; border-radius: 99px; background: var(--surface-muted); overflow: hidden; }
+.budget-part-track span { display: block; height: 100%; border-radius: inherit; background: var(--brand-primary); }
 .budget-link { display: inline-block; border: 0; background: transparent; color: var(--brand-hover); padding: 0; font-size: 13px; font-weight: 600; text-decoration: none; }
 .budget-link:hover { text-decoration: underline; }
 .budget-category-detail > .budget-link { margin-top: 8px; }
@@ -154,6 +170,7 @@
 }
 @media (max-width: 900px) {
   .budget-category-grid, .budget-analysis-grid { grid-template-columns: minmax(0, 1fr); }
+  .budget-overview-board { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'list' 'risk'; }
   .budget-analysis-notes { border-inline-start: 0; padding: 16px 0 0; border-top: 1px solid var(--border); }
   .budget-detail-slot { display: none; }
   .budget-detail-slot[data-open=true] { display: block; position: fixed; z-index: 15; inset: auto 12px calc(max(24px, env(safe-area-inset-bottom)) + 66px);

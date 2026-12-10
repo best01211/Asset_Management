@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { budgetPercent, budgetWon, differenceRate } from '@/lib/monthly-budget'
-import type { BudgetAnalysis, BudgetCategory, BudgetWorkspaceData } from '@/lib/monthly-budget'
+import type { BudgetAnalysis, BudgetGroup, BudgetWorkspaceData } from '@/lib/monthly-budget'
 import { formatMinor } from '@/lib/transaction-history'
 
 export const statusNames = { over: '초과', warning: '주의', normal: '정상', unknown: '예측 불가', unset: '미설정' } as const
@@ -82,7 +82,7 @@ export function BudgetForecastBasis({ data, analysis }: { data: BudgetWorkspaceD
 
 export function BudgetRisk({ data, analysis, choose }: { data: BudgetWorkspaceData; analysis: BudgetAnalysis; choose: (id: string) => void }) {
   const { pending, scheduled } = data
-  const risk = analysis.categories.filter((item) => item.status === 'over' || item.status === 'warning')
+  const risk = analysis.groups.filter((item) => item.status === 'over' || item.status === 'warning')
   return <section className="budget-section budget-risk-section" aria-labelledby="budget-risks">
     <h2 id="budget-risks">예산 위험과 예정 지출</h2>
     <div className="budget-two-columns">
@@ -93,13 +93,13 @@ export function BudgetRisk({ data, analysis, choose }: { data: BudgetWorkspaceDa
         <p className="budget-note">승인 후 예산과 정기 결제 연결 상태에 반영됩니다.</p>
         <Link className="budget-link" href={'/transactions?' + new URLSearchParams({ tab: 'review', month: data.month })}>거래 검토 보기</Link>
       </div>
-      <div className="budget-subsection"><h3>주의·초과 카테고리</h3>
-        {risk.length ? <ul className="budget-risk-list">{risk.map((item) => <li key={item.category_id}>
-          <button type="button" onClick={() => choose(item.category_id)}><strong>{item.name}</strong><span className="budget-status" data-tone={item.status}>{statusNames[item.status]}</span></button>
+      <div className="budget-subsection"><h3>주의·초과 대분류</h3>
+        {risk.length ? <ul className="budget-risk-list">{risk.map((item) => <li key={item.id}>
+          <button type="button" onClick={() => choose(item.id)}><strong>{item.name}</strong><span className="budget-status" data-tone={item.status}>{statusNames[item.status]}</span></button>
           <span>확정 {budgetWon(item.actual)} · 예상 {item.projected === null ? '—' : budgetWon(item.projected)}</span>
           {item.limit !== null && item.actual > item.limit ? <small>확정 초과 {budgetWon(item.actual - item.limit)}</small>
             : item.limit !== null && item.projected !== null && item.projected > item.limit && <small>예상 초과 {budgetWon(item.projected - item.limit)}</small>}
-        </li>)}</ul> : <p className="budget-note">현재 확인된 주의·초과 카테고리가 없습니다.</p>}
+        </li>)}</ul> : <p className="budget-note">현재 확인된 주의·초과 대분류가 없습니다.</p>}
       </div>
     </div>
     <details className="budget-disclosure"><summary>미결제 정기 결제 <span>{scheduled.length}회차</span></summary>
@@ -111,13 +111,13 @@ export function BudgetRisk({ data, analysis, choose }: { data: BudgetWorkspaceDa
   </section>
 }
 
-export function categoryComparison(item: BudgetCategory) {
+export function groupComparison(item: BudgetGroup) {
   return comparisonText(item.comparing, item.previous)
 }
 
 export function BudgetComparison({ data, analysis }: { data: BudgetWorkspaceData; analysis: BudgetAnalysis }) {
   const [order, setOrder] = useState<'up' | 'down'>('up')
-  const compared = analysis.categories.flatMap((item) => item.previous !== null ? [{ item, diff: item.comparing - item.previous }] : [])
+  const compared = analysis.groups.flatMap((item) => item.previous !== null ? [{ item, diff: item.comparing - item.previous }] : [])
   const sorted = [...compared].sort((a, b) => a.diff === b.diff ? 0 : (a.diff > b.diff) === (order === 'up') ? -1 : 1)
   const changed = compared.filter(({ diff, item }) => diff !== 0n || item.comparing !== 0n)
   const top = [...changed].sort((a, b) => {
@@ -132,12 +132,12 @@ export function BudgetComparison({ data, analysis }: { data: BudgetWorkspaceData
       <dl className="budget-comparison-totals"><div><dt>조회 기간 지출</dt><dd>{budgetWon(analysis.comparisonTotal)}</dd></div>
         <div><dt>지난 비교 기간 지출</dt><dd>{budgetWon(analysis.previous)}</dd></div>
         <div><dt>증감</dt><dd>{comparisonText(analysis.comparisonTotal, analysis.previous)}</dd></div></dl>
-      {top.length > 0 && <ul className="budget-risk-list">{top.map(({ item, diff }) => <li key={item.category_id}><strong>{item.name}</strong><span>{signedAmount(diff)}</span></li>)}</ul>}
+      {top.length > 0 && <ul className="budget-risk-list">{top.map(({ item, diff }) => <li key={item.id}><strong>{item.name}</strong><span>{signedAmount(diff)}</span></li>)}</ul>}
       <details className="budget-disclosure"><summary>전체 비교 보기</summary>
         <label>정렬<select value={order} onChange={(event) => setOrder(event.target.value === 'up' ? 'up' : 'down')}><option value="up">증가액순</option><option value="down">감소액순</option></select></label>
-        {sorted.length ? <div className="table-scroll"><table><thead><tr><th scope="col">카테고리</th><th scope="col">조회 기간</th><th scope="col">지난 기간</th><th scope="col">증감</th></tr></thead>
-          <tbody>{sorted.map(({ item }) => <tr key={item.category_id}><th scope="row">{item.name}</th><td>{budgetWon(item.comparing)}</td><td>{budgetWon(item.previous!)}</td><td>{categoryComparison(item)}</td></tr>)}</tbody>
-        </table></div> : <p className="budget-note">기간 간 지출이 바뀐 카테고리가 없습니다.</p>}
+        {sorted.length ? <div className="table-scroll"><table><thead><tr><th scope="col">대분류</th><th scope="col">조회 기간</th><th scope="col">지난 기간</th><th scope="col">증감</th></tr></thead>
+          <tbody>{sorted.map(({ item }) => <tr key={item.id}><th scope="row">{item.name}</th><td>{budgetWon(item.comparing)}</td><td>{budgetWon(item.previous!)}</td><td>{groupComparison(item)}</td></tr>)}</tbody>
+        </table></div> : <p className="budget-note">기간 간 지출이 바뀐 대분류가 없습니다.</p>}
       </details>
     </>}
   </section>
@@ -145,8 +145,8 @@ export function BudgetComparison({ data, analysis }: { data: BudgetWorkspaceData
 
 export function BudgetInsights({ data, analysis }: { data: BudgetWorkspaceData; analysis: BudgetAnalysis }) {
   const insights: { text: string; category?: string }[] = []
-  const largest = analysis.categories.filter((item) => item.actual > 0n).sort((a, b) => a.actual === b.actual ? 0 : a.actual > b.actual ? -1 : 1)[0]
-  const changed = analysis.categories.find((item) => item.previous !== null && item.comparing > item.previous && item !== largest)
+  const largest = analysis.groups.filter((item) => item.actual > 0n).sort((a, b) => a.actual === b.actual ? 0 : a.actual > b.actual ? -1 : 1)[0]
+  const changed = analysis.groups.find((item) => item.previous !== null && item.comparing > item.previous && item !== largest)
   if (largest && analysis.spent > 0n && largest.actual <= analysis.spent) insights.push({ category: largest.name,
     text: `${largest.name} 지출이 확정 순지출의 ${budgetPercent(largest.actual * 1000n / analysis.spent)}를 차지합니다. 집중된 거래를 확인해 보세요.` })
   if (changed && changed.previous !== null) insights.push({ category: changed.name,

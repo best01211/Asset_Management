@@ -5,16 +5,17 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { analyzeBudget, budgetPercent, budgetWon, isBudgetMonth } from '@/lib/monthly-budget'
-import type { BudgetAnalysis, BudgetCategory, BudgetWorkspaceData } from '@/lib/monthly-budget'
+import type { BudgetAnalysis, BudgetGroup, BudgetWorkspaceData } from '@/lib/monthly-budget'
 import { changeMonth } from '@/lib/recurring-payments'
 import { canLeaveDraft } from '../transactions/draft'
-import { BudgetChart, BudgetComparison, BudgetForecastBasis, BudgetInsights, BudgetRisk, categoryComparison, statusNames } from './analytics'
-import { BudgetSettings, CategoryEditor } from './editors'
+import { BudgetChart, BudgetComparison, BudgetForecastBasis, BudgetInsights, BudgetRisk, groupComparison, statusNames } from './analytics'
+import { BudgetSettings, GroupEditor } from './editors'
 import type { SaveBudget } from './editors'
+import { demoBudgetWorkspace, saveDemoBudgets } from './demo-data'
 
 const amount = (value: bigint | null) => value === null ? '—' : budgetWon(value)
 const balance = (value: bigint | null) => value === null ? '—' : value < 0n ? '초과 ' + budgetWon(-value) : budgetWon(value)
-const byMonth = (month: string) => '/budgets?' + new URLSearchParams({ month })
+const monthLink = (demo: boolean) => (month: string) => '/budgets?' + new URLSearchParams(demo ? { month, mode: 'demo' } : { month })
 const budgetTabs = [
   { id: 'overview', label: '예산 현황' },
   { id: 'analysis', label: '소비 분석' },
@@ -42,40 +43,46 @@ function BudgetSummary({ analysis }: { analysis: BudgetAnalysis }) {
   </section>
 }
 
-function CategoryRows({ categories, selected, choose }: { categories: BudgetCategory[]; selected?: string; choose: (id: string) => void }) {
-  const [search, setSearch] = useState('')
-  const rows = categories.filter((item) => item.name.toLocaleLowerCase('ko').includes(search.trim().toLocaleLowerCase('ko')))
+function GroupRows({ groups, selected, choose }: { groups: BudgetGroup[]; selected?: string; choose: (id: string) => void }) {
   return <div className="budget-category-list">
-    {categories.length > 0 && <label className="budget-category-search">카테고리 찾기<input type="search" placeholder="카테고리명" value={search} onChange={(event) => setSearch(event.target.value)} /></label>}
-    {rows.length ? <ul>{rows.map((item) => {
+    {groups.length ? <ul>{groups.map((item) => {
       const progress = item.usage === null ? item.status === 'over' ? 1000 : 0 : Number(item.usage < 0n ? 0n : item.usage > 1000n ? 1000n : item.usage)
-      return <li key={item.category_id}><button type="button" aria-pressed={item.category_id === selected} onClick={() => choose(item.category_id)}>
+      return <li key={item.id}><button type="button" aria-pressed={item.id === selected} onClick={() => choose(item.id)}>
         <span className="budget-row-title"><strong>{item.name}</strong><span className="budget-status" data-tone={item.status}>{statusNames[item.status]}</span></span>
         <span className="budget-row-values"><span>예산 <strong>{amount(item.limit)}</strong></span><span>확정 <strong>{amount(item.actual)}</strong></span>
           <span>{item.balance !== null && item.balance < 0n ? '초과' : '잔여'} <strong>{amount(item.balance === null ? null : item.balance < 0n ? -item.balance : item.balance)}</strong></span></span>
         <span className="budget-row-progress"><progress aria-label={`${item.name} 예산 사용률`} value={progress} max="1000" data-tone={item.status} />
           <span>{item.usage === null ? '—' : budgetPercent(item.usage)}</span></span>
       </button></li>
-    })}</ul> : <p className="budget-empty">{categories.length ? '검색 조건에 맞는 카테고리가 없습니다.' : '원화 지출 카테고리가 없습니다.'}</p>}
+    })}</ul> : <p className="budget-empty">원화 지출 대분류가 없습니다.</p>}
   </div>
 }
 
-function CategoryDetail({ item, month, active, closed, editing, setEditing, save }: {
-  item: BudgetCategory; month: string; active: boolean; closed: boolean; editing: boolean; setEditing: (value: boolean) => void; save: SaveBudget
+function GroupDetail({ item, month, demo, active, closed, editing, setEditing, save }: {
+  item: BudgetGroup; month: string; demo: boolean; active: boolean; closed: boolean; editing: boolean; setEditing: (value: boolean) => void; save: SaveBudget
 }) {
+  const largest = item.parts.reduce((max, part) => part.actual > max ? part.actual : max, 0n)
+  const spent = item.parts.filter((part) => part.actual !== 0n)
   return <section className="budget-category-detail" aria-labelledby="budget-category-title">
     <div className="budget-section-heading"><div><h3 id="budget-category-title">{item.name}</h3><span className="budget-status" data-tone={item.status}>{statusNames[item.status]}</span></div>
       {!editing && <button type="button" className="outline" onClick={() => setEditing(true)}>예산 수정</button>}</div>
     <dl className="budget-detail-numbers"><div><dt>목표 예산</dt><dd>{amount(item.limit)}</dd></div><div><dt>확정 지출</dt><dd>{amount(item.actual)}</dd></div>
       <div><dt>남은 예산</dt><dd>{balance(item.balance)}</dd></div><div><dt>사용률</dt><dd>{item.usage === null ? '—' : budgetPercent(item.usage)}</dd></div>
       <div><dt>{closed ? '월말 확정 지출' : '월말 예상 지출'}</dt><dd>{closed ? amount(item.actual) : item.projected === null ? '예측 불가' : amount(item.projected)}</dd></div>
-      <div><dt>{active ? '지난달 동기간 대비' : '직전 월 대비'}</dt><dd>{categoryComparison(item)}</dd></div></dl>
-    {editing && <CategoryEditor category={item} save={save} close={() => setEditing(false)} />}
-    <Link className="budget-link" href={'/transactions?' + new URLSearchParams({ mode: 'connected', month, category: item.category_id })}>관련 거래 보기</Link>
+      <div><dt>{active ? '지난달 동기간 대비' : '직전 월 대비'}</dt><dd>{groupComparison(item)}</dd></div></dl>
+    {editing ? <GroupEditor group={item} save={save} close={() => setEditing(false)} />
+      : <div className="budget-parts"><h4>소분류별 지출</h4>
+        {spent.length ? <ul>{spent.map((part) => <li key={part.category_id}>
+          <Link href={'/transactions?' + new URLSearchParams({ mode: demo ? 'demo' : 'connected', month, category: part.category_id })}>{part.name}</Link>
+          <span className="budget-part-track" aria-hidden="true"><span style={{ width: `${largest > 0n && part.actual > 0n ? Number(part.actual * 1000n / largest) / 10 : 0}%` }} /></span>
+          <strong>{budgetWon(part.actual)}</strong></li>)}</ul> : <p className="budget-note">이번 달 지출이 없습니다.</p>}
+        {spent.length < item.parts.length && <p className="budget-note">지출 없는 소분류 {item.parts.length - spent.length}개</p>}
+      </div>}
   </section>
 }
 
-export default function BudgetWorkspace({ month }: { month: string }) {
+export default function BudgetWorkspace({ month, demo = false }: { month: string; demo?: boolean }) {
+  const byMonth = monthLink(demo)
   const router = useRouter()
   const detail = useRef<HTMLDivElement>(null)
   const tabButtons = useRef<Partial<Record<BudgetTab, HTMLButtonElement | null>>>({})
@@ -90,6 +97,11 @@ export default function BudgetWorkspace({ month }: { month: string }) {
   const [tab, setTab] = useState<BudgetTab>('overview')
 
   useEffect(() => {
+    if (demo) {
+      // The demo reads its saved sample data after mounting, so the first render matches the server's.
+      const timer = window.setTimeout(() => { setData(demoBudgetWorkspace(month)); setError('') })
+      return () => window.clearTimeout(timer)
+    }
     const controller = new AbortController()
     fetch('/api/budgets?' + new URLSearchParams({ month }), { signal: controller.signal, cache: 'no-store' })
       .then(async (response) => {
@@ -100,19 +112,25 @@ export default function BudgetWorkspace({ month }: { month: string }) {
         if (!controller.signal.aborted) { setData(result); setError('') }
       }).catch((failure: Error) => { if (!controller.signal.aborted) setError(failure.message) })
     return () => controller.abort()
-  }, [month, revision])
+  }, [demo, month, revision])
 
   const save: SaveBudget = async (changes) => {
+    if (demo) {
+      saveDemoBudgets(changes)
+      setNotice('예산을 저장했습니다.')
+      setRevision((value) => value + 1)
+      return null
+    }
     try {
       const response = await fetch('/api/budgets', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ month, changes }) })
       if (response.status === 409) return '다른 곳에서 예산이 변경되었습니다. 입력을 확인한 뒤 화면을 다시 불러와 주세요.'
       if (response.status === 400) return '예산 금액을 확인해 주세요.'
       if (!response.ok) return '예산을 저장하지 못했습니다.'
-      const totalChange = changes.find((change) => change.category_id === null)
+      const totalChange = changes.find((change) => change.group_id === null)
       setData((current) => current && ({ ...current, total: totalChange
         ? { amount_minor: totalChange.amount_minor, version: totalChange.expected_version + 1 } : current.total,
-        categories: current.categories.map((item) => {
-          const updated = changes.find((change) => change.category_id === item.category_id)
+        groups: current.groups.map((item) => {
+          const updated = changes.find((change) => change.group_id === item.group_id)
           return updated ? { ...item, amount_minor: updated.amount_minor, version: updated.expected_version + 1 } : item
         }),
       }))
@@ -123,7 +141,7 @@ export default function BudgetWorkspace({ month }: { month: string }) {
   }
 
   const analysis = data ? analyzeBudget(data) : null
-  const selected = analysis?.categories.find((item) => item.category_id === selection) ?? analysis?.categories[0]
+  const selected = analysis?.groups.find((item) => item.id === selection) ?? analysis?.groups[0]
 
   function activateTab(next: BudgetTab) {
     if (next === tab) return
@@ -152,8 +170,8 @@ export default function BudgetWorkspace({ month }: { month: string }) {
   }
 
   function choose(id: string) {
-    if (selected?.category_id !== id && !canLeaveDraft()) return
-    if (selected?.category_id !== id) setEditing(false)
+    if (selected?.id !== id && !canLeaveDraft()) return
+    if (selected?.id !== id) setEditing(false)
     setSelection(id)
     setMobileDetail(true)
     if (window.innerWidth > 900) requestAnimationFrame(() => {
@@ -165,20 +183,19 @@ export default function BudgetWorkspace({ month }: { month: string }) {
   const earlier = month > '1900-01' ? changeMonth(month, -1) : null
   const later = month < '9998-12' ? changeMonth(month, 1) : null
   const panels = data && analysis ? {
-    overview: <>
-      <section className="budget-section" aria-labelledby="budget-categories"><h2 id="budget-categories">카테고리별 예산</h2>
-        <div className="budget-category-grid"><CategoryRows categories={analysis.categories} selected={selected?.category_id} choose={choose} />
+    overview: <div className="budget-overview-board">
+      <section className="budget-section budget-board-list" aria-labelledby="budget-categories"><h2 id="budget-categories">대분류 예산</h2>
+        <GroupRows groups={analysis.groups} selected={selected?.id} choose={choose} />
+      </section>
           {selected && <div className="budget-detail-slot" data-open={mobileDetail && !settings} ref={detail}>
             <button type="button" className="outline budget-detail-close" onClick={() => {
               if (canLeaveDraft()) { setEditing(false); setMobileDetail(false) }
             }}>상세 닫기</button>
-            <CategoryDetail key={selected.category_id} item={selected} month={month} active={analysis.active} closed={analysis.closed}
+            <GroupDetail key={selected.id} item={selected} month={month} demo={demo} active={analysis.active} closed={analysis.closed}
               editing={editing} setEditing={setEditing} save={save} />
           </div>}
-        </div>
-      </section>
       <BudgetRisk data={data} analysis={analysis} choose={choose} />
-    </>,
+    </div>,
     analysis: <div className="budget-analysis-grid">
       <section className="budget-section" aria-labelledby="budget-chart-title"><h2 id="budget-chart-title">소비 추이</h2><BudgetChart chart={analysis.chart} /></section>
       <div className="budget-analysis-notes"><BudgetForecastBasis data={data} analysis={analysis} /><BudgetInsights data={data} analysis={analysis} /></div>

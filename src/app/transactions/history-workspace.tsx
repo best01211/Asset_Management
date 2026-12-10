@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { amountWithin, defaultRange, formatMinor, recentRange, kindLabels, transactionType, validRange } from '@/lib/transaction-history'
 import type { Annotation, HistoryData, HistoryRow, Option } from '@/lib/transaction-history'
-import { postedIncomes, postedTransfers, readDemoFinance } from '@/lib/local-finance'
+import { demoTargets, postedIncomes, postedTransfers, readDemoFinance } from '@/lib/local-finance'
 import { demoIncomeCategories, seoulDay } from '@/lib/income'
 import { canLeaveDraft } from './draft'
 import HistoryDetail from './history-detail'
@@ -36,8 +36,12 @@ function demoHistory(from: string, to: string): HistoryData {
   const spent = monthly.reduce((sum, item) => sum + BigInt(item.amount), 0n).toString()
   const incomes = postedIncomes(data)
   const earned = incomes.filter((item) => seoulDay(item.received_at).startsWith(month)).reduce((sum, item) => sum + BigInt(item.amount_minor), 0n)
+  const targets = data.targets ?? demoTargets()
+  const fallback = targets.find((target) => target.isDefault) ?? targets[0]
   const purchases: HistoryRow[] = confirmed.filter((item) => item.date >= from && item.date <= to).map((item) => ({
-    id: item.id, name: item.merchant, date: item.date, amount: String(item.amount), currency: 'KRW',
+    id: item.id, name: data.displayNames?.[item.id] ?? item.merchant, postedName: data.displayNames?.[item.id] ? item.merchant : undefined,
+    target: (({ id, name }) => ({ id, name }))(targets.find((target) => target.id === item.targetId) ?? fallback), targetEditable: true,
+    date: item.date, amount: String(item.amount), currency: 'KRW',
     kind: 'purchase_cash', categories: data.categories.filter((category) => category.id === item.categoryId),
     accounts: data.accounts.filter((account) => account.id === item.accountId), source: '샘플 거래',
     annotation: data.annotations?.[item.id],
@@ -55,6 +59,7 @@ function demoHistory(from: string, to: string): HistoryData {
   }))
   return {
     annotations: true,
+    targets: targets.map((target) => ({ id: target.id, name: target.name, isDefault: Boolean(target.isDefault) })),
     summary: { month, count: monthly.length + incomes.filter((item) => seoulDay(item.received_at).startsWith(month)).length
       + postedTransfers(data).filter((item) => item.date.startsWith(month)).length,
       expense: spent, income: earned.toString(), net: spent },
@@ -77,8 +82,8 @@ function TransactionTags({ tags }: { tags?: string[] }) {
   </ul>
 }
 
-export default function HistoryWorkspace({ demo, range, category: initialCategory, initialType, tabs }: {
-  demo: boolean; range: { from: string; to: string }; category: string; initialType?: string; tabs?: ReactNode
+export default function HistoryWorkspace({ demo, range, category: initialCategory, target: initialTarget = '', initialType, tabs }: {
+  demo: boolean; range: { from: string; to: string }; category: string; target?: string; initialType?: string; tabs?: ReactNode
 }) {
   const [result, setResult] = useState<HistoryData | null>(null)
   const [period, setPeriod] = useState(range)
@@ -89,6 +94,7 @@ export default function HistoryWorkspace({ demo, range, category: initialCategor
   const [type, setType] = useState(initialType||'')
   const [category, setCategory] = useState(initialCategory)
   const [account, setAccount] = useState('')
+  const [target, setTarget] = useState(initialTarget)
   const [amounts, setAmounts] = useState({ min: '', max: '' })
   const [sort, setSort] = useState<keyof typeof sorts>('newest')
   const [checked, setChecked] = useState<string[]>([])
@@ -125,11 +131,12 @@ export default function HistoryWorkspace({ demo, range, category: initialCategor
   const categories = options(all, 'categories')
   const accounts = options(all, 'accounts')
   const needle = search.trim().toLocaleLowerCase('ko')
-  const filtered = all.filter((row) => (!needle || [row.name, (saved[row.id] ?? row.annotation)?.memo ?? '', ...(saved[row.id] ?? row.annotation)?.tags ?? []]
+  const filtered = all.filter((row) => (!needle || [row.name, row.postedName ?? '', (saved[row.id] ?? row.annotation)?.memo ?? '', ...(saved[row.id] ?? row.annotation)?.tags ?? []]
     .some((item) => item.toLocaleLowerCase('ko').includes(needle)))
     && (!type || transactionType(row.kind) === type)
     && (!category || row.categories.some((item) => item.id === category))
     && (!account || row.accounts.some((item) => item.id === account))
+    && (!target || row.target?.id === target)
     && amountWithin(row.amount, row.currency, amounts.min, amounts.max))
     .sort((a, b) => {
       const dateDifference = Date.parse(b.date) - Date.parse(a.date) || b.date.localeCompare(a.date) || b.id.localeCompare(a.id)
@@ -197,6 +204,7 @@ export default function HistoryWorkspace({ demo, range, category: initialCategor
     type && { label: types[type as keyof typeof types], clear: () => setType('') },
     category && { label: categories.find((item) => item.id === category)?.name ?? '카테고리', clear: () => setCategory('') },
     account && { label: accounts.find((item) => item.id === account)?.name ?? '계좌', clear: () => setAccount('') },
+    target && { label: '대상 ' + (result?.targets?.find((item) => item.id === target)?.name ?? ''), clear: () => setTarget('') },
     (amounts.min || amounts.max) && { label: '금액 ' + (amounts.min || '0') + ' ~ ' + (amounts.max || '제한 없음'), clear: () => setAmounts({ min: '', max: '' }) },
     (period.from !== initial.from || period.to !== initial.to) && { label: period.from + ' ~ ' + period.to, clear: () => {
       if (!canLeaveDraft()) return
@@ -230,6 +238,8 @@ export default function HistoryWorkspace({ demo, range, category: initialCategor
       <label>계좌·카드<select value={account} onChange={(event) => { setAccount(event.target.value); resetPage() }}>
         <option value="">전체 계좌·카드</option>{account && !accounts.some((item) => item.id === account) && <option value={account}>선택한 계좌</option>}
         {accounts.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+      {Boolean(result?.targets?.length) && <label>대상<select value={target} onChange={(event) => { setTarget(event.target.value); resetPage() }}>
+        <option value="">전체 대상</option>{result?.targets?.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
       <label>시작일<input name="from" type="date" defaultValue={period.from} required /></label>
       <label>종료일<input name="to" type="date" defaultValue={period.to} required /></label>
       <label>최소 금액<input name="minimum" inputMode="decimal" defaultValue={amounts.min} /></label>
@@ -290,7 +300,7 @@ export default function HistoryWorkspace({ demo, range, category: initialCategor
         </nav>}
       </section>
       {selectedRow ? <HistoryDetail key={selectedRow.id} row={selectedRow} annotation={saved[selectedRow.id] ?? selectedRow.annotation}
-        annotations={Boolean(result?.annotations)} revision={detailVersion} demo={demo}
+        annotations={Boolean(result?.annotations)} revision={detailVersion} demo={demo} targets={result?.targets ?? []}
         onSave={(annotation) => changeAnnotation(selectedRow.id, annotation)}
         onCategoryChange={() => { setRevision((value) => value + 1); setDetailVersion((value) => value + 1) }}
         onClose={() => selectRow('')} /> : null}

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { accountBalance, postedIncomes, postedTransfers, amount, demoFinance, demoMonthlyPayments, demoRecurringHref, installmentBudgetShift, demoRecoveryEvents, readDemoFinance, storageKey, today } from '@/lib/local-finance'
+import { accountBalance, postedIncomes, postedTransfers, amount, demoFinance, demoGroupBudgets, demoMonthlyPayments, demoRecurringHref, demoTargets, demoRecoveryEvents, readDemoFinance, storageKey, today } from '@/lib/local-finance'
 import type { Account, Finance, Purchase } from '@/lib/local-finance'
 import DemoAssetChart from './demo-asset-chart'
 import { EditorialHome, RecurringPayments, ReviewPanel, homeWon } from './editorial-home'
@@ -18,6 +18,13 @@ import MoneyInput from './money-input'
 const currency = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 })
 const won = (value: number) => currency.format(value) + '원'
 const total = (purchases: Purchase[]) => purchases.reduce((sum, purchase) => sum + purchase.amount, 0)
+/** Minor categories listed under their group, as the connected screens show them. */
+function CategoryOptions({ data }: { data: Finance }) {
+  return data.groups.map((group) => {
+    const members = data.categories.filter((category) => category.groupId === group.id)
+    return members.length ? <optgroup key={group.id} label={group.name}>{members.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</optgroup> : null
+  })
+}
 type DemoPage = 'overview' | 'transactions' | 'budgets' | 'accounts'
 const pageNav: Record<DemoPage, NavId> = { overview: 'home', transactions: 'transactions', budgets: 'budgets', accounts: 'accounts' }
 
@@ -89,7 +96,8 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
     categoryTotals.set(purchase.categoryId, (categoryTotals.get(purchase.categoryId) ?? 0) + purchase.amount)
   }
   // Budgets count installment purchases by this month's bills; the spending card keeps the ledger.
-  const budgetShift = installmentBudgetShift(data, month)
+  const groupBudgets = demoGroupBudgets(data, month)
+  const targets = data.targets ?? demoTargets()
   const categorySpending = data.categories.filter((item) => categoryTotals.has(item.id)).map((item) => ({
     id: item.id, name: item.name, amount: BigInt(categoryTotals.get(item.id) ?? 0),
     href: '/transactions?' + new URLSearchParams({ mode: 'demo', category: item.id, month }),
@@ -110,14 +118,17 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
     const paid = amount(values.get('amount'), 1)
     const accountId = String(values.get('accountId') ?? '')
     const categoryId = String(values.get('categoryId') ?? '')
+    const targetId = String(values.get('targetId') ?? '')
     if (!merchant || merchant.length > 80 || !/^\d{4}-\d{2}-\d{2}$/.test(date) || paid === null
       || !data.accounts.some((account) => account.id === accountId)
-      || !data.categories.some((category) => category.id === categoryId)) {
+      || !data.categories.some((category) => category.id === categoryId)
+      || (targetId && !targets.some((target) => target.id === targetId))) {
       setNotice('거래 정보를 확인해 주세요.')
       return
     }
     const purchase: Purchase = {
       id: editing?.id ?? crypto.randomUUID(), merchant, date, amount: paid, accountId, categoryId, status: 'pending',
+      ...(targetId && !targets.find((target) => target.id === targetId)?.isDefault ? { targetId } : {}),
     }
     setFinance((current) => current && ({
       ...current,
@@ -168,26 +179,23 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
     setNotice('계좌를 추가했습니다.')
   }
 
-  function saveCategory(event: FormEvent<HTMLFormElement>) {
+  function saveGroupBudget(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
     const values = new FormData(form)
-    const name = String(values.get('name') ?? '').trim()
-    const limit = amount(values.get('budget'))
-    if (!name || limit === null) {
-      setNotice('카테고리 이름과 예산을 확인해 주세요.')
+    const groupId = String(values.get('groupId') ?? '')
+    const raw = String(values.get('budget') ?? '').trim()
+    const limit = raw ? amount(raw) : null
+    if (!data.groups.some((group) => group.id === groupId) || (raw && limit === null)) {
+      setNotice('대분류와 예산을 확인해 주세요.')
       return
     }
-    const existing = data.categories.find((category) => category.name === name)
-    const category = { id: existing?.id ?? crypto.randomUUID(), name, budget: limit }
     setFinance((current) => current && ({
       ...current,
-      categories: existing
-        ? current.categories.map((item) => item.id === existing.id ? category : item)
-        : [...current.categories, category],
+      groups: current.groups.map((group) => group.id === groupId ? { ...group, budget: limit } : group),
     }))
     form.reset()
-    setNotice(existing ? '월 예산을 변경했습니다.' : '카테고리와 월 예산을 추가했습니다.')
+    setNotice(limit === null ? '대분류 예산을 지웠습니다.' : '대분류 월 예산을 저장했습니다.')
   }
 
   const content = <>
@@ -224,7 +232,7 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
       <div className="toolbar">
         <label>가맹점 검색<input type="search" value={query} onChange={(event) => { setQuery(event.target.value); setSelected([]) }} placeholder="가맹점 이름" /></label>
         <label>카테고리<select value={category} onChange={(event) => { setCategory(event.target.value); setSelected([]) }}>
-          <option value="">전체</option>{data.categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          <option value="">전체</option><CategoryOptions data={data} />
         </select></label>
         <button type="button" disabled={!selected.length} onClick={() => approve(selected)}>선택 승인 ({selected.length})</button>
       </div>
@@ -255,7 +263,8 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
           <label>거래일<input name="date" type="date" required defaultValue={editing?.date ?? today()} /></label>
           <label>금액 (원)<MoneyInput name="amount" min="1" max="100000000000" required defaultValue={editing?.amount} /></label>
           <label>계좌<select name="accountId" required defaultValue={editing?.accountId}>{data.accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
-          <label>카테고리<select name="categoryId" required defaultValue={editing?.categoryId}>{data.categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+          <label>카테고리<select name="categoryId" required defaultValue={editing?.categoryId}><CategoryOptions data={data} /></select></label>
+          <label>대상<select name="targetId" defaultValue={editing?.targetId ?? targets.find((target) => target.isDefault)?.id}>{targets.map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}</select></label>
         </div>
         <div className="row-actions"><button type="submit">{editing ? '수정 저장' : '대기에 추가'}</button>{editing && <button type="button" className="outline" onClick={() => setEditing(null)}>취소</button>}</div>
       </form>
@@ -270,15 +279,17 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
         </form>
       </section>}
     {page === 'budgets' && <section id="budgets" className="panel" aria-labelledby="budgets-title">
-        <div className="section-heading demo-heading"><h1 id="budgets-title">카테고리·예산 설정</h1></div>
-        <ul className="summary-list">{data.categories.map((category) => {
-          const used = (categoryTotals.get(category.id) ?? 0) + Number(budgetShift.get(category.id) ?? 0n)
-          return <li key={category.id} className="budget-item"><div><strong>{category.name}</strong><small>{won(used)} / {won(category.budget)}</small></div><progress aria-label={`${category.name} 예산 사용량`} value={Math.min(used, category.budget)} max={category.budget || 1} /><small>{used > category.budget ? `초과 ${won(used - category.budget)}` : `남은 예산 ${won(category.budget - used)}`}</small></li>
+        <div className="section-heading demo-heading"><h1 id="budgets-title">대분류 예산 설정</h1></div>
+        <ul className="summary-list">{groupBudgets.filter((group) => group.budget != null || group.spent > 0n).map((group) => {
+          const used = Number(group.spent), limit = group.budget
+          return <li key={group.id} className="budget-item"><div><strong>{group.name}</strong><small>{won(used)} / {limit == null ? '예산 없음' : won(limit)}</small></div>
+            {limit != null && <progress aria-label={`${group.name} 예산 사용량`} value={Math.min(used, limit)} max={limit || 1} />}
+            <small>{limit == null ? '예산을 정하지 않았어요' : used > limit ? `초과 ${won(used - limit)}` : `남은 예산 ${won(limit - used)}`}</small></li>
         })}</ul>
-        <form onSubmit={saveCategory}>
-          <h3>카테고리·월 예산 설정</h3>
-          <p>기존 카테고리 이름을 입력하면 예산을 변경합니다.</p>
-          <div className="fields"><label>카테고리 이름<input name="name" required maxLength={60} /></label><label>월 예산 (원)<MoneyInput name="budget" min="0" max="100000000000" required /></label></div>
+        <form onSubmit={saveGroupBudget}>
+          <h3>대분류 월 예산</h3>
+          <p>예산은 대분류마다 정해요. 비우고 저장하면 그 대분류의 예산을 지워요.</p>
+          <div className="fields"><label>대분류<select name="groupId" required>{data.groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</select></label><label>월 예산 (원)<MoneyInput name="budget" min="0" max="100000000000" /></label></div>
           <button type="submit">예산 저장</button>
         </form>
       </section>}

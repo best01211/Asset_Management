@@ -9,11 +9,15 @@ export function isBudgetAmount(value: unknown): value is string {
 }
 
 export type BudgetLimit = { amount_minor: string | null; version: number | null }
+/** A minor category's spending. Budgets are set per group, so its own limit is always empty. */
+export type BudgetCategoryRow = BudgetLimit & { category_id: string; name: string; spent_minor: string; group_id?: string; is_active?: boolean }
+export type BudgetGroupRow = BudgetLimit & { group_id: string; name: string; sort_order: number; spent_minor: string }
 export type MonthlyBudget = {
   month: string
   spent_minor: string
   total: BudgetLimit | null
-  categories: (BudgetLimit & { category_id: string; name: string; spent_minor: string })[]
+  groups: BudgetGroupRow[]
+  categories: BudgetCategoryRow[]
 }
 
 export type BudgetWorkspaceData = MonthlyBudget & {
@@ -43,8 +47,6 @@ export function analyzeBudget(data: BudgetWorkspaceData) {
   const previousDaily = daily.filter((row) => row.day.startsWith(previousMonth ?? '_'))
   const comparable = Boolean(cutoff && previousEnd && previousDaily.some((row) => row.category_id === null && row.day <= previousEnd))
   const currentDaily = daily.filter((row) => row.day.startsWith(month) && cutoff && row.day <= cutoff)
-  const last = (id: string | null) => comparable
-    ? sumAmounts(previousDaily.filter((row) => row.day <= previousEnd! && row.category_id === id).map((row) => BigInt(row.amount_minor))) : null
 
   const target = data.total?.amount_minor == null ? null : BigInt(data.total.amount_minor)
   const spent = BigInt(data.spent_minor)
@@ -54,34 +56,57 @@ export function analyzeBudget(data: BudgetWorkspaceData) {
   const remainingDays = active ? days - Number(today.slice(8)) : 0
   const previousDays = previousMonth ? Number(monthEnd(previousMonth + '-01').slice(8)) : 0
 
-  function forecast(actual: bigint, expected: bigint, currencyMissing: boolean, id?: string) {
+  // `ids` limits the history to some categories; without it the forecast covers every category.
+  function forecast(actual: bigint, expected: bigint, currencyMissing: boolean, ids?: Set<string>) {
     if (!active || currencyMissing) return null
     if (remainingDays === 0) return actual + expected
-    const history = previousDaily.filter((row) => row.category_id !== null && (id === undefined || id === row.category_id))
+    const history = previousDaily.filter((row) => row.category_id !== null && (ids === undefined || ids.has(row.category_id)))
     const observed = new Set(history.filter((row) => row.variable_day).map((row) => row.day)).size
-    if (observed < (id === undefined ? 7 : 3) || previousDays <= 0) return null
+    if (observed < (ids === undefined ? 7 : 3) || previousDays <= 0) return null
     const variable = sumAmounts(history.map((row) => BigInt(row.variable_minor)))
     if (variable < 0n) return null
     return actual + expected + (variable * BigInt(remainingDays) + BigInt(Math.floor(previousDays / 2))) / BigInt(previousDays)
   }
 
-  const categories = data.categories.map((item) => {
-    const id = item.category_id
-    const actual = BigInt(item.spent_minor)
-    const limit = item.amount_minor === null ? null : BigInt(item.amount_minor)
-    const pending = scheduled.filter((row) => row.category_id === id)
+  const among = (ids: Set<string>) => (row: { category_id: string | null }) => row.category_id !== null && ids.has(row.category_id)
+  const sumWhere = <T extends { category_id: string | null }>(rows: T[], ids: Set<string>, value: (row: T) => string) =>
+    sumAmounts(rows.filter(among(ids)).map((row) => BigInt(value(row))))
+  const last = (ids: Set<string>) => comparable ? sumWhere(previousDaily.filter((row) => row.day <= previousEnd!), ids, (row) => row.amount_minor) : null
+
+  function measure(ids: Set<string>, actual: bigint, limit: bigint | null) {
+    const pending = scheduled.filter(among(ids))
     const expected = sumAmounts(pending.filter((row) => row.currency === 'KRW').map((row) => BigInt(row.remaining_minor)))
-    const projected = forecast(actual, expected, pending.some((row) => row.currency !== 'KRW'), id)
+    const projected = forecast(actual, expected, pending.some((row) => row.currency !== 'KRW'), ids)
     const usage = limit && limit > 0n ? actual * 1000n / limit : null
     const status: BudgetStatus = limit === null ? 'unset' : actual > limit ? 'over'
       : (limit > 0n && actual * 100n >= limit * warningPercent) || (projected !== null && projected > limit) ? 'warning'
       : projected === null && !closed ? 'unknown' : 'normal'
-    const comparing = sumAmounts(currentDaily.filter((row) => row.category_id === id).map((row) => BigInt(row.amount_minor)))
-    return { ...item, actual, comparing, limit, usage, projected, status, previous: last(id), balance: limit === null ? null : limit - actual }
-  }).sort((a, b) => {
-    const priority = (item: typeof a) => item.status === 'over' ? 0 : item.status === 'warning' ? 1 : item.limit !== null ? 2 : item.actual !== 0n ? 3 : 4
+    const comparing = sumWhere(currentDaily, ids, (row) => row.amount_minor)
+    return { actual, comparing, limit, usage, projected, status, previous: last(ids), balance: limit === null ? null : limit - actual }
+  }
+  const byRisk = <T extends ReturnType<typeof measure> & { name: string }>(a: T, b: T) => {
+    const priority = (item: T) => item.status === 'over' ? 0 : item.status === 'warning' ? 1 : item.limit !== null ? 2 : item.actual !== 0n ? 3 : 4
     return priority(a) - priority(b) || (a.actual > b.actual ? -1 : a.actual < b.actual ? 1 : a.name.localeCompare(b.name, 'ko'))
-  })
+  }
+
+  const categories = data.categories.map((item) => ({
+    ...item, ...measure(new Set([item.category_id]), BigInt(item.spent_minor), item.amount_minor === null ? null : BigInt(item.amount_minor)),
+  })).sort(byRisk)
+
+  // A category belongs to its group in either month, so moved history still counts where it is reported now.
+  const members = new Map<string, Set<string>>()
+  for (const item of [...data.categories, ...(data.previous?.categories ?? [])]) {
+    if (!item.group_id) continue
+    members.set(item.group_id, (members.get(item.group_id) ?? new Set()).add(item.category_id))
+  }
+  const groups = (data.groups ?? []).map((group) => {
+    const ids = members.get(group.group_id) ?? new Set<string>()
+    const parts = categories.filter((item) => ids.has(item.category_id) && (item.actual !== 0n || item.is_active !== false))
+      .sort((a, b) => a.actual === b.actual ? 0 : a.actual > b.actual ? -1 : 1)
+      .map(({ category_id, name, actual }) => ({ category_id, name, actual }))
+    return { ...group, id: group.group_id, parts,
+      ...measure(ids, BigInt(group.spent_minor), group.amount_minor === null ? null : BigInt(group.amount_minor)) }
+  }).sort(byRisk)
 
   const totalByDay = new Map(currentDaily.filter((row) => row.category_id === null)
     .map((row) => [row.day, BigInt(row.amount_minor)]))
@@ -92,11 +117,12 @@ export function analyzeBudget(data: BudgetWorkspaceData) {
     return { day, amount: cutoff && day <= cutoff ? cumulative : null, target: target === null ? null : target * BigInt(index + 1) / BigInt(days) }
   }) : []
 
-  const previous = cutoff ? last(null) : null
+  const previous = cutoff && comparable ? sumAmounts(previousDaily.filter((row) => row.day <= previousEnd! && row.category_id === null).map((row) => BigInt(row.amount_minor))) : null
   const comparisonTotal = sumAmounts([...totalByDay.values()])
   return { target, spent, pendingWon, foreign, remaining, projected: forecast(spent, pendingWon, foreign),
-    categories, active, closed, cutoff, previousEnd, previous, comparisonTotal, chart, previousDays }
+    groups, categories, active, closed, cutoff, previousEnd, previous, comparisonTotal, chart, previousDays }
 }
 
 export type BudgetAnalysis = ReturnType<typeof analyzeBudget>
 export type BudgetCategory = BudgetAnalysis['categories'][number]
+export type BudgetGroup = BudgetAnalysis['groups'][number]

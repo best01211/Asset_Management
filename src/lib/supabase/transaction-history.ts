@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { defaultRange } from '../transaction-history'
-import type { Annotation, HistoryData, HistoryDetails, HistoryRow, Option } from '../transaction-history'
+import type { Annotation, HistoryData, HistoryDetails, HistoryRow, Option, SpendingTarget } from '../transaction-history'
 import { paymentLabels } from '../transaction-review'
 import type { PaymentMethod } from '../transaction-review'
 import { readPages } from './ledger-category'
@@ -91,6 +91,32 @@ async function readCategoryOverrides(supabase: SupabaseClient, userId: string, r
   return result
 }
 
+/** Spending targets, each transaction's chosen target and corrected merchant names. Empty when not installed. */
+async function readTargets(supabase: SupabaseClient, userId: string, rows: LedgerRow[]) {
+  const { data: list, error } = await supabase.from('spending_targets').select('id,name,is_default,sort_order')
+    .eq('user_id', userId).order('sort_order').order('name')
+  if (error || !list) return null
+  const targets: SpendingTarget[] = list.map((item) => ({ id: item.id, name: item.name, isDefault: item.is_default }))
+  const chosen = new Map<string, string>()
+  const names = new Map<string, string>()
+  const ids = [...new Set(rows.flatMap((row) => row.movement?.original ? [row.id, row.movement.original.id] : [row.id]))]
+  for (let start = 0; start < ids.length; start += 100) {
+    const part = ids.slice(start, start + 100)
+    const [picked, renamed] = await Promise.all([
+      supabase.from('transaction_targets').select('transaction_id,target_id').eq('user_id', userId).in('transaction_id', part)
+        .returns<{ transaction_id: string; target_id: string }[]>(),
+      supabase.from('transaction_merchant_overrides').select('transaction_id,merchant').eq('user_id', userId).in('transaction_id', part)
+        .returns<{ transaction_id: string; merchant: string }[]>(),
+    ])
+    if (picked.error || renamed.error) return null
+    for (const item of picked.data ?? []) chosen.set(item.transaction_id, item.target_id)
+    for (const item of renamed.data ?? []) names.set(item.transaction_id, item.merchant)
+  }
+  return { targets, chosen, names }
+}
+
+const targetKinds = ['purchase_cash', 'purchase_debit', 'purchase_credit', 'transfer_fee', 'loan_interest']
+
 export async function loadHistory(supabase: SupabaseClient, userId: string, from: string, to: string): Promise<HistoryData | null> {
   const current = defaultRange()
   const month = current.from.slice(0, 7)
@@ -100,14 +126,25 @@ export async function loadHistory(supabase: SupabaseClient, userId: string, from
     rowsRequest, monthRequest, supabase.rpc('summarize_confirmed_purchases', { p_month: current.from }),
   ])
   if (!rows) return null
-  const [metadata, overrides] = await Promise.all([readAnnotations(supabase, userId, rows), readCategoryOverrides(supabase, userId, rows)])
+  const [metadata, overrides, targetData] = await Promise.all([
+    readAnnotations(supabase, userId, rows), readCategoryOverrides(supabase, userId, rows), readTargets(supabase, userId, rows),
+  ])
+  const fallback = targetData?.targets.find((item) => item.isDefault)
+  const targetOf = (row: LedgerRow) => {
+    const owner = row.kind === 'purchase_refund' ? row.movement?.original?.id : targetKinds.includes(row.kind) ? row.id : undefined
+    if (!owner || !targetData) return undefined
+    const found = targetData.targets.find((item) => item.id === targetData.chosen.get(owner)) ?? fallback
+    return found && { id: found.id, name: found.name }
+  }
   const transactions = rows.map((row): HistoryRow => {
     const resolved = (transaction: string, category: Option) => overrides?.get(transaction + '/' + category.id) ?? category
     const direct = [...row.splits, ...(row.movement?.fee ? [row.movement.fee] : [])].map(({ category }) => category)
     const eligible = ['purchase_cash', 'purchase_debit', 'purchase_credit', 'transfer_fee'].includes(row.kind) && !row.reversal
     const refund = row.refunds.length ? row.refunds : row.movement?.original?.splits ?? []
     return {
-      id: row.id, name: row.merchant, date: row.occurred_at, amount: row.amount_minor, currency: row.currency,
+      id: row.id, name: targetData?.names.get(row.id) ?? row.merchant, date: row.occurred_at,
+      postedName: targetData?.names.has(row.id) ? row.merchant : undefined,
+      target: targetOf(row), targetEditable: Boolean(targetData) && targetKinds.includes(row.kind) && !row.reversal, amount: row.amount_minor, currency: row.currency,
       kind: income(row) > 0n ? 'income' : row.kind, payment: cardName(row) ?? (row.pending ? paymentLabels[row.pending.payment_method] : undefined),
       accounts: uniqueOptions(row.entries.filter(({ account }) => account.kind === 'asset' || account.kind === 'liability').map(({ account }) => account)),
       // An income account is named after its income category.
@@ -129,7 +166,7 @@ export async function loadHistory(supabase: SupabaseClient, userId: string, from
     income: monthRows.filter((row) => row.currency === 'KRW').reduce((sum, row) => sum + income(row), 0n).toString(),
     expense: (BigInt(totals.gross_spending_minor) + BigInt(totals.fee_minor)).toString(),
   } : null
-  return { rows: transactions, summary, annotations: metadata !== null }
+  return { rows: transactions, summary, annotations: metadata !== null, targets: targetData?.targets }
 }
 
 export async function loadHistoryDetails(supabase: SupabaseClient, userId: string, id: string): Promise<HistoryDetails | null> {

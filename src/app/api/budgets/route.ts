@@ -32,7 +32,7 @@ export async function PUT(request: NextRequest) {
   const batch = Array.isArray(input.changes)
   const raw: unknown[] = batch ? input.changes as unknown[] : [input]
   if (!raw.length || raw.length > 512 || !raw.every(isChange)
-    || new Set(raw.map((change) => change.category_id?.toLowerCase() ?? null)).size !== raw.length) return reply({ error: 'INVALID_INPUT' }, 400)
+    || new Set(raw.map((change) => change.group_id?.toLowerCase() ?? null)).size !== raw.length) return reply({ error: 'INVALID_INPUT' }, 400)
   const { supabase, response } = await authorize()
   if (!supabase) return response
   const date = input.month + '-01'
@@ -40,20 +40,20 @@ export async function PUT(request: NextRequest) {
   const { data, error } = batch
     ? await supabase.rpc('save_budget_allocations', { p_month: date, p_changes: raw })
     : await supabase.rpc('save_monthly_budget', {
-      p_month: date, p_category_id: first.category_id, p_amount_minor: first.amount_minor, p_expected_version: first.expected_version,
+      p_month: date, p_group_id: first.group_id, p_amount_minor: first.amount_minor, p_expected_version: first.expected_version,
     })
   if (error?.message === 'BUDGET_VERSION_CHANGED') return reply({ error: error.message }, 409)
-  if (error?.message === 'BUDGET_CATEGORY_NOT_FOUND') return reply({ error: error.message }, 404)
+  if (error?.message === 'BUDGET_GROUP_NOT_FOUND') return reply({ error: error.message }, 404)
   if (error?.code.startsWith('22')) return reply({ error: 'INVALID_INPUT' }, 400)
   return error ? reply({ error: 'MONTHLY_BUDGET_WRITE_FAILED' }, 500) : reply(batch ? { saved: true } : data)
 }
 
-type Change = { category_id: string | null; amount_minor: string | null; expected_version: number }
+type Change = { group_id: string | null; amount_minor: string | null; expected_version: number }
 
 function isChange(value: unknown): value is Change {
   if (!value || typeof value !== 'object') return false
-  const { category_id, amount_minor, expected_version } = value as Record<string, unknown>
-  return (category_id === null || isUuid(category_id))
+  const { group_id, amount_minor, expected_version } = value as Record<string, unknown>
+  return (group_id === null || isUuid(group_id))
     && typeof expected_version === 'number' && Number.isInteger(expected_version) && expected_version >= 0 && expected_version < 2147483647
     && (amount_minor === null ? expected_version > 0 : isBudgetAmount(amount_minor))
 }

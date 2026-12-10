@@ -11,6 +11,7 @@ import { kinds, dayOf, keyOf } from '@/lib/investment-book'
 import { kindLabels } from '@/lib/transaction-history'
 import { closingBasis, type Snapshot } from '@/lib/monthly-report'
 import { read, closeMonth, type Closing } from './data'
+import { readTargetSummary, type TargetSummary } from '@/lib/target-summary'
 
 function comparison(period: string, saved: Snapshot, current: Snapshot) {
   function entries(s: Snapshot) {
@@ -137,10 +138,23 @@ export default function Reports({ demo }: { demo: boolean }) {
       live = false
     }
   }, [demo, prior, revision])
+  // Spending per target is read apart from the closing, which does not store it.
+  const [targetData, keepTargets] = useState<{ period: string; s: TargetSummary | null }>()
+  useEffect(() => {
+    let live = true
+    if (flow === '대상')
+      readTargetSummary(demo, month)
+        .then((s) => { if (live) keepTargets({ period: month, s }) })
+        .catch(() => { if (live) keepTargets({ period: month, s: null }) })
+    return () => {
+      live = false
+    }
+  }, [demo, month, flow, revision])
+  const targetRows = targetData?.period === month ? targetData.s?.targets.map((t) => ({ id: t.id, name: t.name, amount_minor: t.amount_minor, count: t.count })) : undefined
   const insightsBudgetMonth = annual ? (month === today().slice(0, 4) ? today().slice(0, 7) : month + '-12') : month
   const previous = priorData?.period === prior ? priorData.s : undefined
   const a = useMemo(() => (snapshot ? analyze(month, snapshot) : null), [month, snapshot])
-  const items = (flow === '지출' ? snapshot?.ledger.categories : a?.incomeBuckets) || []
+  const items = (flow === '지출' ? snapshot?.ledger.categories : flow === '대상' ? targetRows : a?.incomeBuckets) || []
   const ranked = items
     .filter((c) => BigInt(c.amount_minor) !== 0n)
     .sort((a, b) =>
@@ -176,7 +190,7 @@ export default function Reports({ demo }: { demo: boolean }) {
     }, 0n)
     .toString()
   const share = (amount: string) =>
-    flow === '지출'
+    flow !== '수입'
       ? BigInt(amount) > 0n
         ? percent(amount, positiveSum)
         : '환불'
@@ -185,7 +199,7 @@ export default function Reports({ demo }: { demo: boolean }) {
     const n = BigInt(c.amount_minor)
     return n > m ? n : -n > m ? -n : m
   }, 0n)
-  const oldCat = (flow === '지출' ? previous?.ledger.categories : previous?.income)?.find(
+  const oldCat = (flow === '지출' ? previous?.ledger.categories : flow === '수입' ? previous?.income : undefined)?.find(
     (c) => (c.id || c.name) === (category?.id || category?.name),
   )
   const path = (page: string) =>
@@ -193,8 +207,9 @@ export default function Reports({ demo }: { demo: boolean }) {
     page +
     '?' +
     new URLSearchParams({ mode: demo ? 'demo' : 'connected', month, ...(annual ? { year: month } : {}) })
-  const catLink =
-    category?.id === 'investment-dividend'
+  const catLink = flow === '대상'
+    ? path('transactions') + '&type=expense&target=' + encodeURIComponent(category?.id || '')
+    : category?.id === 'investment-dividend'
       ? path('investments/history')
       : path('transactions') +
         '&type=' +
@@ -438,9 +453,9 @@ export default function Reports({ demo }: { demo: boolean }) {
               {view === '수입·지출' && (
                 <section className="iv-panel">
                   <header className="iv-header">
-                    <h2>카테고리별 {flow}</h2>
+                    <h2>{flow === '대상' ? '대상별 지출' : '카테고리별 ' + flow}</h2>
                     <div className="mr-nav">
-                      {['지출', '수입'].map((t) => (
+                      {['지출', '수입', '대상'].map((t) => (
                         <button
                           key={t}
                           aria-pressed={flow === t}
@@ -456,13 +471,13 @@ export default function Reports({ demo }: { demo: boolean }) {
                   </header>
                   <div className="mr-split">
                     <div>
-                      {flow === '지출' && ranked.length > 0 && (
+                      {flow !== '수입' && ranked.length > 0 && (
                         <CategoryRing items={ranked} selected={category} pick={selectCategory} />
                       )}
                       {ranked.length ? (
                         (expanded ? ranked : ranked.slice(0, 8)).map((c, i) => (
                           <button
-                            className={flow === '지출' ? 'mr-bar mr-legend' : 'mr-bar'}
+                            className={flow !== '수입' ? 'mr-bar mr-legend' : 'mr-bar'}
                             aria-pressed={category === c}
                             key={c.id || c.name}
                             onClick={() => {
@@ -471,7 +486,7 @@ export default function Reports({ demo }: { demo: boolean }) {
                             }}
                           >
                             <span>
-                              {flow === '지출' && (
+                              {flow !== '수입' && (
                                 <em
                                   style={{
                                     background: BigInt(c.amount_minor) > 0n ? sliceColor(i) : '#929096',
@@ -493,9 +508,11 @@ export default function Reports({ demo }: { demo: boolean }) {
                         ))
                       ) : (
                         <p>
-                          {flow === '수입' && !snapshot.income
+                          {flow === '대상' && !targetRows
+                            ? targetData?.period === month ? '대상별 지출을 불러오지 못했습니다.' : '대상별 지출을 불러오는 중입니다.'
+                            : flow === '수입' && !snapshot.income
                             ? '이 버전에는 수입 자료가 없습니다.'
-                            : '조회 기간의 확정 ' + flow + ' 항목이 없습니다.'}
+                            : '조회 기간의 확정 ' + (flow === '대상' ? '지출이' : flow + ' 항목이') + ' 없습니다.'}
                         </p>
                       )}
                       {ranked.length > 8 && (
@@ -507,17 +524,17 @@ export default function Reports({ demo }: { demo: boolean }) {
                         <button className="mr-dismiss" onClick={() => showDetail(false)}>
                           상세 닫기
                         </button>
-                        <small>카테고리 상세</small>
+                        <small>{flow === '대상' ? '대상 상세' : '카테고리 상세'}</small>
                         <h3>{category.name}</h3>
                         <strong>{won(category.amount_minor)}</strong>
                         <p>
-                          {flow === '지출' ? '도표 비중' : '전체 비중'} {share(category.amount_minor)}
+                          {flow !== '수입' ? '도표 비중' : '전체 비중'} {share(category.amount_minor)}
                         </p>
                         <p>
                           거래 {count ?? '미확인'}건 · 평균{' '}
                           {won(count ? String(BigInt(category.amount_minor) / BigInt(count)) : null)}
                         </p>
-                        <p>직전 기간 대비 {won(diff(category.amount_minor, oldCat?.amount_minor))}</p>
+                        {flow !== '대상' && <p>직전 기간 대비 {won(diff(category.amount_minor, oldCat?.amount_minor))}</p>}
                         <a href={catLink}>관련 거래 보기 →</a>
                       </aside>
                     )}

@@ -23,6 +23,8 @@ export type ReviewTransaction = {
   card?: { name: string } | null
   category: { name: string } | null
   allocations?: { category_id: string }[]
+  /** Who the payment is for; empty means the default target. */
+  target?: { target_id: string } | null
 }
 
 export type ReviewCursor = { before_occurred_at: string; before_id: string }

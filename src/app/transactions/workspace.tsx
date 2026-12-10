@@ -9,8 +9,8 @@ import { readDemoFinance } from '@/lib/local-finance'
 
 import { canLeaveDraft } from './draft'
 
-export default function TransactionsWorkspace({ demo, explicitConnected, tab, reviewId, startNew = false, range, category, initialType }: {
-  demo: boolean; explicitConnected: boolean; tab: 'history' | 'review'; reviewId?: string; startNew?: boolean; range: { from: string; to: string }; category: string; initialType?: string
+export default function TransactionsWorkspace({ demo, explicitConnected, tab, reviewId, startNew = false, range, category, target = '', initialType }: {
+  demo: boolean; explicitConnected: boolean; tab: 'history' | 'review'; reviewId?: string; startNew?: boolean; range: { from: string; to: string }; category: string; target?: string; initialType?: string
 }) {
   const [queue, setQueue] = useState<number | null>(null)
   const [revision, setRevision] = useState(0)
@@ -47,7 +47,7 @@ export default function TransactionsWorkspace({ demo, explicitConnected, tab, re
       <Link href={reviewHref} data-draft-guard="true" aria-current={tab === 'review' ? 'page' : undefined}
         onNavigate={(event) => { if (!canLeaveDraft()) event.preventDefault() }}>거래 검토{queue !== null && <span className="queue-badge">{queue}</span>}</Link>
     </nav>
-  if (tab === 'history') return <HistoryWorkspace key={range.from + range.to + category + demo} demo={demo} range={range} category={category} initialType={initialType} tabs={tabs} />
+  if (tab === 'history') return <HistoryWorkspace key={range.from + range.to + category + target + demo} demo={demo} range={range} category={category} target={target} initialType={initialType} tabs={tabs} />
   return <>
     {tabs}
     {demo ? <Dashboard key={reviewId} page="transactions" embedded initialReviewId={reviewId} /> : <>

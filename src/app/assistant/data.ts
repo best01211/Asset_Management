@@ -2,7 +2,7 @@ import { addMonths, cleanCards, type Card, type Snapshot, type Txn } from '@/lib
 import { rate, reasonText, recommend } from '@/lib/card-benefits'
 import { goalProgress } from '@/lib/goals'
 import { averageIncome, recurringStatus, seoulDay } from '@/lib/income'
-import { demoMonthlyPayments, installmentBudgetShift, postedIncomes, readDemoFinance, today as seoulToday } from '@/lib/local-finance'
+import { demoGroupBudgets, demoMonthlyPayments, postedIncomes, readDemoFinance, today as seoulToday } from '@/lib/local-finance'
 import type { BudgetWorkspaceData } from '@/lib/monthly-budget'
 import type { HistoryData } from '@/lib/transaction-history'
 import { demoData } from '../assets/data'
@@ -65,14 +65,11 @@ async function demoSnapshot(today: string): Promise<Snapshot> {
   ]
   const month = today.slice(0, 7)
   const payments = demoMonthlyPayments(f, month)
-  const shift = installmentBudgetShift(f, month)
-  const spentBy = (id: string) => (shift.get(id) ?? 0n) + f.purchases.filter((p) => p.status === 'approved' && p.categoryId === id && p.date.startsWith(month))
-    .reduce((s, p) => s + BigInt(Math.round(p.amount)), 0n)
   return {
     today, demo: true, transactions,
     categories: f.categories.map(({ id, name }) => ({ id, name })),
     budget: { month, total: payments.budget, spent: payments.spent, scheduled: payments.scheduled,
-      categories: f.categories.map((c) => ({ id: c.id, name: c.name, budget: BigInt(c.budget), spent: spentBy(c.id) })) },
+      groups: demoGroupBudgets(f, month).map((g) => ({ id: g.id, name: g.name, budget: g.budget == null ? null : BigInt(g.budget), spent: g.spent })) },
     income: incomeOf(income, today), goals: goalsOf(goals, today),
     cardCategories: cards?.categories ?? [], recommend: recommender(cards, today),
   }
@@ -103,7 +100,7 @@ async function connectedSnapshot(today: string): Promise<Snapshot> {
     budget: budget ? {
       month, total: budget.total?.amount_minor == null ? null : BigInt(budget.total.amount_minor), spent: BigInt(budget.spent_minor),
       scheduled: budget.scheduled.filter((s) => s.currency === 'KRW').reduce((sum, s) => sum + BigInt(s.remaining_minor), 0n),
-      categories: budget.categories.map((c) => ({ id: c.category_id, name: c.name, budget: c.amount_minor == null ? null : BigInt(c.amount_minor), spent: BigInt(c.spent_minor) })),
+      groups: (budget.groups ?? []).map((g) => ({ id: g.group_id, name: g.name, budget: g.amount_minor == null ? null : BigInt(g.amount_minor), spent: BigInt(g.spent_minor) })),
     } : null,
     income: incomeOf(income, today), goals: goalsOf(goals, today),
     cardCategories: cards?.categories ?? [], recommend: recommender(cards, today),

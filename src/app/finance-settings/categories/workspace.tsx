@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { categoryTypeLabels } from '@/lib/category-catalog'
 import type { Catalog, CatalogCategory, CatalogTag, CategoryType, CategoryUsage } from '@/lib/category-catalog'
+import TargetManager from './targets'
 
 type Edit = { id: string | null; parent_id: string; name: string; sort_order: number | ''; is_active: boolean; is_system: boolean }
 const blank = (parent: string, nextOrder: number): Edit => ({ id: null, parent_id: parent, name: '', sort_order: nextOrder, is_active: true, is_system: false })
@@ -17,7 +18,7 @@ const errors: Record<string, string> = {
 
 export default function CatalogWorkspace() {
   const [data, setData] = useState<Catalog | null>(null)
-  const [tab, setTab] = useState<CategoryType | 'tags'>('expense')
+  const [tab, setTab] = useState<CategoryType | 'tags' | 'targets'>('expense')
   const [search, setSearch] = useState('')
   const [edit, setEdit] = useState<Edit | null>(null)
   const [groupEdit, setGroupEdit] = useState<{ id: string; name: string } | null>(null)
@@ -28,6 +29,7 @@ export default function CatalogWorkspace() {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [revision, setRevision] = useState(0)
+  const [targetBusy, setTargetBusy] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -94,17 +96,18 @@ export default function CatalogWorkspace() {
   return <>
     <div className="category-catalog-toolbar">
       <div className="review-filters" role="group" aria-label="관리 항목">
-        {(['expense', 'income', 'tags'] as const).map((value) =>
+        {(['expense', 'income', 'tags', 'targets'] as const).map((value) =>
           <button type="button" key={value} className={tab === value ? '' : 'outline'} aria-pressed={tab === value}
-            disabled={saving || loadingUsage} onClick={() => {
+            disabled={saving || loadingUsage || targetBusy} onClick={() => {
               setTab(value); setSearch(''); setEdit(null); setGroupEdit(null); setTag(null); setUsage(null); setNotice('')
-            }}>{value === 'tags' ? '태그' : categoryTypeLabels[value]}</button>)}
+            }}>{value === 'tags' ? '태그' : value === 'targets' ? '대상' : categoryTypeLabels[value]}</button>)}
       </div>
       <label>검색<input type="search" value={search} onChange={(event) => setSearch(event.target.value)}
-        placeholder={tab === 'tags' ? '태그 이름' : '대분류·소분류 이름'} /></label>
+        placeholder={tab === 'tags' ? '태그 이름' : tab === 'targets' ? '대상 이름' : '대분류·소분류 이름'} /></label>
     </div>
     <p className="category-catalog-notice" role="status">{notice}</p>
     <div className="category-catalog-grid">
+      {tab === 'targets' ? <TargetManager search={search} onBusy={setTargetBusy} /> : <>
       <section className="panel" aria-labelledby="catalog-list-title">
         <div className="section-heading"><h2 id="catalog-list-title">{tab === 'tags' ? '태그' : categoryTypeLabels[tab] + ' 카테고리'}</h2>
           {tab === 'tags' && <button type="button" disabled={saving} onClick={() => setTag({ id: null, name: '' })}>태그 추가</button>}</div>
@@ -155,7 +158,7 @@ export default function CatalogWorkspace() {
             <button type="button" className="outline" disabled={saving}
               onClick={() => submit({ action: 'category', ...edit, is_active: true }, '카테고리를 다시 사용합니다.')}>다시 사용</button>}
           {usage && <>
-            <p>검토 대기 {usage.pending}건 · 확정 {usage.confirmed}건 · 예산 {usage.budgets}개 · 규칙 {usage.rules}개가 연결되어 있습니다.</p>
+            <p>검토 대기 {usage.pending}건 · 확정 {usage.confirmed}건 · 규칙 {usage.rules}개가 연결되어 있습니다.</p>
             <p>기존 연결은 보존되며 새 거래의 선택 목록에서 숨겨집니다.</p>
             {usage.confirmed > 0 && <a href={'/transactions?' + new URLSearchParams({ category: edit.id })}>연결된 확정 거래 보기</a>}
             <button type="button" disabled={saving} onClick={() => submit({ action: 'category', ...edit, is_active: false }, '카테고리 사용을 중지했습니다.')}>사용 중지 확인</button>
@@ -186,6 +189,7 @@ export default function CatalogWorkspace() {
           </div>
         </form>
       </section>}
+      </>}
     </div>
   </>
 }

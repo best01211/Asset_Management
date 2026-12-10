@@ -35,6 +35,10 @@ begin
   or result->'groups'->0->>'spent_minor' is distinct from '4200'
   or result->'groups'->0->>'amount_minor' is distinct from '5000'
  then raise exception 'WRONG_BUDGET_SPEND_OR_LIMIT: %',result; end if;
+ result := public.calculate_monthly_closing_snapshot(budget_month)->'budget';
+ if result->'groups'->0->>'amount_minor' is distinct from '5000' or result->'groups'->0->>'spent_minor' is distinct from '4200'
+  or result->'categories'->0->>'spent_minor' is distinct from '4200' or result->'categories'->0->>'amount_minor' is not null
+ then raise exception 'CLOSING_SNAPSHOT_NOT_BY_GROUP: %',result; end if;
  if public.get_monthly_budget('2024-02-01')->'total' is distinct from 'null'::jsonb
  then raise exception 'BUDGET_CARRIED_INTO_ANOTHER_MONTH'; end if;
 

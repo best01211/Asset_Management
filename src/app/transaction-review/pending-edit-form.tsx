@@ -114,6 +114,7 @@ export default function PendingEditForm({ row, saving, onSavingChange, onCancel,
         payment_account_id: payment?.account,
         card_id: payment?.card ?? null,
         category_id: values.get('category'),
+        ...(options?.targets ? { target_id: values.get('target') || null } : {}),
       }
       const fingerprint = JSON.stringify(draft)
       if (!row && manualRequest.current?.fingerprint !== fingerprint) manualRequest.current = { fingerprint, id: crypto.randomUUID() }
@@ -183,6 +184,10 @@ export default function PendingEditForm({ row, saving, onSavingChange, onCancel,
               setCategoryId(next)
               setSuggested('')
             }} />
+          {options.targets && <label>대상<select name="target" disabled={saving}
+            defaultValue={row?.target?.target_id ?? options.targets.find((item) => item.is_default)?.id}>
+            {options.targets.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select></label>}
         </div>
         {suggested === 'merchant_rule' && <p>저장된 가맹점 규칙의 추천입니다.</p>}
         {suggested === 'confirmed_history' && <p>같은 가맹점의 최근 확정 내역을 바탕으로 추천했습니다.</p>}

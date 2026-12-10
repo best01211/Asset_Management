@@ -921,3 +921,55 @@ begin
  on conflict(user_id,name) do nothing;
 end;
 $$;
+-- Monthly closings keep the budget as it is now set: per group, with minor categories listed only for their spending.
+create or replace function public.monthly_closing_ledger_snapshot(p_month date) returns jsonb
+language sql stable set search_path = '' as $$
+ with bounds as (
+  select (p_month::timestamp at time zone 'Asia/Seoul') as month_start,
+   ((p_month+interval '1 month') at time zone 'Asia/Seoul') as month_end
+ ), budget as (
+  select public.get_monthly_budget(p_month) as details
+ ), accounts as (
+  select a.id,a.name,a.kind,calculated.balance
+  from public.financial_accounts a cross join bounds b
+  left join lateral public.calculate_account_balance(a.id,b.month_end-interval '1 microsecond') calculated on true
+  where a.user_id=(select auth.uid()) and a.currency='KRW' and a.kind in ('asset','liability')
+   and (calculated.balance is not null or exists (
+    select 1 from public.ledger_entries e
+    join public.transactions t on t.user_id=e.user_id and t.id=e.transaction_id
+    where e.user_id=a.user_id and e.account_id=a.id and t.occurred_at<b.month_end
+   ))
+ )
+ select jsonb_build_object(
+  'schema_version',1,'period_start',to_char(b.month_start at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+  'period_end',to_char(b.month_end at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+  'ledger',public.summarize_confirmed_purchases(p_month),
+  'ledger_revision',(
+   select md5(coalesce(string_agg(t.id::text,',' order by t.id),''))
+   from public.transactions t
+   where t.user_id=(select auth.uid()) and t.currency='KRW' and t.occurred_at>=b.month_start and t.occurred_at<b.month_end
+  ),
+  'budget',jsonb_build_object('total',budget.details->'total',
+   'groups',coalesce((
+    select jsonb_agg(jsonb_build_object('group_id',item->'group_id','name',item->'name',
+     'amount_minor',item->'amount_minor','spent_minor',item->'spent_minor') order by (item->>'sort_order')::integer,item->>'group_id')
+    from jsonb_array_elements(budget.details->'groups') item
+    where item->>'amount_minor' is not null or item->>'spent_minor'<>'0'
+   ),'[]'::jsonb),
+   'categories',coalesce((
+    select jsonb_agg(jsonb_build_object('category_id',item->'category_id','name',item->'name',
+     'amount_minor',null,'spent_minor',item->'spent_minor') order by item->>'category_id')
+    from jsonb_array_elements(budget.details->'categories') item
+    where item->>'spent_minor'<>'0'
+   ),'[]'::jsonb)),
+  'accounts',coalesce((
+   select jsonb_agg(jsonb_build_object('id',a.id,'name',a.name,'kind',a.kind,'balance_minor',a.balance::text) order by a.kind,a.id)
+   from accounts a
+  ),'[]'::jsonb),
+  'known_net_assets_minor',(
+   select sum(case when a.kind='liability' then -a.balance else a.balance end)::text from accounts a
+  ),
+  'unknown_balance_count',(select count(*) from accounts a where a.balance is null)
+ )
+ from bounds b cross join budget;
+$$;

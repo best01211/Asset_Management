@@ -183,7 +183,7 @@ private fun SpendingHero(home: Home, today: LocalDate) {
         Text("이번 달 지출", color = Color.White.copy(alpha = .8f), fontSize = 13.sp)
         Text(spent?.let(::won) ?: "확인 불가", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(top = 2.dp))
-        Text("확정 지출 기준 · 할부는 이번 달 청구분만 반영", color = Color.White.copy(alpha = .75f), fontSize = 11.5.sp,
+        Text("확정 지출 기준 · 할부는 이번 달에 쓴 회차만 반영", color = Color.White.copy(alpha = .75f), fontSize = 11.5.sp,
             modifier = Modifier.padding(bottom = 12.dp))
         if (budget != null && spent != null) {
             Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = .22f))) {

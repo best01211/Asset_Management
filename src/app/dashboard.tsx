@@ -88,7 +88,7 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
   for (const purchase of approvedThisMonth) {
     categoryTotals.set(purchase.categoryId, (categoryTotals.get(purchase.categoryId) ?? 0) + purchase.amount)
   }
-  // Budgets count installment purchases by this month's bills; the spending card keeps the ledger.
+  // Budgets count installment purchases by the month each bill was spent; the spending card keeps the ledger.
   const budgetShift = installmentBudgetShift(data, month)
   const categorySpending = data.categories.filter((item) => categoryTotals.has(item.id)).map((item) => ({
     id: item.id, name: item.name, amount: BigInt(categoryTotals.get(item.id) ?? 0),

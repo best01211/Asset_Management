@@ -1,7 +1,7 @@
 import type { RecoveryEvent } from './notification-recovery'
 import type { Annotation } from './transaction-history'
 import { seoulDay, type IncomeRecord, type RecurringIncome } from './income'
-import { installmentShare, paymentNumber } from './card-installments'
+import { installmentShare } from './card-installments'
 
 export type AccountKind = 'asset' | 'credit'
 export type Account = { id: string; name: string; kind: AccountKind; opening: number; openedOn?: string }
@@ -71,18 +71,24 @@ export function demoMonthlyPayments(data: Finance, month: string) {
   return { payments, remaining, scheduled, spent, budget }
 }
 
-/** Budgets count a card installment by its bills, per category: the purchase month drops the planned principal and
- * each bill month adds that bill's principal and fee. The ledger keeps the whole purchase. */
+const monthIndex = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1
+
+/** Budgets count a card installment by the month each bill was spent, per category: the purchase month drops the
+ * planned principal and each bill's principal and fee count the month before it is billed, never before the purchase
+ * month. The ledger keeps the whole purchase. */
 export function installmentBudgetShift(data: Finance, month: string) {
   const shift = new Map<string, bigint>()
   const approved = new Map(data.purchases.filter(p => p.status === 'approved').map(p => [p.id, p]))
+  const target = monthIndex(month)
   for (const plan of data.installmentPlans ?? []) {
     const purchase = approved.get(plan.purchase_id)
     if (!purchase) continue
-    let amount = purchase.date.startsWith(month) ? -BigInt(plan.principal_minor) : 0n
-    const n = paymentNumber(plan, month)
-    if (n !== null) amount += installmentShare(BigInt(plan.principal_minor), plan.payment_count, n)
-      + installmentShare(BigInt(plan.fee_minor), plan.payment_count, n)
+    const bought = monthIndex(purchase.date)
+    let amount = bought === target ? -BigInt(plan.principal_minor) : 0n
+    for (let n = 1; n <= plan.payment_count; n++)
+      if (Math.max(monthIndex(plan.first_month) + n - 2, bought) === target)
+        amount += installmentShare(BigInt(plan.principal_minor), plan.payment_count, n)
+          + installmentShare(BigInt(plan.fee_minor), plan.payment_count, n)
     if (amount) shift.set(purchase.categoryId, (shift.get(purchase.categoryId) ?? 0n) + amount)
   }
   return shift

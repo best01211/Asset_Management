@@ -28,7 +28,7 @@ function BudgetSummary({ analysis }: { analysis: BudgetAnalysis }) {
     <div className="budget-hero-panel">
       <div><h2>{active ? '이번 달 실제 남은 예산' : '조회 월 실제 남은 예산'}</h2>
         <p className="budget-main-amount" data-negative={remaining !== null && remaining < 0n}>{remaining === null ? '—' : balance(remaining)}</p>
-        <p>{target === null ? '월 목표 예산을 설정해 주세요.' : foreign ? '미결제 외화 회차의 환산 기준이 필요합니다.' : '확정 지출과 미결제 정기 결제를 반영한 예산 · 할부는 이번 달 청구분만 반영'}</p></div>
+        <p>{target === null ? '월 목표 예산을 설정해 주세요.' : foreign ? '미결제 외화 회차의 환산 기준이 필요합니다.' : '확정 지출과 미결제 정기 결제를 반영한 예산 · 할부는 회차마다 쓴 달에 반영'}</p></div>
       <dl><div><dt>월 목표 예산</dt><dd>{amount(target)}</dd></div><div><dt>확정 지출</dt><dd>{amount(spent)}</dd></div>
         <div><dt>미결제 정기 결제</dt><dd>{amount(pendingWon)}{foreign && ' + 외화'}</dd></div></dl>
     </div>

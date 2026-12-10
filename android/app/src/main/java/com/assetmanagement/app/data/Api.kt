@@ -10,6 +10,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -121,6 +123,25 @@ class Api(private val auth: AuthStore) {
     private suspend fun write(method: String, path: String, body: JsonObject): JsonObject =
         json.decodeFromString(call(method, path, body.toString()))
 
+    // Fixing transactions, by the web's rules: an expense waiting for approval changes in place; a confirmed one keeps
+    // its amount, shop and day, so fixing those is a correction plus a new expense, and only its category and memo move.
+    suspend fun editPending(item: PendingItem, values: ExpenseValues) = write("PATCH", "/api/pending-transactions/${item.id}", buildJsonObject {
+        put("expected_version", item.version); put("merchant", values.merchant); put("amount_minor", values.amount.toString())
+        put("occurred_at", values.occurredAt); put("payment_method", values.payer.method)
+        put("payment_account_id", values.payer.accountId); put("category_id", values.categoryId); put("card_id", values.payer.cardId)
+    })
+    suspend fun reversePurchase(purchaseId: String, reason: String) = write("POST", "/api/account-activity", buildJsonObject {
+        put("kind", "purchase_reversal"); put("original_purchase_id", purchaseId); put("reason", reason)
+    })
+    suspend fun moveCategory(transactionId: String, sourceId: String, currentId: String, targetId: String) =
+        write("PATCH", "/api/transactions/$transactionId/category", buildJsonObject {
+            put("source_id", sourceId); put("current_id", currentId); put("target_id", targetId); put("confirmed", true)
+        })
+    suspend fun saveAnnotation(transactionId: String, memo: String, tags: List<String>, version: Int) =
+        write("PATCH", "/api/transactions/$transactionId", buildJsonObject {
+            put("memo", memo); putJsonArray("tags") { tags.forEach { add(it) } }; put("version", version)
+        })
+
     suspend fun menu(): MenuSummary = get("/api/mobile/menu")
     suspend fun assets(): Assets = get("/api/mobile/assets")
     suspend fun budget(month: String): Budget = get("/api/mobile/budget", mapOf("month" to month))
@@ -181,6 +202,13 @@ fun errorText(error: Throwable): String = when ((error as? ApiException)?.code) 
     "STALE_OR_NOT_REVIEWABLE" -> "다른 곳에서 이미 바뀐 거래예요. 새로 고침해 주세요."
     "ACCOUNT_CATEGORY_MISMATCH" -> "결제 수단과 카테고리를 다시 골라 주세요."
     "CARD_ACCOUNT_MISMATCH" -> "이 카드는 고른 계좌와 연결되어 있지 않아요."
+    "PENDING_NOT_FOUND", "TRANSACTION_NOT_FOUND", "ORIGINAL_PURCHASE_NOT_FOUND" -> "거래를 찾을 수 없어요. 새로 고침해 주세요."
+    "PENDING_SPLIT_AMOUNT_MISMATCH" -> "카테고리를 나눠 담은 거래예요. 금액을 바꾸려면 PC 웹에서 나눈 금액도 함께 고쳐 주세요."
+    "PURCHASE_HAS_REFUNDS" -> "환불 기록이 있는 거래는 앱에서 고칠 수 없어요. PC 웹에서 정리해 주세요."
+    "PURCHASE_ALREADY_REVERSED" -> "이미 정정한 거래예요. 새로 고침해 주세요."
+    "STALE_ANNOTATION", "STALE_CATEGORY" -> "다른 곳에서 이미 바뀌었어요. 새로 고침한 뒤 다시 해 주세요."
+    "CATEGORY_UNAVAILABLE" -> "쓸 수 없는 카테고리예요. 다른 카테고리를 골라 주세요."
+    "MANUAL_REQUEST_CONFLICT" -> "저장 요청이 겹쳤어요. 다시 저장해 주세요."
     "SUPABASE_NOT_CONFIGURED" -> "서버 설정이 아직 끝나지 않았어요."
     "BUDGET_VERSION_CHANGED" -> "다른 곳에서 예산이 바뀌었어요. 새로 고침한 뒤 다시 저장해 주세요."
     "INCOME_ALREADY_RECEIVED" -> "이번 달 이 수입은 이미 받은 것으로 기록돼 있어요."

@@ -1,0 +1,282 @@
+package com.assetmanagement.app.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.assetmanagement.app.AssetApp
+import com.assetmanagement.app.data.APP_CORRECTION_REASON
+import com.assetmanagement.app.data.ApiException
+import com.assetmanagement.app.data.ExpenseStart
+import com.assetmanagement.app.data.HistoryRow
+import com.assetmanagement.app.data.PendingItem
+import com.assetmanagement.app.data.QuickEntry
+import com.assetmanagement.app.data.canCorrect
+import com.assetmanagement.app.data.errorText
+import com.assetmanagement.app.data.payerFor
+import com.assetmanagement.app.data.seoulTime
+import com.assetmanagement.app.ui.Palette
+import com.assetmanagement.app.ui.PrimaryButton
+import com.assetmanagement.app.ui.rememberLoader
+import com.assetmanagement.app.ui.won
+import kotlinx.coroutines.launch
+import java.util.UUID
+
+/** A full-screen page over the list, with a close button and a title. */
+@Composable
+private fun EditPage(title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Column(Modifier.fillMaxSize().background(Palette.Background).statusBarsPadding().navigationBarsPadding().imePadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, "닫기") }
+                Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            }
+            content()
+        }
+    }
+}
+
+/** Fixing an expense that waits for approval: everything about it changes in place, as on the web. */
+@Composable
+fun PendingEditDialog(item: PendingItem, onClose: () -> Unit, onSaved: () -> Unit) {
+    EditPage("대기 거래 고치기", onClose) {
+        val loader = rememberLoader { AssetApp.instance.api.options() }
+        Loaded(loader) { options ->
+            val time = seoulTime(item.occurred_at)
+            val start = ExpenseStart(item.merchant, item.amount_minor.toLong(), time.toLocalDate(), time.toLocalTime(),
+                item.category_id, payerFor(item, options))
+            ExpenseForm(options, start, question = "얼마였나요?", onDone = onSaved) { values ->
+                AssetApp.instance.api.editPending(item, values)
+            }
+        }
+    }
+}
+
+/** A correction went through but the new expense did not: saving again replays the correction and retries it. */
+private class HalfCorrected(val reason: Throwable) : Exception(reason)
+
+/**
+ * A confirmed transaction: its details, and what the web lets change. The amount, shop and day of a purchase are fixed
+ * by a correction that reverses it and the right expense entered again; the category and memo change in place.
+ */
+@Composable
+fun HistoryDetailDialog(row: HistoryRow, onClose: () -> Unit, onChanged: () -> Unit) {
+    var mode by remember { mutableStateOf("detail") }
+    var message by remember { mutableStateOf<String?>(null) }
+    when (mode) {
+        "correct" -> EditPage("금액·가게·날짜 고치기", onClose = { mode = "detail" }) {
+            val loader = rememberLoader { AssetApp.instance.api.options() }
+            // One id per page, so saving again after a lost response enters the new expense once.
+            val requestId = remember { UUID.randomUUID().toString() }
+            Loaded(loader) { options ->
+                val time = seoulTime(row.date)
+                val start = ExpenseStart(row.name, row.amount.toLong(), time.toLocalDate(), time.toLocalTime(),
+                    row.categoryAssignments?.singleOrNull()?.currentId ?: row.categories.singleOrNull()?.id, payerFor(row, options))
+                ExpenseForm(
+                    options, start, question = "얼마였나요?", saveLabel = "고쳐서 저장",
+                    notice = "확정된 거래는 바로 바꿀 수 없어요. 저장하면 원래 거래에 정정 기록을 남기고, 고친 내용으로 새 거래를 만들어요.",
+                    errorFor = { e ->
+                        if (e is HalfCorrected) "원래 거래는 정정했지만 새 거래를 저장하지 못했어요. 저장을 다시 눌러 주세요. (${errorText(e.reason)})"
+                        else errorText(e)
+                    },
+                    onDone = { onChanged(); onClose() },
+                ) { v ->
+                    val api = AssetApp.instance.api
+                    api.reversePurchase(row.id, APP_CORRECTION_REASON)
+                    try {
+                        api.quickEntry(QuickEntry(requestId, v.merchant, v.amount, v.occurredAt, v.payer.method, v.payer.accountId, v.categoryId, v.payer.cardId))
+                    } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        throw HalfCorrected(e)
+                    }
+                }
+            }
+        }
+        "memo" -> EditPage("메모·태그", onClose = { mode = "detail" }) {
+            AnnotationForm(row) { saved -> message = saved; mode = "detail"; onChanged() }
+        }
+        else -> EditPage("거래 상세", onClose) {
+            Detail(row, message, onCorrect = { message = null; mode = "correct" }, onMemo = { message = null; mode = "memo" },
+                onMoved = { message = "카테고리를 옮겼어요."; onChanged() })
+        }
+    }
+}
+
+@Composable
+private fun Detail(row: HistoryRow, message: String?, onCorrect: () -> Unit, onMemo: () -> Unit, onMoved: () -> Unit) {
+    var moving by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        Text((if (row.reversed) "정정됨 · " else "") + (kindNames[row.kind] ?: "거래"), color = Palette.Text3, fontSize = 12.5.sp)
+        Text(row.name, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Text(if (row.currency == "KRW") won(row.amount) else "${row.amount} ${row.currency}", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(12.dp))
+        val time = seoulTime(row.date)
+        Line("거래 일시", "${time.year}년 ${time.monthValue}월 ${time.dayOfMonth}일 " + "%02d:%02d".format(time.hour, time.minute))
+        Line("카테고리", row.categories.joinToString(" · ") { it.name }.ifEmpty { "—" })
+        Line("결제 수단", listOfNotNull(row.payment, row.accounts.joinToString(" · ") { it.name }.ifEmpty { null }).distinct().joinToString(" · ").ifEmpty { "—" })
+        Line("메모", row.annotation?.memo?.ifBlank { null } ?: "—")
+        Line("태그", row.annotation?.tags?.joinToString(" · ")?.ifEmpty { null } ?: "—")
+        message?.let { Text(it, color = Palette.Positive, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp)) }
+        Spacer(Modifier.height(14.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (canCorrect(row)) PrimaryButton("금액·가게·날짜 고치기", onClick = onCorrect)
+            if (!row.categoryAssignments.isNullOrEmpty()) Action("카테고리 바꾸기") { moving = true }
+            Action("메모·태그 수정", onMemo)
+        }
+        if (row.reversed) Note("정정된 거래는 금액·가게·날짜를 다시 고칠 수 없어요.")
+        else if (!canCorrect(row) && row.kind !in incomingKinds) Note("이 거래는 금액·가게·날짜를 앱에서 고칠 수 없어요. PC 웹에서 정리해 주세요.")
+        Spacer(Modifier.height(16.dp))
+    }
+    if (moving) CategoryMove(row, onClose = { moving = false }, onMoved = { moving = false; onMoved() })
+}
+
+private val kindNames = mapOf(
+    "purchase_credit" to "지출", "purchase_debit" to "지출", "purchase_cash" to "지출", "transfer_fee" to "수수료",
+    "own_transfer" to "이체", "card_payment" to "카드 대금 납부", "purchase_refund" to "환불", "purchase_reversal" to "정정",
+    "balance_adjustment" to "잔액 조정", "income" to "수입", "income_reversal" to "수입 취소",
+)
+private val incomingKinds = setOf("income", "purchase_refund", "purchase_reversal", "income_reversal")
+
+@Composable
+private fun Line(label: String, value: String) {
+    Column {
+        Row(Modifier.fillMaxWidth().padding(vertical = 11.dp, horizontal = 2.dp)) {
+            Text(label, color = Palette.Text2, fontSize = 14.sp, modifier = Modifier.width(84.dp))
+            Text(value, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        }
+        HorizontalDivider(color = Palette.Divider)
+    }
+}
+
+@Composable
+private fun Action(text: String, onClick: () -> Unit) = OutlinedButton(
+    onClick = onClick, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp),
+) { Text(text, color = Palette.Text, fontWeight = FontWeight.SemiBold) }
+
+@Composable
+private fun Note(text: String) = Text(text, color = Palette.Text3, fontSize = 12.5.sp, modifier = Modifier.padding(top = 10.dp))
+
+/** Moving one of the transaction's categories to another, after a confirmation, as the web does. */
+@Composable
+private fun CategoryMove(row: HistoryRow, onClose: () -> Unit, onMoved: () -> Unit) {
+    val assignments = row.categoryAssignments.orEmpty()
+    var source by remember { mutableStateOf(assignments.singleOrNull()) }
+    var target by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val loader = rememberLoader { AssetApp.instance.api.options() }
+    val from = source
+    when {
+        from == null -> PickDialog("옮길 카테고리", assignments.map { it.sourceId to it.name },
+            onPick = { id -> source = assignments.first { it.sourceId == id } }, onDismiss = onClose)
+        target == null -> {
+            val options = (loader.state as? com.assetmanagement.app.ui.Load.Ok)?.value
+            val categories = options?.categories.orEmpty().filter { it.id != from.currentId }
+            PickDialog("${from.name} → 새 카테고리", categories.map { it.id to (it.group?.let { g -> "$g · " }.orEmpty() + it.name) },
+                onPick = { id -> target = id to categories.first { it.id == id }.name }, onDismiss = onClose,
+                empty = if (options == null) "카테고리를 불러오는 중이에요." else "옮길 수 있는 카테고리가 없어요.")
+        }
+        else -> AlertDialog(
+            onDismissRequest = { if (!busy) onClose() },
+            title = { Text("카테고리 옮기기", fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text("${from.name}에서 ${target!!.second}(으)로 옮길까요? 카테고리별 집계와 연결된 환불의 분류도 함께 바뀌어요.")
+                    error?.let { Text(it, color = Palette.Negative, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    busy = true; error = null
+                    scope.launch {
+                        try {
+                            AssetApp.instance.api.moveCategory(row.id, from.sourceId, from.currentId, target!!.first)
+                            onMoved()
+                        } catch (e: Exception) {
+                            if (e is kotlinx.coroutines.CancellationException) throw e
+                            error = errorText(e)
+                        } finally { busy = false }
+                    }
+                }) { Text(if (busy) "옮기는 중" else "옮기기", color = Palette.Brand) }
+            },
+            dismissButton = { TextButton(enabled = !busy, onClick = onClose) { Text("취소", color = Palette.Text2) } },
+        )
+    }
+}
+
+/** The memo and up to ten tags of a confirmed transaction. */
+@Composable
+private fun AnnotationForm(row: HistoryRow, onSaved: (String) -> Unit) {
+    var memo by remember { mutableStateOf(row.annotation?.memo.orEmpty()) }
+    var tags by remember { mutableStateOf(row.annotation?.tags.orEmpty().joinToString(", ")) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val parsed = tags.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+    val valid = parsed.size <= 10 && parsed.all { it.codePointCount(0, it.length) <= 24 }
+    val colors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Palette.Brand, unfocusedBorderColor = Palette.Border,
+        focusedContainerColor = Palette.Surface, unfocusedContainerColor = Palette.Surface,
+    )
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Text(row.name + " · " + won(row.amount), color = Palette.Text2, fontSize = 13.sp, modifier = Modifier.padding(bottom = 10.dp))
+            OutlinedTextField(memo, { memo = it.take(1000) }, label = { Text("메모") }, minLines = 3, colors = colors,
+                shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(tags, { tags = it }, label = { Text("태그") }, placeholder = { Text("쉼표로 나눠 적기") }, singleLine = true,
+                colors = colors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+            if (!valid) Text("태그는 한 개에 24자, 10개까지 쓸 수 있어요.", color = Palette.Negative, fontSize = 12.5.sp, modifier = Modifier.padding(top = 6.dp))
+            error?.let { Text(it, color = Palette.Negative, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
+        }
+        PrimaryButton("저장", modifier = Modifier.padding(vertical = 10.dp), enabled = valid, loading = busy) {
+            busy = true; error = null
+            scope.launch {
+                try {
+                    AssetApp.instance.api.saveAnnotation(row.id, memo, parsed, row.annotation?.version ?: 0)
+                    onSaved("메모와 태그를 저장했어요.")
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    error = if ((e as? ApiException)?.status == 409) "다른 곳에서 메모가 바뀌었어요. 적은 내용을 복사해 두고 새로 고침해 주세요." else errorText(e)
+                } finally { busy = false }
+            }
+        }
+    }
+}

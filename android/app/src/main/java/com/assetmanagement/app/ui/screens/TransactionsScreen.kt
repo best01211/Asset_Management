@@ -136,8 +136,12 @@ private fun PendingList(items: List<PendingItem>, onWeb: (String, String) -> Uni
     var selected by remember(items) { mutableStateOf(approvable.map { it.id }.toSet()) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var editing by remember { mutableStateOf<PendingItem?>(null) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(items) { onPendingCount(items.size) }
+    editing?.let { item ->
+        PendingEditDialog(item, onClose = { editing = null }, onSaved = { editing = null; message = "거래를 고쳤어요."; reload() })
+    }
 
     if (items.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -170,7 +174,11 @@ private fun PendingList(items: List<PendingItem>, onWeb: (String, String) -> Uni
                             if (index > 0) HorizontalDivider(color = Palette.Divider)
                             PendingRow(item, item.id in selected,
                                 onToggle = { selected = if (item.id in selected) selected - item.id else selected + item.id },
-                                onOpen = { onWeb("/transactions?tab=review", "거래 검토") })
+                                onOpen = {
+                                    // Duplicates are compared on the web; other won expenses open for fixing here.
+                                    if (item.status == "duplicate_suspected" || item.currency != "KRW") onWeb("/transactions?tab=review", "거래 검토")
+                                    else editing = item
+                                })
                         }
                     }
                 }
@@ -213,11 +221,16 @@ private fun PendingRow(item: PendingItem, checked: Boolean, onToggle: () -> Unit
         icon = null,
         title = item.merchant,
         subtitle = null,
-        modifier = Modifier.clickable(onClick = if (duplicate) onOpen else onToggle),
-        leading = { CheckBox(checked && !duplicate, enabled = !duplicate) },
+        modifier = Modifier.clickable(onClick = onOpen),
+        leading = {
+            // The box picks the expense for approval; the rest of the row opens it.
+            Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = !duplicate, onClick = onToggle).padding(4.dp)) {
+                CheckBox(checked && !duplicate, enabled = !duplicate)
+            }
+        },
         trailing = { Text("-" + won(item.amount_minor), fontWeight = FontWeight.Bold, fontSize = 14.sp) },
     )
-    Row(Modifier.padding(start = 33.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(start = 41.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
         when {
             duplicate -> Pill("중복 의심 · 웹에서 확인", Palette.WarningBg, Palette.Warning)
             item.category == null -> Pill("분류 필요", Palette.WarningBg, Palette.Warning)
@@ -238,7 +251,7 @@ private fun CheckBox(checked: Boolean, enabled: Boolean) {
     ) { if (checked) Icon(Icons.Filled.Check, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(15.dp)) }
 }
 
-private val incoming = setOf("income", "purchase_refund")
+private val incoming = setOf("income", "purchase_refund", "purchase_reversal")
 
 /**
  * This month's confirmed transactions. Typing or picking a category tag searches the last 12 months instead, which
@@ -251,6 +264,7 @@ private fun HistoryTab() {
     val filtering = query.isNotBlank() || category != null
     var wantYear by rememberSaveable { mutableStateOf(false) }
     if (filtering) wantYear = true
+    var openId by rememberSaveable { mutableStateOf<String?>(null) }
     val month = rememberLoader { AssetApp.instance.api.history().rows }
     val year = if (wantYear) rememberLoader {
         val today = LocalDate.now(seoul)
@@ -279,6 +293,9 @@ private fun HistoryTab() {
         if (tagRows != null) CategoryTags(categoryTags(tagRows, category), category) { category = it }
         Spacer(Modifier.height(4.dp))
         val loader = if (filtering) year!! else month
+        // The open transaction is looked up in the list as it loads, so the page shows what a save changed.
+        val open = openId?.let { id -> (loader.state as? Load.Ok)?.value?.firstOrNull { it.id == id } }
+        if (open != null) HistoryDetailDialog(open, onClose = { openId = null }, onChanged = { month.reload(); year?.reload() })
         when (val state = loader.state) {
             Load.Loading -> Loading()
             is Load.Failed -> ErrorBox(state.message, loader.reload)
@@ -286,7 +303,7 @@ private fun HistoryTab() {
                 if (!filtering) {
                     if (state.value.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text("이번 달 확정 거래가 없어요", color = Palette.Text2)
-                    } else HistoryList(state.value)
+                    } else HistoryList(state.value) { openId = it.id }
                     return@Column
                 }
                 val found = state.value.filter { matchesCategory(it, category) && matchesSearch(it, query) }
@@ -295,7 +312,7 @@ private fun HistoryTab() {
                     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                         Text("최근 12개월에서 $what 거래가 없어요", color = Palette.Text2)
                     }
-                } else HistoryList(found, header = listOfNotNull("최근 12개월", category, "${found.size}건").joinToString(" · "))
+                } else HistoryList(found, header = listOfNotNull("최근 12개월", category, "${found.size}건").joinToString(" · ")) { openId = it.id }
             }
         }
     }
@@ -313,7 +330,7 @@ private fun CategoryTags(tags: List<String>, selected: String?, onSelect: (Strin
 }
 
 @Composable
-private fun HistoryList(rows: List<HistoryRow>, header: String? = null) {
+private fun HistoryList(rows: List<HistoryRow>, header: String? = null, onOpen: (HistoryRow) -> Unit) {
     val groups = rows.groupBy { seoulDate(it.date) }
     LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
         if (header != null) item {
@@ -327,7 +344,7 @@ private fun HistoryList(rows: List<HistoryRow>, header: String? = null) {
                 AppCard(padding = PaddingValues(horizontal = 14.dp, vertical = 2.dp)) {
                     dayRows.forEachIndexed { index, row ->
                         if (index > 0) HorizontalDivider(color = Palette.Divider)
-                        HistoryItem(row)
+                        HistoryItem(row) { onOpen(row) }
                     }
                 }
             }
@@ -337,10 +354,11 @@ private fun HistoryList(rows: List<HistoryRow>, header: String? = null) {
 }
 
 @Composable
-private fun HistoryItem(row: HistoryRow) {
+private fun HistoryItem(row: HistoryRow, onOpen: () -> Unit) {
     val category = row.categories.firstOrNull()?.name
     val plus = row.kind in incoming
-    ListRow(categoryIcon(category), row.name, listOfNotNull(category, row.payment).joinToString(" · ").ifEmpty { null }) {
+    ListRow(categoryIcon(category), row.name, listOfNotNull(if (row.reversed) "정정됨" else null, category, row.payment).joinToString(" · ").ifEmpty { null },
+        modifier = Modifier.clickable(onClick = onOpen)) {
         Spacer(Modifier.width(6.dp))
         Text((if (plus) "+" else "") + won(row.amount), fontWeight = FontWeight.Bold, fontSize = 14.sp,
             color = if (plus) Palette.Positive else Palette.Text)

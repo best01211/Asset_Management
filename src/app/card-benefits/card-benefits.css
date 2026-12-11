@@ -35,6 +35,11 @@
   display: grid;
   gap: 8px;
 }
+.cb-setup { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0; padding: 14px 16px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface-muted); }
+.cb-setup p { margin: 4px 0 0; color: var(--text-secondary); font-size: 13px; }
+.cb-setup button { flex: none; }
+.cb-official { display: block; margin-top: 3px; font-size: 12px; font-weight: 500; }
 .cb-picks li {
   display: flex;
   justify-content: space-between;
@@ -257,4 +262,7 @@
 .cb-card-alert:hover { border-color: var(--warning); }
 @media (max-width: 880px) {
   .cs-grid.cb-split { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .cb-setup { flex-wrap: wrap; }
 }

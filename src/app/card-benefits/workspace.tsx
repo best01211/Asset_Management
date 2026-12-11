@@ -29,6 +29,11 @@ import MonthlyReport from './monthly-report'
 import MoneyInput from '../money-input'
 
 const tabs = ['혜택 현황', '결제 추천', '월간 보고서', '약관 관리', '연회비·점검'] as const
+
+const officialCardPage = (name: string) =>
+  name.includes('HeyYoung 체크') ? 'https://www.shinhancard.com/pconts/html/card/apply/check/1196867_2206.html'
+    : name.includes('내일배움 신용카드') ? 'https://www.shinhancard.com/pconts/html/card/apply/credit/1195348_2207.html'
+      : null
 type Tab = (typeof tabs)[number]
 
 function TabNav({ tab, go }: { tab: Tab; go: (tab: Tab) => void }) {
@@ -274,6 +279,7 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
   const capped = view?.cards.filter((c) => c.result.cap !== null).length ?? 0
   const achieved = view?.cards.filter((c) => c.result.terms && c.result.achieved >= 0).length ?? 0
   const withTerms = view?.cards.filter((c) => c.result.terms).length ?? 0
+  const estimable = view?.cards.filter((c) => c.result.terms && !(c.result.tier < 0 && c.result.prior.amount === null)).length ?? 0
   const nextFee = view?.life
     .filter((l) => l.fee && l.fee > 0n && l.feeMonth)
     .map((l) => ({ ...l, wait: (l.feeMonth! - Number(date.slice(5, 7)) + 12) % 12 }))
@@ -349,12 +355,12 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
             <section className="iv-summary">
               <div>
                 <span>이번 달 예상 혜택</span>
-                <strong>{won(total)}</strong>
-                <small>원장 추정 · 원장에 반영하지 않음</small>
+                <strong>{estimable ? won(total) : '산정 불가'}</strong>
+                <small>{estimable ? `산정 가능한 ${estimable}/${data.cards.length}장 기준 · 원장에 반영하지 않음` : '약관 또는 전월 실적을 확인해 주세요'}</small>
               </div>
               <div>
                 <span>남은 월 혜택 한도</span>
-                <b>{capped ? won(capLeft) : '제한 없음'}</b>
+                <b>{!estimable ? '산정 불가' : capped ? won(capLeft) : '제한 없음'}</b>
                 <small>한도 있는 카드 {capped}장 합계</small>
               </div>
               <div>
@@ -370,6 +376,13 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
                 <small>{nextFee ? nextFee.card.name : '연회비 정보 없음'}</small>
               </div>
             </section>
+          )}
+          {tab !== '월간 보고서' && withTerms < data.cards.length && (
+            <div className="cb-setup" role="status">
+              <div><strong>현재 적용 약관 없는 카드 {data.cards.length - withTerms}장</strong>
+                <p>약관이 없거나 적용 기간이 아닌 카드는 혜택을 계산하거나 추천 순위를 정할 수 없습니다. 상품설명서의 조건을 확인해 등록해 주세요.</p></div>
+              <button type="button" onClick={() => navigate({ tab: '약관 관리' })}>약관 관리 열기</button>
+            </div>
           )}
           {tab !== '월간 보고서' && <TabNav tab={tab} go={(t) => navigate({ tab: t })} />}
           {tab === '월간 보고서' && (
@@ -387,7 +400,7 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
                     {month} · {selected.result.terms ? '약관 버전 ' + selected.result.terms.version : '약관 없음'}
                   </small>
                   <h2>{selected.card.name}</h2>
-                  <strong className="iv-valuation">{won(selected.result.total)}</strong>
+                  <strong className="iv-valuation">{!selected.result.terms ? '산정 불가' : selected.result.tier < 0 && selected.result.prior.amount === null ? '산정 보류' : won(selected.result.total)}</strong>
                   <dl className="iv-metrics">
                     {[
                       ['전월 실적', selected.result.prior.amount === null ? '확인 필요' : won(selected.result.prior.amount)],
@@ -463,7 +476,7 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
                               </td>
                               <td>{won(e.line.amount)}</td>
                               <td>
-                                {won(e.benefit)}
+                                {e.reason === 'no_terms' ? '—' : won(e.benefit)}
                                 <small>
                                   {e.reason === 'eligible' ? e.rule + ' ' + benefitText(e.rate_bps, e.flat) + (e.capped ? ' · 한도 적용' : '') : reasonText[e.reason]}
                                 </small>
@@ -526,7 +539,10 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
                   </div>
                   <button type="submit">보유 카드 비교</button>
                 </form>
-                {picks && (
+                {picks && picks.every((p) => p.reason === 'no_terms') ? (
+                  <div className="cb-setup"><p>비교할 카드에 등록된 약관이 없습니다.</p>
+                    <button type="button" onClick={() => navigate({ tab: '약관 관리' })}>약관 등록하기</button></div>
+                ) : picks && (
                   <ol className="cb-picks" aria-label="카드 추천 결과">
                     {picks.map((p, i) => (
                       <li key={p.card.id} className={i === 0 && p.benefit > 0n ? 'best' : undefined}>
@@ -538,12 +554,12 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
                           )}
                           {!p.counts && p.terms && <small>전월 실적에 포함되지 않음</small>}
                         </div>
-                        <strong>{won(p.benefit)}</strong>
+                        <strong>{p.reason === 'no_terms' || p.reason === 'unknown_performance' ? '산정 보류' : won(p.benefit)}</strong>
                       </li>
                     ))}
                   </ol>
                 )}
-                {picks && picks[0]?.benefit === 0n && <p>입력한 결제에 혜택이 예상되는 카드가 없습니다.</p>}
+                {picks && picks.some((p) => p.reason !== 'no_terms' && p.reason !== 'unknown_performance') && picks.every((p) => p.benefit === 0n) && <p>산정 가능한 카드 기준으로 이 결제에 예상되는 혜택이 없습니다.</p>}
                 <small>보유 카드 안에서만 비교하며 카드 발급·해지는 제안하지 않습니다. 이번 달 확정 결제로 이미 사용한 한도를 반영합니다.</small>
               </section>
               <aside className="iv-panel">
@@ -612,14 +628,14 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
           {tab === '약관 관리' && (
             <section className="iv-panel">
               <h2>카드별 약관 버전</h2>
-              <p>약관은 버전으로 보관하며 수정하지 않습니다. 조건이 바뀌면 적용 시작일을 정해 새 버전을 저장하세요.</p>
+              <p>약관은 버전으로 보관하며 수정하지 않습니다. 조건이 바뀌면 적용 시작일을 정해 새 버전을 저장하세요. 건별 횟수·가맹점 제한은 현재 예상 혜택 계산에 반영되지 않습니다.</p>
               {data.cards.map((card) => {
                 const versions = data.terms.filter((t) => t.card_id === card.id).sort((a, b) => b.version - a.version)
                 const active = termsAt(data.terms, card.id, month === date.slice(0, 7) ? date : month + '-01')
                 return (
                   <article key={card.id} className="cb-terms">
                     <div className="iv-header">
-                      <h3>{card.name}</h3>
+                      <h3>{card.name}{officialCardPage(card.name) && <small className="cb-official"><a href={officialCardPage(card.name)!} target="_blank" rel="noopener noreferrer">공식 상품 안내 ↗</a></small>}</h3>
                       <button className="outline" onClick={() => open({ kind: 'terms', card: card.id, base: versions[0] ?? null })}>
                         {versions.length ? '새 버전 작성' : '약관 등록'}
                       </button>
@@ -693,13 +709,13 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
                             {l.feeMonth && <small>{l.feeMonth}월 청구</small>}
                           </td>
                           <td>
-                            {won(l.value)}
+                            {l.confirmed || l.terms ? won(l.value) : '산정 불가'}
                             <small>
-                              {l.basis}
-                              {l.confirmed ? ' ' + l.confirmed + '건 · 원장 추정 ' + won(l.estimated) : ''}
+                              {l.confirmed || l.terms ? l.basis : '약관 미등록'}
+                              {l.confirmed ? ' ' + l.confirmed + '건' + (l.terms ? ' · 원장 추정 ' + won(l.estimated) : '') : ''}
                             </small>
                           </td>
-                          <td>{l.fee && l.fee > 0n ? (l.value >= l.fee ? '+' : '−') + won(l.value >= l.fee ? l.value - l.fee : l.fee - l.value) : '—'}</td>
+                          <td>{(l.confirmed || l.terms) && l.fee && l.fee > 0n ? (l.value >= l.fee ? '+' : '−') + won(l.value >= l.fee ? l.value - l.fee : l.fee - l.value) : '—'}</td>
                           <td>{l.alerts.length ? l.alerts.join(' · ') : '이상 없음'}</td>
                         </tr>
                       ))}
@@ -732,9 +748,9 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
                             <td>
                               {c.statement.start} ~ {c.statement.end}
                             </td>
-                            <td>{won(c.estimate)}</td>
+                            <td>{termsAt(data.terms, c.statement.card_id, c.statement.end ?? c.statement.month + '-01') ? won(c.estimate) : '산정 불가'}</td>
                             <td>{c.actual === null ? '미입력' : won(c.actual)}</td>
-                            <td>{c.actual === null ? '—' : c.actual === c.estimate ? '일치' : won(c.actual - c.estimate)}</td>
+                            <td>{c.actual === null || !termsAt(data.terms, c.statement.card_id, c.statement.end ?? c.statement.month + '-01') ? '—' : c.actual === c.estimate ? '일치' : won(c.actual - c.estimate)}</td>
                           </tr>
                         ))}
                       </tbody>

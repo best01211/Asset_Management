@@ -67,7 +67,16 @@ import java.time.temporal.ChronoUnit
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(onReview: () -> Unit, onWeb: (String, String) -> Unit, onPendingCount: (Int) -> Unit) {
-    val loader = rememberLoader { AssetApp.instance.api.home() }
+    val loader = rememberLoader {
+        val api = AssetApp.instance.api
+        val home = api.home()
+        val budget = runCatching { api.budget(home.month) }.getOrNull()
+        home.copy(
+            spent_minor = budget?.spent_minor ?: home.spent_minor,
+            budget_minor = budget?.total_minor ?: home.budget_minor,
+            scheduled_minor = budget?.scheduled_minor,
+        )
+    }
     when (val state = loader.state) {
         Load.Loading -> Loading()
         is Load.Failed -> ErrorBox(state.message, loader.reload)
@@ -173,26 +182,35 @@ private fun HomeContent(home: Home, onReview: () -> Unit, onWeb: (String, String
 private fun SpendingHero(home: Home, today: LocalDate) {
     val spent = home.spent_minor?.toLongOrNull()
     val budget = home.budget_minor?.toLongOrNull()
-    val ratio = if (spent != null && budget != null && budget > 0) (spent.toFloat() / budget).coerceIn(0f, 1f) else 0f
+    val scheduled = home.scheduled_minor?.toLongOrNull()
+    val left = if (budget != null && spent != null && scheduled != null) budget - spent - scheduled else null
     val daysLeft = today.lengthOfMonth() - today.dayOfMonth + 1
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
             .background(Brush.linearGradient(listOf(Palette.Brand, Palette.BrandDeep, Palette.BrandDeeper)))
             .padding(18.dp),
     ) {
-        Text("이번 달 지출", color = Color.White.copy(alpha = .8f), fontSize = 13.sp)
-        Text(spent?.let(::won) ?: "확인 불가", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold,
+        Text("이번 달 남은 가용 금액", color = Color.White.copy(alpha = .8f), fontSize = 13.sp)
+        Text(left?.let { if (it >= 0) won(it) else "초과 " + won(-it) } ?: "확인 불가",
+            color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(top = 2.dp))
-        Text("확정 지출 기준 · 할부는 이번 달에 쓴 회차만 반영", color = Color.White.copy(alpha = .75f), fontSize = 11.5.sp,
+        Text("월 예산 ${budget?.let(::won) ?: "미설정"}",
+            color = Color.White.copy(alpha = .75f), fontSize = 11.5.sp,
             modifier = Modifier.padding(bottom = 12.dp))
-        if (budget != null && spent != null) {
-            Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = .22f))) {
-                Box(Modifier.fillMaxWidth(ratio).fillMaxHeight().clip(RoundedCornerShape(99.dp)).background(Color.White))
+        if (left != null && budget != null && spent != null && scheduled != null) {
+            val spentPart = spent.coerceAtLeast(0)
+            val scheduledPart = scheduled.coerceAtLeast(0)
+            val availablePart = left.coerceAtLeast(0)
+            val scale = maxOf(budget, spentPart + scheduledPart, 1L).toFloat()
+            Row(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(99.dp))) {
+                if (spentPart > 0) Box(Modifier.weight(spentPart / scale).fillMaxHeight().background(Color.White))
+                if (scheduledPart > 0) Box(Modifier.weight(scheduledPart / scale).fillMaxHeight().background(Color(0xFFFFC878)))
+                if (availablePart > 0) Box(Modifier.weight(availablePart / scale).fillMaxHeight().background(Color.White.copy(alpha = .28f)))
             }
-            val left = budget - spent
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                Text("예산 ${won(budget)}의 ${(spent * 100 / maxOf(budget, 1))}%", color = Color.White.copy(alpha = .9f), fontSize = 12.5.sp, modifier = Modifier.weight(1f))
-                Text(if (left >= 0) "남음 ${won(left)}" else "초과 ${won(-left)}", color = Color.White.copy(alpha = .9f), fontSize = 12.5.sp)
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                BudgetLegend("지출", spent, Color.White, Modifier.weight(1f))
+                BudgetLegend("정기결제", scheduled, Color(0xFFFFC878), Modifier.weight(1f))
+                BudgetLegend("가용", availablePart, Color.White.copy(alpha = .5f), Modifier.weight(1f))
             }
             Text(
                 buildAnnotatedString {
@@ -209,6 +227,18 @@ private fun SpendingHero(home: Home, today: LocalDate) {
         } else {
             Text("월 예산을 정하면 남은 금액을 보여 드려요.", color = Color.White.copy(alpha = .9f), fontSize = 12.5.sp)
         }
+    }
+}
+
+@Composable
+private fun BudgetLegend(label: String, amount: Long, color: Color, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(7.dp).clip(RoundedCornerShape(99.dp)).background(color))
+            Spacer(Modifier.width(5.dp))
+            Text(label, color = Color.White.copy(alpha = .85f), fontSize = 11.sp)
+        }
+        Text(won(amount), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

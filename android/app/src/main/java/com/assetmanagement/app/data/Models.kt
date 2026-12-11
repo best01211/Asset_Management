@@ -13,6 +13,7 @@ data class Home(
     val month: String,
     val spent_minor: String? = null,
     val budget_minor: String? = null,
+    val scheduled_minor: String? = null,
     val review: Review? = null,
     val recovery_count: Int? = null,
     val recurring: List<Upcoming>? = null,

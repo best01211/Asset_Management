@@ -300,7 +300,7 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
     <div className={`shell demo-dashboard${menuOpen ? '' : ' compact'}${page === 'overview' ? ' editorial-home' : ''}`}>
       <aside className="sidebar">
         <div className="home-brand-row">
-          <a className="brand" href={page === 'overview' ? '#overview' : '/demo'} aria-label="자산 관리"><span aria-hidden="true">₩</span> <strong>자산 관리</strong></a>
+          <a className="brand" href={page === 'overview' ? '#overview' : '/demo'} aria-label="자산 관리"><span className="brand-art" aria-hidden="true" /> <strong>자산 관리</strong></a>
           <button className="sidebar-toggle" type="button" aria-controls="demo-main-menu" aria-expanded={menuOpen} aria-label={menuOpen ? '메뉴 접기' : '메뉴 펼치기'} title={menuOpen ? '메뉴 접기' : '메뉴 펼치기'} onClick={() => setMenuOpen(!menuOpen)}>
             <span aria-hidden="true">{menuOpen ? '‹' : '›'}</span>
           </button>

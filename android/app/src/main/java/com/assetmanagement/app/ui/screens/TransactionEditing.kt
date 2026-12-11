@@ -209,8 +209,8 @@ private fun CategoryMove(row: HistoryRow, onClose: () -> Unit, onMoved: () -> Un
         target == null -> {
             val options = (loader.state as? com.assetmanagement.app.ui.Load.Ok)?.value
             val categories = options?.categories.orEmpty().filter { it.id != from.currentId }
-            PickDialog("${from.name} → 새 카테고리", categories.map { it.id to (it.group?.let { g -> "$g · " }.orEmpty() + it.name) },
-                onPick = { id -> target = id to categories.first { it.id == id }.name }, onDismiss = onClose,
+            CategoryPickDialog("${from.name} → 새 카테고리", categories, selectedId = null,
+                onPick = { target = it.id to it.name }, onDismiss = onClose,
                 empty = if (options == null) "카테고리를 불러오는 중이에요." else "옮길 수 있는 카테고리가 없어요.")
         }
         else -> AlertDialog(

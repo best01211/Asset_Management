@@ -5,9 +5,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -34,6 +36,7 @@ import com.assetmanagement.app.data.Budget
 import com.assetmanagement.app.data.errorText
 import com.assetmanagement.app.ui.AppCard
 import com.assetmanagement.app.ui.Bar
+import com.assetmanagement.app.ui.CategoryArtwork
 import com.assetmanagement.app.ui.Chip
 import com.assetmanagement.app.ui.DetailScreen
 import com.assetmanagement.app.ui.Gap
@@ -93,6 +96,8 @@ private fun CategoryBudget(c: Budget.Category, onClick: () -> Unit) {
     val color = when (c.status) { "over" -> Palette.Negative; "warning" -> Palette.Warning; else -> Palette.Brand }
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 9.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            CategoryArtwork(c.name)
+            Spacer(Modifier.width(8.dp))
             Text(c.name, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f),
                 color = if (c.status == "over") Palette.Negative else Palette.Text)
             Text(won(spent), fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = if (c.status == "over") Palette.Negative else Palette.Text)

@@ -75,6 +75,8 @@
 .budget-category-list li > button:hover { background: var(--surface-muted); }
 .budget-category-list li > button[aria-pressed=true] { background: var(--accent-light); }
 .budget-row-title, .budget-row-progress { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.budget-category-art { width: 36px; height: 36px; flex: none; border-radius: 9px; }
+.budget-row-title > strong { margin-right: auto; }
 .budget-row-title > strong { font-size: 15px; font-weight: 600; }
 .budget-row-values { display: flex; flex-wrap: wrap; gap: 2px 16px; }
 .budget-row-values span, .budget-row-progress { font-size: 12px; color: var(--text-secondary); }

@@ -1,6 +1,7 @@
 package com.assetmanagement.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -41,10 +42,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.assetmanagement.app.AssetApp
+import com.assetmanagement.app.R
 import com.assetmanagement.app.data.ChatMessage
 import com.assetmanagement.app.data.errorText
 import com.assetmanagement.app.ui.Bar
@@ -107,6 +110,7 @@ fun AssistantScreen(onBack: () -> Unit) {
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (messages.isEmpty()) item {
+                        Image(painterResource(R.drawable.brand_assistant), null, Modifier.size(104.dp))
                         Text("가계부 기록을 바탕으로 답해 드려요. 아래 질문을 눌러 시작해 보세요.", color = Palette.Text2, fontSize = 14.sp)
                     }
                     items(messages, key = { it.id }) { m -> Bubble(m) }

@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
@@ -8,6 +9,7 @@ import { analyzeBudget, budgetPercent, budgetWon, isBudgetMonth } from '@/lib/mo
 import type { BudgetAnalysis, BudgetGroup, BudgetWorkspaceData } from '@/lib/monthly-budget'
 import { changeMonth } from '@/lib/recurring-payments'
 import { canLeaveDraft } from '../transactions/draft'
+import { categoryArtwork } from '../category-artwork'
 import { BudgetChart, BudgetComparison, BudgetForecastBasis, BudgetInsights, BudgetRisk, groupComparison, statusNames } from './analytics'
 import { BudgetSettings, GroupEditor } from './editors'
 import type { SaveBudget } from './editors'
@@ -48,7 +50,7 @@ function GroupRows({ groups, selected, choose }: { groups: BudgetGroup[]; select
     {groups.length ? <ul>{groups.map((item) => {
       const progress = item.usage === null ? item.status === 'over' ? 1000 : 0 : Number(item.usage < 0n ? 0n : item.usage > 1000n ? 1000n : item.usage)
       return <li key={item.id}><button type="button" aria-pressed={item.id === selected} onClick={() => choose(item.id)}>
-        <span className="budget-row-title"><strong>{item.name}</strong><span className="budget-status" data-tone={item.status}>{statusNames[item.status]}</span></span>
+        <span className="budget-row-title"><Image className="budget-category-art" src={'/icons/' + categoryArtwork(item.name) + '.png'} width={36} height={36} alt="" /><strong>{item.name}</strong><span className="budget-status" data-tone={item.status}>{statusNames[item.status]}</span></span>
         <span className="budget-row-values"><span>예산 <strong>{amount(item.limit)}</strong></span><span>확정 <strong>{amount(item.actual)}</strong></span>
           <span>{item.balance !== null && item.balance < 0n ? '초과' : '잔여'} <strong>{amount(item.balance === null ? null : item.balance < 0n ? -item.balance : item.balance)}</strong></span></span>
         <span className="budget-row-progress"><progress aria-label={`${item.name} 예산 사용률`} value={progress} max="1000" data-tone={item.status} />

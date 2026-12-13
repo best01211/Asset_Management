@@ -44,7 +44,8 @@ export async function GET(request: NextRequest) {
     'account:financial_accounts!pending_transactions_user_id_payment_account_id_fkey(name),' +
     'card:payment_cards!pending_transactions_user_id_card_id_fkey(name),' +
     'category:categories!pending_transactions_user_id_category_id_fkey(name),' +
-    'allocations:pending_purchase_splits!pending_purchase_splits_user_id_pending_id_fkey(category_id)',
+    'allocations:pending_purchase_splits!pending_purchase_splits_user_id_pending_id_fkey(category_id),' +
+    'target:pending_transaction_targets!pending_transaction_targets_user_id_pending_id_fkey(target_id)',
   ).eq('user_id', user.id)
     .order('occurred_at', { ascending: false }).order('id', { ascending: false }).limit(limit + 1)
   query = id ? query.eq('id', id) : query.eq('status', status)
@@ -77,7 +78,8 @@ export async function POST(request: NextRequest) {
       || !isUuid(b.payment_account_id) || !isUuid(b.category_id)
       || (b.request_id != null && (!isUuid(b.request_id) || b.notification_event_id != null))
       || (b.notification_event_id != null && !isUuid(b.notification_event_id))
-      || (b.card_id != null && (!isUuid(b.card_id) || !b.request_id))) {
+      || (b.card_id != null && (!isUuid(b.card_id) || !b.request_id))
+      || (b.target_id != null && !isUuid(b.target_id))) {
     return NextResponse.json({ error: 'INVALID_INPUT' }, { status: 400 })
   }
   const supabase = await createClient()
@@ -94,6 +96,9 @@ export async function POST(request: NextRequest) {
     : await supabase.rpc('create_pending_expense', { ...input, p_notification_event_id: b.notification_event_id ?? null })
   if (error?.message === 'MANUAL_REQUEST_CONFLICT') return NextResponse.json({ error: error.message }, { status: 409 })
   if (error) return NextResponse.json({ error: 'CREATE_PENDING_FAILED' }, { status: 422 })
+  // The payment is already saved; a failed target leaves it on the default target, which the review can change.
+  const pendingId = b.request_id ? data.pending_transaction_id : data
+  if (b.target_id && !(b.request_id && data.replayed)) await supabase.rpc('set_pending_target', { p_id: pendingId, p_target: b.target_id })
   if (b.request_id) return NextResponse.json(data, { status: data.replayed ? 200 : 201 })
   return NextResponse.json({ pending_transaction_id: data, status: 'pending_review' }, { status: 201 })
 }

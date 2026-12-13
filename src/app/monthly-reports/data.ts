@@ -1,4 +1,4 @@
-import { accountBalance, postedIncomes, postedTransfers, readDemoFinance, today } from '@/lib/local-finance'
+import { accountBalance, demoGroupBudgets, demoTotalBudget, postedIncomes, postedTransfers, readDemoFinance, today } from '@/lib/local-finance'
 import { demoIncomeCategories, incomeBuckets, seoulDay } from '@/lib/income'
 import { demoBook } from '../investments/portfolio-data'
 import { annualSnapshot, normalizeClosing, shiftMonth } from '@/lib/period-analysis'
@@ -55,7 +55,7 @@ function demoSnapshot(month: string): Snapshot {
       .filter((p) => p.categoryId === c.id)
       .reduce((n, p) => n + BigInt(p.amount), 0n)
       .toString(),
-    amount_minor: month === today().slice(0, 7) ? String(c.budget) : null,
+    amount_minor: null,
   }))
   const statements = (f.statements || [])
     .filter((s) => s.stage === 'confirmed' && s.month === month)
@@ -138,9 +138,16 @@ function demoSnapshot(month: string): Snapshot {
       total: {
         amount_minor:
           month === today().slice(0, 7)
-            ? String(f.categories.reduce((n, c) => n + BigInt(c.budget), 0n))
+            ? String(demoTotalBudget(f))
             : null,
       },
+      groups: demoGroupBudgets(f, month)
+        .filter((g) => g.spent || (month === today().slice(0, 7) && g.budget != null))
+        .map((g) => ({
+          name: g.name,
+          amount_minor: month === today().slice(0, 7) && g.budget != null ? String(g.budget) : null,
+          spent_minor: g.spent.toString(),
+        })),
       categories,
     },
     accounts,

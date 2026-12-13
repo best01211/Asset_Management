@@ -1,16 +1,19 @@
 import type { NextRequest } from 'next/server'
 import { financeJson, financeRpcError, requireFinanceUser } from '@/lib/finance-api'
 import { isUuid } from '@/lib/supabase/pending-expenses'
-import { cardColumns } from '@/lib/payment-cards'
+import { cardColumns, cardListColumns } from '@/lib/payment-cards'
 
 export async function GET() {
   const { supabase, user, response } = await requireFinanceUser()
   if (!supabase) return response
-  const [cards, accounts] = await Promise.all([
-    supabase.from('payment_cards').select(cardColumns).eq('user_id', user.id).order('kind').order('name'),
+  const list = (columns: string) => supabase.from('payment_cards').select(columns).eq('user_id', user.id).order('kind').order('name')
+  const [listed, accounts] = await Promise.all([
+    list(cardListColumns),
     supabase.from('financial_accounts').select('id,name,kind').eq('user_id', user.id).eq('currency', 'KRW')
       .eq('kind', 'asset').eq('active', true).order('name'),
   ])
+  // Until the CardGorilla link columns exist (migration not applied yet), list the cards without them.
+  const cards = listed.error?.code === '42703' ? await list(cardColumns) : listed
   if (cards.error || accounts.error) return financeJson({ error: 'PAYMENT_CARDS_READ_FAILED' }, 500)
   return financeJson({ cards: cards.data, accounts: accounts.data })
 }

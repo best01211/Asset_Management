@@ -13,6 +13,7 @@ data class Home(
     val month: String,
     val spent_minor: String? = null,
     val budget_minor: String? = null,
+    val scheduled_minor: String? = null,
     val review: Review? = null,
     val recovery_count: Int? = null,
     val recurring: List<Upcoming>? = null,
@@ -44,6 +45,9 @@ data class PendingItem(
     val payment_method: String,
     val status: String,
     val version: Int,
+    val payment_account_id: String? = null,
+    val card_id: String? = null,
+    val category_id: String? = null,
     val account: Named? = null,
     val card: Named? = null,
     val category: Named? = null,
@@ -71,7 +75,13 @@ data class Option(val id: String, val name: String)
 data class AccountOption(val id: String, val name: String, val kind: String)
 
 @Serializable
-data class CategoryOption(val id: String, val name: String, val group: String? = null)
+data class CategoryOption(
+    val id: String,
+    val name: String,
+    val group: String? = null,
+    val group_order: Int? = null,
+    val sort_order: Int? = null,
+)
 
 @Serializable
 data class CardOption(val id: String, val name: String, val kind: String, val account_id: String, val active: Boolean = true)
@@ -105,7 +115,27 @@ data class HistoryRow(
     val kind: String,
     val categories: List<Option> = emptyList(),
     val payment: String? = null,
-)
+    val annotation: Annotation? = null,
+    /** The bank, cash and card accounts the transaction moved money in or out of. */
+    val accounts: List<Option> = emptyList(),
+    /** True once a correction reversed this purchase. */
+    val reversed: Boolean = false,
+    /** The categories that can move to another one; absent when the transaction's category cannot move. */
+    val categoryAssignments: List<CategoryAssignment>? = null,
+    /** Set on check-card purchases: the card used and the account it pays from. */
+    val card: CardLink? = null,
+) {
+    /** The memo and tags the owner wrote, which search also looks in. */
+    @Serializable
+    data class Annotation(val memo: String? = null, val tags: List<String> = emptyList(), val version: Int = 0)
+
+    /** One category of the transaction: [sourceId] as posted, [currentId] and [name] as it shows now. */
+    @Serializable
+    data class CategoryAssignment(val sourceId: String, val currentId: String, val name: String)
+
+    @Serializable
+    data class CardLink(val id: String? = null, val accountId: String)
+}
 
 @Serializable
 data class History(val rows: List<HistoryRow>)
@@ -135,7 +165,47 @@ data class NotificationUpload(
     val card_id: String? = null,
     val parsed: Parsed? = null,
     val failure: String? = null,
+    /** A deposit or withdrawal from a bank app linked to an account; sent instead of [parsed]. */
+    val movement: Movement? = null,
 ) {
     @Serializable
     data class Parsed(val merchant: String, val amount_minor: Long, val occurred_at: String)
+
+    /** [account_id] stays null while the bank app is not linked to an account yet; such events wait on the phone. */
+    @Serializable
+    data class Movement(
+        val account_id: String? = null,
+        val direction: String,
+        val amount_minor: Long,
+        val occurred_at: String,
+        val counterparty: String? = null,
+    )
 }
+
+/** A deposit or withdrawal waiting for the user to say what it was. */
+@Serializable
+data class BankMovement(
+    val id: String,
+    val account_id: String,
+    val account_name: String,
+    /** "in" or "out". */
+    val direction: String,
+    val amount_minor: Long,
+    val occurred_at: String,
+    val counterparty: String? = null,
+    /** The opposite movement of the same amount on another of the user's accounts: together, one transfer. */
+    val pair_id: String? = null,
+    val version: Int,
+    /** A card purchase on the same account that this withdrawal repeats (a debit card payment). */
+    val card_purchase_id: String? = null,
+)
+
+@Serializable
+data class NamedOption(val id: String, val name: String)
+
+@Serializable
+data class BankMovements(
+    val movements: List<BankMovement> = emptyList(),
+    val accounts: List<NamedOption> = emptyList(),
+    val income_categories: List<NamedOption> = emptyList(),
+)

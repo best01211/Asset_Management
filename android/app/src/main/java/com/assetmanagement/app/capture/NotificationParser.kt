@@ -43,6 +43,72 @@ object NotificationParser {
         return Result.Parsed(merchant, amount, occurredAt(full, postedAt))
     }
 
+    /** A deposit ("in") or withdrawal ("out") on a bank account, as a bank app reports it. */
+    data class Movement(
+        val direction: String,
+        val amount: Long,
+        val counterparty: String?,
+        val occurredAt: String,
+        /** Digits of the account number the notification shows, to tell one app's accounts apart. */
+        val accountDigits: String?,
+    )
+
+    // A bank notice names the account: its balance, the word 입출금 or 계좌, or a [입금]/[출금] tag.
+    private val accountNotice = Regex("""잔액|입출금|계좌|\[(?:입금|출금)]""")
+    // Card payments (a debit card withdrawal is reported by the card app), and notices of what has not happened.
+    private val notMovement = listOf("승인", "카드", "취소", "거절", "예정", "실패", "불능")
+    private val accountNumber = Regex("""\d{2,6}(?:-[\d*]{2,8}){1,4}\**""")
+    private val accountEnding = Regex("""\(\s*(\d{3,4})\s*\)""")
+    private val movementNoise = Regex(
+        """(\[[^]]*]|입출금|입금|출금|알림|계좌|님|\d{1,2}[/.-]\d{1,2}|\d{1,2}:\d{2}(?::\d{2})?|[:·|…])""",
+    )
+
+    /**
+     * Reads a deposit or withdrawal from a bank app's notification, or null when it is not one: a card payment,
+     * an ad, a notice of something that did not happen, or one with no amount.
+     * 입출금 names the notification kind, not the direction, so only 입금 or 출금 left after it is removed counts.
+     */
+    fun movement(title: String?, text: String?, postedAt: Long): Movement? {
+        val full = listOfNotNull(title, text).joinToString("\n").replace(' ', ' ').trim()
+        if (full.isEmpty() || !accountNotice.containsMatchIn(full) || notMovement.any { it in full }) return null
+        val words = full.replace("입출금", " ")
+        val incoming = "입금" in words
+        val outgoing = "출금" in words
+        if (incoming == outgoing) return null
+        val amount = amount(full) ?: return null
+        return Movement(
+            direction = if (incoming) "in" else "out",
+            amount = amount,
+            counterparty = counterparty(text?.takeIf { it.isNotBlank() } ?: title.orEmpty()),
+            occurredAt = occurredAt(full, postedAt),
+            accountDigits = accountEnding.find(full)?.groupValues?.get(1)
+                ?: accountNumber.find(full)?.value?.filter(Char::isDigit)?.takeIf { it.length >= 3 },
+        )
+    }
+
+    /** Who the money went to or came from: what is left once the amount, account, time and labels are taken out. */
+    private fun counterparty(source: String): String? = source.replace(' ', ' ').substringBefore("잔액")
+        .replace(accountNumber, " ").replace(accountEnding, " ").replace(amountPattern, " ").replace(movementNoise, " ")
+        .replace(Regex("""\s+"""), " ").trim().trim('-', '/', '(', ')').trim()
+        .takeIf { it.isNotEmpty() }?.take(100)
+
+    // Card number endings. Four digits that are not part of an amount, a date, a time or an account number.
+    private const val notAfterDigits = """(?![\d,.:/\-원])"""
+    private val digitPatterns = listOf(
+        // 신한카드(1234)승인, KB국민카드1234승인, 신한체크(1234), 체크카드 1234
+        Regex("""(?:카드|체크|신용)[^\d\n]{0,4}?\(?\s*(\d{4})\s*\)?$notAfterDigits"""),
+        // 삼성1234승인, 우리(1234) 승인
+        Regex("""(?<![\d,.:/\-])\(?(\d{4})\)?\s*승인"""),
+        // ****1234, *1234, 끝자리 1234, 끝번호:1234
+        Regex("""(?:\*+-?|끝\s*(?:4\s*)?(?:자리|번호)\s*:?\s*)(\d{4})$notAfterDigits"""),
+    )
+
+    /** The last four digits of the card a notification names, or null when it shows none. */
+    fun cardDigits(title: String?, text: String?): String? {
+        val full = listOfNotNull(title, text).joinToString("\n").replace(' ', ' ')
+        return digitPatterns.firstNotNullOfOrNull { it.find(full)?.groupValues?.get(1) }
+    }
+
     private fun amount(full: String): Long? = amountPattern.findAll(full).firstOrNull { match ->
         val before = full.substring(maxOf(0, match.range.first - 6), match.range.first)
         notAmountBefore.none { it in before }

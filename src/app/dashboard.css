@@ -14,6 +14,7 @@
 .demo-dashboard :focus-visible { outline-color: var(--brand-primary); }
 .demo-dashboard .sidebar { background: var(--sidebar-bg); color: #f6eef9; padding: .85rem .65rem; gap: .9rem; }
 .demo-dashboard .brand > span { background: var(--accent-light); color: var(--budget-hero); }
+.demo-dashboard .brand > .brand-art { background: url('/icons/app.png') center / contain no-repeat; }
 .home-brand-row { display: flex; align-items: center; justify-content: space-between; gap: .25rem; }
 .demo-dashboard .brand { gap: .55rem; padding-inline: .35rem; }
 .demo-dashboard .sidebar-toggle {
@@ -149,7 +150,8 @@ a.home-review-status { margin-top: 8px; }
   text-decoration: none; color: inherit; font-size: 14px;
 }
 .home-category-list a:hover .home-category-name { text-decoration: underline; text-underline-offset: 3px; }
-.home-category-name { overflow-wrap: anywhere; }
+.home-category-name { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.home-category-name img { width: 30px; height: 30px; flex: none; border-radius: 8px; }
 .home-category-list strong, .home-share { text-align: end; }
 .home-category-list strong { font-weight: 600; }
 .home-share { color: var(--text-secondary); font-size: 12px; }

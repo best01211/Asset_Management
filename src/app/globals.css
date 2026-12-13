@@ -83,6 +83,7 @@ label { display: grid; gap: .25rem; font-size: .875rem; font-weight: 700; min-wi
 .sidebar a { color: inherit; text-decoration: none; }
 .brand, nav a { display: flex; align-items: center; gap: .75rem; padding: .55rem .6rem; white-space: nowrap; }
 .brand > span { display: grid; place-items: center; width: 1.85rem; height: 1.85rem; flex: none; border-radius: .45rem; background: #a7e8c5; color: #14382d; font-weight: 800; }
+.brand > .brand-art, .login-brand > .brand-art { background: url('/icons/app.png') center / contain no-repeat; }
 nav { display: grid; gap: .3rem; }
 nav a { border-radius: .45rem; font-size: .875rem; }
 nav a:hover, nav a:focus-visible { background: #23473b; }
@@ -187,6 +188,9 @@ td .budget-form { margin: 0; }
 }
 .chatbot-launcher:hover { background: var(--brand-hover); }
 .chatbot-launcher:focus-visible { outline-color: var(--brand-primary); }
+.chatbot-launcher .assistant-art, .ai-avatar .assistant-art { display: block; width: 100%; height: 100%; background: url('/icons/assistant.png') center / contain no-repeat; }
+.chatbot-launcher { overflow: hidden; background: #fff; }
+.chatbot-launcher:hover { background: #f0f7f7; }
 
 .chatbot-logo {
   position: relative;
@@ -395,3 +399,28 @@ html[data-sidebar="collapsed"] .finance-sidebar nav a,
 html[data-sidebar="collapsed"] .finance-sidebar summary,
 html[data-sidebar="collapsed"] .finance-sidebar .nav-signout { justify-content: center; }
 html[data-sidebar="collapsed"] .finance-sidebar details:has(a[aria-current]) > summary { background: var(--sidebar-active, #23473b); }
+/* Card pictures from CardGorilla, and the finder that picks the same card there. */
+.card-image { flex: none; display: inline-grid; place-items: center; overflow: hidden; border-radius: 6px; background: linear-gradient(135deg, var(--accent-light), var(--surface-muted)); border: 1px solid var(--border); }
+.card-image img { width: 100%; height: 100%; object-fit: contain; }
+.card-image[data-empty] b { color: var(--brand-primary); font-size: .8em; }
+.card-image-xs { width: 26px; height: 17px; border-radius: 3px; margin-right: .35rem; vertical-align: -3px; border: 0; background: transparent; }
+.card-image-sm { width: 46px; height: 30px; border-radius: 4px; }
+.card-image-md { width: 84px; height: 54px; font-size: 1.4rem; }
+.card-chips button { display: inline-flex; align-items: center; }
+.card-gorilla { box-sizing: border-box; width: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin: .7rem 0 .4rem; padding: .65rem .75rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-muted); }
+.card-gorilla > div:nth-child(2) { flex: 1 1 18rem; display: grid; gap: .15rem; }
+.card-gorilla small { color: var(--text-secondary); }
+.card-gorilla .row-actions { margin: 0; }
+.gf { display: grid; gap: .6rem; margin: .4rem 0 .6rem; width: 100%; }
+.gf-form { display: flex; align-items: end; flex-wrap: wrap; gap: .55rem; }
+.gf-form label { display: grid; gap: .25rem; flex: 1 1 14rem; font-size: .88rem; }
+.gf-form label:nth-child(2) { flex: 0 1 10rem; }
+.gf-results { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .45rem; max-height: 15.5rem; overflow: auto; }
+.gf-results button { width: 100%; display: flex; align-items: center; gap: .6rem; padding: .45rem .6rem; text-align: left; background: var(--surface); color: var(--text-primary); border: 1px solid var(--border); border-radius: 10px; }
+.gf-results button:hover, .gf-results button[aria-pressed=true] { border-color: var(--brand-primary); background: var(--accent-light); }
+.gf-results span { display: grid; min-width: 0; }
+.gf-results b { font-size: .9rem; overflow-wrap: anywhere; }
+.gf-results small { color: var(--text-secondary); font-weight: 400; font-size: .78rem; }
+.gf-message { margin: 0; color: var(--text-secondary); font-size: .88rem; }
+.gf-message[role=alert] { color: var(--negative); }
+.gf-source { color: var(--text-muted); font-size: .75rem; }

@@ -101,7 +101,7 @@ fun MoreScreen(onOpen: (String) -> Unit, onCapture: () -> Unit, onSignedOut: () 
         }
         Group("앱 설정") {
             MenuRow(Icons.Outlined.NotificationsActive, "결제 알림 수집",
-                value = if (capturing) "켜짐 · 앱 ${app.settings.cardApps.size}개" else "꺼짐", onClick = onCapture)
+                value = if (capturing) "켜짐 · 앱 ${app.settings.cardLinks.size}개" else "꺼짐", onClick = onCapture)
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Alarm, null, tint = Palette.Brand, modifier = Modifier.size(19.dp))
                 Spacer(Modifier.width(11.dp))

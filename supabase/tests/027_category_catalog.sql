@@ -27,10 +27,12 @@ begin
 
  perform public.initialize_category_catalog();
  perform public.initialize_category_catalog();
- if (select count(*) from public.categories where is_system and transaction_type='expense')<>62
+ if (select count(*) from public.categories where is_system and transaction_type='expense')<>47
   or (select count(*) from public.categories where is_system and transaction_type='income')<>16
-  or (select count(*) from public.category_groups where system_key<>'legacy')<>14
-  or (select count(*) from public.tags)<>10 then raise exception 'catalog entries missing or duplicated'; end if;
+  or (select count(*) from public.category_groups where system_key<>'legacy')<>15
+  or (select count(*) from public.tags)<>6
+  or (select count(*) from public.spending_targets)<>6
+  or not exists(select 1 from public.spending_targets where is_default and name='나') then raise exception 'catalog entries missing or duplicated'; end if;
  if not exists(select 1 from public.categories c join public.category_groups g on g.user_id=c.user_id and g.id=c.parent_id
   where c.id=old_category and c.name='Old food category' and g.system_key='legacy')
   or not exists(select 1 from public.transaction_splits where transaction_id=posted and category_id=old_category)

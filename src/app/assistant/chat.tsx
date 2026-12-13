@@ -55,7 +55,7 @@ function AnswerCard({ card, onNavigate }: { card: Card; onNavigate?: () => void 
 }
 
 function Avatar() {
-  return <span className="ai-avatar" aria-hidden="true"><span className="chatbot-logo"><span /></span></span>
+  return <span className="ai-avatar" aria-hidden="true"><span className="assistant-art" /></span>
 }
 
 function Bubble({ message, onNavigate }: { message: Message; onNavigate?: () => void }) {

@@ -102,6 +102,14 @@ fun RecommendScreen(onWeb: (String, String) -> Unit) {
                             modifier = Modifier.padding(top = 6.dp).clickable { onWeb("/card-benefits", "카드 혜택") })
                     }
                 }
+                if (data.results.isNotEmpty() && data.results.all { it.reason == "no_terms" }) {
+                    AppCard {
+                        Text("카드 약관을 먼저 등록해 주세요", fontWeight = FontWeight.Bold)
+                        Text("등록된 카드의 혜택을 아직 계산할 수 없어요.", color = Palette.Text2, fontSize = 13.sp)
+                        Text("웹에서 약관 등록하기", color = Palette.Brand, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 6.dp).clickable { onWeb("/card-benefits?tab=약관 관리", "카드 혜택") })
+                    }
+                }
                 data.results.forEachIndexed { index, item -> CardResultRow(item, index, best = index == 0 && item.benefit_minor != "0") }
                 Text("등록한 약관과 이번 달 실적으로 계산해요. 발급은 권하지 않아요.", color = Palette.Text3, fontSize = 11.5.sp,
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
@@ -115,6 +123,7 @@ fun RecommendScreen(onWeb: (String, String) -> Unit) {
 @Composable
 private fun CardResultRow(item: Recommendations.CardResult, index: Int, best: Boolean) {
     val benefit = item.benefit_minor.toLongOrNull() ?: 0L
+    val pending = item.reason == "no_terms" || item.reason == "unknown_performance"
     Box {
         AppCard(
             modifier = if (best) Modifier.border(2.dp, Palette.Brand, RoundedCornerShape(18.dp)) else Modifier,
@@ -132,8 +141,8 @@ private fun CardResultRow(item: Recommendations.CardResult, index: Int, best: Bo
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(won(benefit), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = if (benefit > 0) Palette.Brand else Palette.Text2)
-                    Text(if (benefit > 0) "혜택 예상" else "혜택 없음", color = Palette.Text3, fontSize = 11.5.sp)
+                    Text(if (pending) "—" else won(benefit), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = if (benefit > 0) Palette.Brand else Palette.Text2)
+                    Text(if (pending) "산정 보류" else if (benefit > 0) "혜택 예상" else "혜택 없음", color = Palette.Text3, fontSize = 11.5.sp)
                 }
             }
             item.remaining_minor?.toLongOrNull()?.let { left ->

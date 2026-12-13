@@ -16,13 +16,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,15 +42,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.assetmanagement.app.AssetApp
 import com.assetmanagement.app.data.ApprovalItem
+import com.assetmanagement.app.data.BankMovements
+import com.assetmanagement.app.data.movementUnits
 import com.assetmanagement.app.data.HistoryRow
 import com.assetmanagement.app.data.PendingItem
 import com.assetmanagement.app.data.errorText
+import com.assetmanagement.app.data.categoryTags
+import com.assetmanagement.app.data.matchesCategory
+import com.assetmanagement.app.data.matchesSearch
 import com.assetmanagement.app.ui.AppCard
+import com.assetmanagement.app.ui.Chip
 import com.assetmanagement.app.ui.ErrorBox
 import com.assetmanagement.app.ui.ListRow
 import com.assetmanagement.app.ui.Load
@@ -108,26 +122,35 @@ private fun PendingTab(onWeb: (String, String) -> Unit, onPendingCount: (Int) ->
         coroutineScope {
             val review = async { api.pending("pending_review") }
             val duplicates = async { api.pending("duplicate_suspected") }
-            (review.await() + duplicates.await()).sortedByDescending { it.occurred_at }
+            // Bank deposits and withdrawals are listed too; if they cannot load, the expenses still show.
+            val movements = async { runCatching { api.bankMovements() }.getOrDefault(BankMovements()) }
+            (review.await() + duplicates.await()).sortedByDescending { it.occurred_at } to movements.await()
         }
     }
     when (val state = loader.state) {
         Load.Loading -> Loading()
         is Load.Failed -> ErrorBox(state.message, loader.reload)
-        is Load.Ok -> PendingList(state.value, onWeb, loader.reload, onPendingCount)
+        is Load.Ok -> PendingList(state.value.first, state.value.second, onWeb, loader.reload, onPendingCount)
     }
 }
 
 @Composable
-private fun PendingList(items: List<PendingItem>, onWeb: (String, String) -> Unit, reload: () -> Unit, onPendingCount: (Int) -> Unit) {
+private fun PendingList(
+    items: List<PendingItem>, movements: BankMovements, onWeb: (String, String) -> Unit, reload: () -> Unit, onPendingCount: (Int) -> Unit,
+) {
     val approvable = items.filter { it.status == "pending_review" }
     var selected by remember(items) { mutableStateOf(approvable.map { it.id }.toSet()) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var editing by remember { mutableStateOf<PendingItem?>(null) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(items) { onPendingCount(items.size) }
+    val movementCount = movementUnits(movements.movements).size
+    LaunchedEffect(items, movementCount) { onPendingCount(items.size + movementCount) }
+    editing?.let { item ->
+        PendingEditDialog(item, onClose = { editing = null }, onSaved = { editing = null; message = "거래를 고쳤어요."; reload() })
+    }
 
-    if (items.isEmpty()) {
+    if (items.isEmpty() && movementCount == 0) {
         Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(Icons.Outlined.CheckCircle, null, tint = Palette.Positive, modifier = Modifier.size(40.dp))
             Spacer(Modifier.height(8.dp))
@@ -142,7 +165,10 @@ private fun PendingList(items: List<PendingItem>, onWeb: (String, String) -> Uni
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
             item {
                 message?.let { Text(it, color = Palette.Positive, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp)) }
-                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (movementCount > 0) Box(Modifier.padding(bottom = 8.dp)) {
+                    BankMovementsCard(movements) { done -> message = done; reload() }
+                }
+                if (items.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("${items.size}건", color = Palette.Text3, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     val all = selected.size == approvable.size && approvable.isNotEmpty()
                     Text(if (all) "선택 해제" else "전체 선택", color = Palette.Brand, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
@@ -158,7 +184,11 @@ private fun PendingList(items: List<PendingItem>, onWeb: (String, String) -> Uni
                             if (index > 0) HorizontalDivider(color = Palette.Divider)
                             PendingRow(item, item.id in selected,
                                 onToggle = { selected = if (item.id in selected) selected - item.id else selected + item.id },
-                                onOpen = { onWeb("/transactions?tab=review", "거래 검토") })
+                                onOpen = {
+                                    // Duplicates are compared on the web; other won expenses open for fixing here.
+                                    if (item.status == "duplicate_suspected" || item.currency != "KRW") onWeb("/transactions?tab=review", "거래 검토")
+                                    else editing = item
+                                })
                         }
                     }
                 }
@@ -167,7 +197,7 @@ private fun PendingList(items: List<PendingItem>, onWeb: (String, String) -> Uni
         }
         val chosen = approvable.filter { it.id in selected }
         val total = chosen.filter { it.currency == "KRW" }.sumOf { it.amount_minor.toLong() }
-        Box(Modifier.background(Palette.Background).padding(horizontal = 16.dp, vertical = 10.dp)) {
+        if (items.isNotEmpty()) Box(Modifier.background(Palette.Background).padding(horizontal = 16.dp, vertical = 10.dp)) {
             PrimaryButton(
                 if (chosen.isEmpty()) "승인할 거래를 골라 주세요" else "선택한 ${chosen.size}건 승인 · ${won(total)}",
                 enabled = chosen.isNotEmpty(), loading = busy,
@@ -201,11 +231,16 @@ private fun PendingRow(item: PendingItem, checked: Boolean, onToggle: () -> Unit
         icon = null,
         title = item.merchant,
         subtitle = null,
-        modifier = Modifier.clickable(onClick = if (duplicate) onOpen else onToggle),
-        leading = { CheckBox(checked && !duplicate, enabled = !duplicate) },
+        modifier = Modifier.clickable(onClick = onOpen),
+        leading = {
+            // The box picks the expense for approval; the rest of the row opens it.
+            Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = !duplicate, onClick = onToggle).padding(4.dp)) {
+                CheckBox(checked && !duplicate, enabled = !duplicate)
+            }
+        },
         trailing = { Text("-" + won(item.amount_minor), fontWeight = FontWeight.Bold, fontSize = 14.sp) },
     )
-    Row(Modifier.padding(start = 33.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(start = 41.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
         when {
             duplicate -> Pill("중복 의심 · 웹에서 확인", Palette.WarningBg, Palette.Warning)
             item.category == null -> Pill("분류 필요", Palette.WarningBg, Palette.Warning)
@@ -226,44 +261,114 @@ private fun CheckBox(checked: Boolean, enabled: Boolean) {
     ) { if (checked) Icon(Icons.Filled.Check, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(15.dp)) }
 }
 
-private val incoming = setOf("income", "purchase_refund")
+private val incoming = setOf("income", "purchase_refund", "purchase_reversal")
 
+/**
+ * This month's confirmed transactions. Typing or picking a category tag searches the last 12 months instead, which
+ * load once, the first time, and stay for the rest of the visit so later searches filter on the phone.
+ */
 @Composable
 private fun HistoryTab() {
-    val loader = rememberLoader { AssetApp.instance.api.history().rows }
-    when (val state = loader.state) {
-        Load.Loading -> Loading()
-        is Load.Failed -> ErrorBox(state.message, loader.reload)
-        is Load.Ok -> {
-            if (state.value.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("이번 달 확정 거래가 없어요", color = Palette.Text2) }
-                return
-            }
-            val groups = state.value.groupBy { seoulDate(it.date) }
-            LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-                groups.forEach { (date, rows) ->
-                    item(key = date.toString()) {
-                        Text(dayLabel(date), color = Palette.Text3, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp, start = 2.dp))
-                        AppCard(padding = PaddingValues(horizontal = 14.dp, vertical = 2.dp)) {
-                            rows.forEachIndexed { index, row ->
-                                if (index > 0) HorizontalDivider(color = Palette.Divider)
-                                HistoryItem(row)
-                            }
-                        }
-                    }
+    var query by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf<String?>(null) }
+    val filtering = query.isNotBlank() || category != null
+    var wantYear by rememberSaveable { mutableStateOf(false) }
+    if (filtering) wantYear = true
+    var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    val month = rememberLoader { AssetApp.instance.api.history().rows }
+    val year = if (wantYear) rememberLoader {
+        val today = LocalDate.now(seoul)
+        val from = today.minusMonths(11).withDayOfMonth(1)
+        AssetApp.instance.api.history(from.toString(), today.withDayOfMonth(today.lengthOfMonth()).toString()).rows
+    } else null
+    Column(Modifier.fillMaxSize()) {
+        OutlinedTextField(
+            query, { query = it.take(50) },
+            singleLine = true,
+            placeholder = { Text("가게, 카테고리, 카드, 메모, 금액으로 찾기") },
+            leadingIcon = { Icon(Icons.Outlined.Search, null, tint = Palette.Text3) },
+            trailingIcon = {
+                if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, "검색어 지우기", tint = Palette.Text3) }
+            },
+            shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Palette.Brand, unfocusedBorderColor = Palette.Border,
+                focusedContainerColor = Palette.Surface, unfocusedContainerColor = Palette.Surface,
+            ),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        )
+        // Tags come from the 12 months once they are here, else from this month, so the row is never empty for long.
+        val tagRows = (year?.state as? Load.Ok)?.value ?: (month.state as? Load.Ok)?.value
+        if (tagRows != null) CategoryTags(categoryTags(tagRows, category), category) { category = it }
+        Spacer(Modifier.height(4.dp))
+        val loader = if (filtering) year!! else month
+        // The open transaction is looked up in the list as it loads, so the page shows what a save changed.
+        val open = openId?.let { id -> (loader.state as? Load.Ok)?.value?.firstOrNull { it.id == id } }
+        if (open != null) HistoryDetailDialog(open, onClose = { openId = null }, onChanged = { month.reload(); year?.reload() })
+        when (val state = loader.state) {
+            Load.Loading -> Loading()
+            is Load.Failed -> ErrorBox(state.message, loader.reload)
+            is Load.Ok -> {
+                if (!filtering) {
+                    if (state.value.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("이번 달 확정 거래가 없어요", color = Palette.Text2)
+                    } else HistoryList(state.value) { openId = it.id }
+                    return@Column
                 }
-                item { Spacer(Modifier.height(12.dp)) }
+                val found = state.value.filter { matchesCategory(it, category) && matchesSearch(it, query) }
+                if (found.isEmpty()) {
+                    val what = listOfNotNull(category, query.trim().ifEmpty { null }?.let { "“$it”" }).joinToString(" · ")
+                    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                        Text("최근 12개월에서 $what 거래가 없어요", color = Palette.Text2)
+                    }
+                } else HistoryList(found, header = listOfNotNull("최근 12개월", category, "${found.size}건").joinToString(" · ")) { openId = it.id }
             }
         }
     }
 }
 
+/** One row of category tags; the picked one shows first so it stays in view, and tapping it again clears it. */
 @Composable
-private fun HistoryItem(row: HistoryRow) {
+private fun CategoryTags(tags: List<String>, selected: String?, onSelect: (String?) -> Unit) {
+    if (tags.isEmpty()) return
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        item { Chip("전체", selected == null) { onSelect(null) } }
+        items(tags, key = { it }) { tag -> Chip(tag, tag == selected, categoryIcon(tag)) { onSelect(if (tag == selected) null else tag) } }
+    }
+}
+
+@Composable
+private fun HistoryList(rows: List<HistoryRow>, header: String? = null, onOpen: (HistoryRow) -> Unit) {
+    val groups = rows.groupBy { seoulDate(it.date) }
+    LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+        if (header != null) item {
+            Text(header, color = Palette.Text3, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 2.dp, top = 2.dp))
+        }
+        groups.forEach { (date, dayRows) ->
+            item(key = date.toString()) {
+                Text(if (header != null && date.year != LocalDate.now(seoul).year) "${date.year}년 " + dayLabel(date) else dayLabel(date),
+                    color = Palette.Text3, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp, start = 2.dp))
+                AppCard(padding = PaddingValues(horizontal = 14.dp, vertical = 2.dp)) {
+                    dayRows.forEachIndexed { index, row ->
+                        if (index > 0) HorizontalDivider(color = Palette.Divider)
+                        HistoryItem(row) { onOpen(row) }
+                    }
+                }
+            }
+        }
+        item { Spacer(Modifier.height(12.dp)) }
+    }
+}
+
+@Composable
+private fun HistoryItem(row: HistoryRow, onOpen: () -> Unit) {
     val category = row.categories.firstOrNull()?.name
     val plus = row.kind in incoming
-    ListRow(categoryIcon(category), row.name, listOfNotNull(category, row.payment).joinToString(" · ").ifEmpty { null }) {
+    ListRow(categoryIcon(category), row.name, listOfNotNull(if (row.reversed) "정정됨" else null, category, row.payment).joinToString(" · ").ifEmpty { null },
+        modifier = Modifier.clickable(onClick = onOpen)) {
         Spacer(Modifier.width(6.dp))
         Text((if (plus) "+" else "") + won(row.amount), fontWeight = FontWeight.Bold, fontSize = 14.sp,
             color = if (plus) Palette.Positive else Palette.Text)

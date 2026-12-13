@@ -35,6 +35,11 @@
   display: grid;
   gap: 8px;
 }
+.cb-setup { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0; padding: 14px 16px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface-muted); }
+.cb-setup p { margin: 4px 0 0; color: var(--text-secondary); font-size: 13px; }
+.cb-setup button { flex: none; }
+.cb-official { display: block; margin-top: 3px; font-size: 12px; font-weight: 500; }
 .cb-picks li {
   display: flex;
   justify-content: space-between;
@@ -288,4 +293,37 @@
 }
 @media (max-width: 880px) {
   .cs-grid.cb-split { grid-template-columns: 1fr; }
+}
+/* Benefits from CardGorilla: pick the card, match each benefit to a category, then fill the terms editor. */
+.gb-wrap { margin-bottom: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-muted); }
+.gb-wrap > summary { padding: 10px 14px; font-weight: 700; cursor: pointer; color: var(--brand-hover); }
+.gb { display: grid; gap: 10px; padding: 0 14px 14px; }
+.gb-lead { margin: 0; color: var(--text-secondary); font-size: 13px; }
+.gb-head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.gb-head > div:nth-child(2) { flex: 1 1 220px; display: grid; gap: 2px; }
+.gb-head small { color: var(--text-secondary); font-size: 12px; }
+.gb-head a { font-size: 12px; }
+.gb-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.gb-actions button { padding: 4px 10px; font-size: 12px; }
+.gb-table { max-height: 300px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.gb-table table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+.gb-table th:nth-child(1) { width: 36px; }
+.gb-table th:nth-child(3) { width: 150px; }
+.gb-table th:nth-child(4) { width: 150px; }
+.gb-table th { position: sticky; top: 0; background: var(--surface); text-align: left; font-size: 12px; color: var(--text-secondary); padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.gb-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.gb-table td:nth-child(2) > * { display: block; overflow-wrap: anywhere; }
+.gb-table td:nth-child(3) { color: var(--brand-primary); font-weight: 600; font-size: 12px; }
+.gb-table tr[data-off] td:nth-child(n+2) { color: var(--text-muted); }
+.gb-table tr[data-off] td:nth-child(3) { font-weight: 400; }
+.gb-table select { width: 100%; font-size: 12px; }
+.gb-hint { color: var(--warning); font-size: 11px; }
+.gb-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.gb-foot small { color: var(--text-secondary); font-size: 12px; }
+.cb-seed { display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--accent-light); font-size: 13px; }
+.cb-seed ul { margin: 4px 0 0; padding-left: 18px; color: var(--text-secondary); }
+.cb-card-top .card-image { margin-right: 2px; }
+.cb-card-top .cb-card-name { margin-right: auto; }
+@media (max-width: 600px) {
+  .cb-setup { flex-wrap: wrap; }
 }

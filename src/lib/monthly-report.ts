@@ -20,6 +20,8 @@ export type Snapshot = {
   }
   budget: {
     total: { amount_minor: string | null } | null
+    /** Budgets are set per group; closings saved before groups had budgets only list categories. */
+    groups?: { name: string; amount_minor: string | null; spent_minor: string }[]
     categories: { name: string; amount_minor: string | null; spent_minor: string }[]
   }
   accounts: Balance[]
@@ -53,8 +55,10 @@ export function reportRows(snapshot: Snapshot, version: number | null) {
   ]
   for (const category of snapshot.ledger.categories)
     rows.push(['카테고리 지출', category.name, category.amount_minor])
-  for (const category of snapshot.budget.categories) {
-    rows.push(['카테고리 예산', category.name, category.amount_minor ?? '미설정'])
+  if (snapshot.budget.groups) {
+    for (const group of snapshot.budget.groups) rows.push(['대분류 예산', group.name, group.amount_minor ?? '미설정'])
+  } else {
+    for (const category of snapshot.budget.categories) rows.push(['카테고리 예산', category.name, category.amount_minor ?? '미설정'])
   }
   for (const account of snapshot.accounts)
     rows.push([

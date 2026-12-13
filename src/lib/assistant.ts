@@ -20,7 +20,10 @@ export type BudgetSnap = {
   spent: bigint
   /** Recurring payments still due this month (KRW). */
   scheduled: bigint
-  categories: { id: string; name: string; budget: bigint | null; spent: bigint }[]
+  /** Budgets are set on category groups. */
+  groups?: { id: string; name: string; budget: bigint | null; spent: bigint }[]
+  /** Older clients still send minor categories; their budgets are always empty now. */
+  categories?: { id: string; name: string; budget: bigint | null; spent: bigint }[]
 }
 export type IncomeSnap = {
   received: bigint
@@ -308,7 +311,7 @@ function monthlyOverview(args: Record<string, unknown>, snap: Snapshot): ToolRes
     .sort((a, b) => (b.won - b.previous > a.won - a.previous ? 1 : -1)).slice(0, 3)
   const budget = snap.budget && snap.budget.month === m ? snap.budget : null
   const remaining = budget && budget.total !== null ? budget.total - budget.spent - budget.scheduled : null
-  const flagged = budget ? budget.categories.filter((c) => c.budget !== null && c.budget > 0n && c.spent * 100n >= c.budget * 80n)
+  const flagged = budget ? (budget.groups ?? budget.categories ?? []).filter((c) => c.budget !== null && c.budget > 0n && c.spent * 100n >= c.budget * 80n)
     .map((c) => ({ name: c.name, budget_won: c.budget!.toString(), spent_won: c.spent.toString(), over: c.spent > c.budget! })) : []
   const leftIncome = active && snap.income ? snap.income.recurring.filter((r) => !r.received) : []
   const link = links(snap)
@@ -323,7 +326,7 @@ function monthlyOverview(args: Record<string, unknown>, snap: Snapshot): ToolRes
   if (remaining !== null) items.push({ label: '실제 남은 예산', amount: remaining.toString(),
     note: budget!.scheduled > 0n ? '남은 정기 결제 ' + won(budget!.scheduled) + ' 반영' : undefined, tone: remaining < 0n ? 'negative' : 'positive' })
   const cards: Card[] = items.length ? [{ kind: 'metrics', items, href: link.budgets, link: '예산에서 보기' }] : []
-  if (flagged.length) cards.push({ kind: 'list', title: '예산 주의 분류', href: link.budgets, link: '예산에서 보기',
+  if (flagged.length) cards.push({ kind: 'list', title: '예산 주의 대분류', href: link.budgets, link: '예산에서 보기',
     rows: flagged.map((c) => ({ label: c.name, detail: (c.over ? '초과 · ' : '80% 이상 · ') + '예산 ' + won(BigInt(c.budget_won)), amount: c.spent_won })) })
   else if (rising.length) cards.push({ kind: 'list', title: '지난달보다 늘어난 분류', href: link.transactions({ month: m, type: 'expense' }), link: '거래 내역에서 보기',
     rows: rising.map((c) => ({ label: c.name, detail: '+' + won(c.won - c.previous), amount: c.won.toString() })) })

@@ -139,10 +139,37 @@ function Wallet({ cards, guide, name, selectedId, month, current, onSelect, aler
             }))
             .sort((a, b) => Number(b.top) - Number(a.top) || b.order - a.order)
           const left = r.cap === null ? null : r.cap - r.used > 0n ? r.cap - r.used : 0n
+          const flags = alerts.filter((a) => a.card === card.id).length
+          if (card.id !== selectedId) {
+            // Cards other than the selected one fold to one line: this month's benefit and where it pays best.
+            const first = uses[0]
+            return (
+              <li key={card.id} className="cb-card" data-folded data-inactive={!active || undefined}>
+                <div className="cb-card-top">
+                  <button type="button" className="cb-card-name" aria-pressed={false} onClick={() => onSelect(card.id)}>
+                    {card.name}
+                  </button>
+                  <b className="cb-card-total">{!r.terms ? '약관 미등록' : active ? won(r.total) : '혜택 없음'}</b>
+                </div>
+                {(first || flags > 0) && (
+                  <p className="cb-card-brief">
+                    {first && (
+                      <span>
+                        {first.top && <><i aria-hidden="true">★ </i><span className="home-visually-hidden">가장 유리: </span></>}
+                        {first.where} <b>{first.rate}</b>
+                        {uses.length > 1 && <small> 외 {uses.length - 1}곳</small>}
+                      </span>
+                    )}
+                    {flags > 0 && <em>알림 {flags}</em>}
+                  </p>
+                )}
+              </li>
+            )
+          }
           return (
-            <li key={card.id} className="cb-card" data-selected={card.id === selectedId || undefined} data-inactive={!active || undefined}>
+            <li key={card.id} className="cb-card" data-selected data-inactive={!active || undefined}>
               <div className="cb-card-top">
-                <button type="button" className="cb-card-name" aria-pressed={card.id === selectedId} onClick={() => onSelect(card.id)}>
+                <button type="button" className="cb-card-name" aria-pressed={true} onClick={() => onSelect(card.id)}>
                   {card.name}
                 </button>
                 {card.kind && <span className="cb-card-kind">{card.kind === 'check' ? '체크' : '신용'}</span>}
@@ -382,103 +409,107 @@ export default function CardBenefits({ demo }: { demo: boolean }) {
               <Wallet cards={view.cards} guide={view.guide} name={name} selectedId={selectedId} month={month} current={month === date.slice(0, 7)}
                 alerts={alerts.filter((a) => a.tab !== '혜택 현황')} onSelect={(card) => navigate({ card })} onAlert={(a) => navigate({ tab: a.tab, card: a.card })} />
               {selected && (
-                <aside className="iv-panel">
-                  <small>
-                    {month} · {selected.result.terms ? '약관 버전 ' + selected.result.terms.version : '약관 없음'}
-                  </small>
-                  <h2>{selected.card.name}</h2>
-                  <strong className="iv-valuation">{won(selected.result.total)}</strong>
-                  <dl className="iv-metrics">
-                    {[
-                      ['전월 실적', selected.result.prior.amount === null ? '확인 필요' : won(selected.result.prior.amount)],
-                      ['실적 근거', basisText(selected.result.prior)],
-                      ['적용 구간', tierText(selected.result)],
-                      ['월 통합 한도', selected.result.cap === null ? '제한 없음' : won(selected.result.cap)],
-                      ['사용한 한도', won(selected.result.used)],
-                      ['혜택 규칙', selected.result.terms ? selected.result.terms.rules.length + '개' : '—'],
-                    ].map(([k, v]) => (
-                      <div key={k}>
-                        <dt>{k}</dt>
-                        <dd>{v}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                  {selected.result.terms && <><h3>이번 달 실적</h3><Progress result={selected.result} /></>}
-                  <div className="iv-tools">
-                    <button className="outline" onClick={() => open({ kind: 'performance', card: selected.card.id })}>
-                      {prior} 카드사 실적 입력
-                    </button>
-                    <button
-                      className="outline"
-                      onClick={() => open({ kind: 'terms', card: selected.card.id, base: latest(selected.card.id) })}
-                    >
-                      {latest(selected.card.id) ? '약관 새 버전' : '약관 등록'}
-                    </button>
+                <aside className="iv-panel cb-detail">
+                  <div className="cb-detail-main">
+                    <small>
+                      {month} · {selected.result.terms ? '약관 버전 ' + selected.result.terms.version : '약관 없음'}
+                    </small>
+                    <h2>{selected.card.name}</h2>
+                    <strong className="iv-valuation">{won(selected.result.total)}</strong>
+                    <dl className="iv-metrics">
+                      {[
+                        ['전월 실적', selected.result.prior.amount === null ? '확인 필요' : won(selected.result.prior.amount)],
+                        ['실적 근거', basisText(selected.result.prior)],
+                        ['적용 구간', tierText(selected.result)],
+                        ['월 통합 한도', selected.result.cap === null ? '제한 없음' : won(selected.result.cap)],
+                        ['사용한 한도', won(selected.result.used)],
+                        ['혜택 규칙', selected.result.terms ? selected.result.terms.rules.length + '개' : '—'],
+                      ].map(([k, v]) => (
+                        <div key={k}>
+                          <dt>{k}</dt>
+                          <dd>{v}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    {selected.result.terms && <><h3>이번 달 실적</h3><Progress result={selected.result} /></>}
+                    <div className="iv-tools">
+                      <button className="outline" onClick={() => open({ kind: 'performance', card: selected.card.id })}>
+                        {prior} 카드사 실적 입력
+                      </button>
+                      <button
+                        className="outline"
+                        onClick={() => open({ kind: 'terms', card: selected.card.id, base: latest(selected.card.id) })}
+                      >
+                        {latest(selected.card.id) ? '약관 새 버전' : '약관 등록'}
+                      </button>
+                    </div>
                   </div>
-                  <h3>결제별 혜택</h3>
-                  {selected.result.lines.length ? (
-                    <div className="cs-scroll">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>거래일 / 가맹점</th>
-                            <th>금액</th>
-                            <th>혜택</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {selected.result.lines.map((e, i) => (
-                            <tr key={e.line.tx + i}>
-                              <td>
-                                <Link
-                                  href={
-                                    '/transactions?tab=history&id=' +
-                                    encodeURIComponent(e.line.tx) +
-                                    '&month=' +
-                                    e.line.date.slice(0, 7) +
-                                    (demo ? '&mode=demo' : '')
-                                  }
-                                >
-                                  {e.line.merchant}
-                                </Link>
-                                <small>
-                                  {e.line.date} · {e.line.category_id ? name(e.line.category_id) : '미분류'}
-                                  {e.line.installment && ' · 할부'}
-                                  {e.line.overseas && ' · 해외'}
-                                </small>
-                                {BigInt(e.line.amount) > 0n && (
-                                  <button
-                                    type="button"
-                                    className="cb-mark"
-                                    aria-pressed={!!e.line.overseas}
-                                    onClick={() =>
-                                      setOverseas(demo, e.line.tx, !e.line.overseas)
-                                        .then(() => done(e.line.merchant + (e.line.overseas ? ' 해외 결제 표시를 해제했습니다.' : '을 해외 결제로 표시했습니다.')))
-                                        .catch((err) => fail(err.message))
+                  <section className="cb-detail-lines" aria-labelledby="cb-lines-title">
+                    <h3 id="cb-lines-title">결제별 혜택</h3>
+                    {selected.result.lines.length ? (
+                      <div className="cs-scroll">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>거래일 / 가맹점</th>
+                              <th>금액</th>
+                              <th>혜택</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {selected.result.lines.map((e, i) => (
+                              <tr key={e.line.tx + i}>
+                                <td>
+                                  <Link
+                                    href={
+                                      '/transactions?tab=history&id=' +
+                                      encodeURIComponent(e.line.tx) +
+                                      '&month=' +
+                                      e.line.date.slice(0, 7) +
+                                      (demo ? '&mode=demo' : '')
                                     }
                                   >
-                                    {e.line.overseas ? '해외 표시 해제' : '해외 결제로 표시'}
-                                  </button>
-                                )}
-                              </td>
-                              <td>{won(e.line.amount)}</td>
-                              <td>
-                                {won(e.benefit)}
-                                <small>
-                                  {e.reason === 'eligible' ? e.rule + ' ' + benefitText(e.rate_bps, e.flat) + (e.capped ? ' · 한도 적용' : '') : reasonText[e.reason]}
-                                </small>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <p>{month} 확정된 카드 결제가 없습니다.</p>
-                  )}
-                  <small>
-                    혜택은 확정 원장과 입력한 약관으로 계산한 추정치입니다. 실제 혜택은 카드사 명세서의 청구 할인으로 확인하세요.
-                  </small>
+                                    {e.line.merchant}
+                                  </Link>
+                                  <small>
+                                    {e.line.date} · {e.line.category_id ? name(e.line.category_id) : '미분류'}
+                                    {e.line.installment && ' · 할부'}
+                                    {e.line.overseas && ' · 해외'}
+                                  </small>
+                                  {BigInt(e.line.amount) > 0n && (
+                                    <button
+                                      type="button"
+                                      className="cb-mark"
+                                      aria-pressed={!!e.line.overseas}
+                                      onClick={() =>
+                                        setOverseas(demo, e.line.tx, !e.line.overseas)
+                                          .then(() => done(e.line.merchant + (e.line.overseas ? ' 해외 결제 표시를 해제했습니다.' : '을 해외 결제로 표시했습니다.')))
+                                          .catch((err) => fail(err.message))
+                                      }
+                                    >
+                                      {e.line.overseas ? '해외 표시 해제' : '해외 결제로 표시'}
+                                    </button>
+                                  )}
+                                </td>
+                                <td>{won(e.line.amount)}</td>
+                                <td>
+                                  {won(e.benefit)}
+                                  <small>
+                                    {e.reason === 'eligible' ? e.rule + ' ' + benefitText(e.rate_bps, e.flat) + (e.capped ? ' · 한도 적용' : '') : reasonText[e.reason]}
+                                  </small>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <p>{month} 확정된 카드 결제가 없습니다.</p>
+                    )}
+                    <small>
+                      혜택은 확정 원장과 입력한 약관으로 계산한 추정치입니다. 실제 혜택은 카드사 명세서의 청구 할인으로 확인하세요.
+                    </small>
+                  </section>
                 </aside>
               )}
             </div>

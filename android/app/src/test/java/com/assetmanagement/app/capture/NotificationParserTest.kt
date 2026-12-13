@@ -70,4 +70,32 @@ class NotificationParserTest {
         assertEquals(null, digits("신한카드", "신한카드 2026.12.08 승인 1500원 편의점"))
         assertEquals(null, digits("결제 완료", "GS25 역삼점에서 3,200원 결제했어요"))
     }
+
+    private fun movement(title: String?, text: String?) = NotificationParser.movement(title, text, posted)
+
+    @Test fun bankDepositNamesItsAccountEnding() {
+        // 입출금 is the kind of notice; the title says which way the money went.
+        assertEquals(
+            NotificationParser.Movement("in", 50000, "홍길동", "2026-12-08T09:30:00+09:00", "7298"),
+            movement("입금", "50,000원 홍길동 입출금(7298) 12.08 09:30 잔액 110,627원"),
+        )
+    }
+
+    @Test fun bankWithdrawalWithMaskedAccountNumber() {
+        assertEquals(
+            NotificationParser.Movement("out", 50000, "토스 홍길동", "2026-12-08T09:30:00+09:00", "1002343325"),
+            movement("우리WON뱅킹 입출금알림", "[출금] 토스 홍길동 50,000원 1002-343-325***계좌 12/08 09:30:12 잔액 3,000원"),
+        )
+        // Cut short on the lock screen, it still has what is needed.
+        assertEquals("out", movement("우리WON뱅킹 입출금알림", "[출금] 토스 홍길동 50,000원 1002-343-325***계좌 12/08 09:30:…")?.direction)
+    }
+
+    @Test fun cardPaymentsAndNoticesAreNotMovements() {
+        assertEquals(null, movement("신한카드", "신한체크승인 홍*동 5,600원 12/08 09:41 스타벅스 잔액 100,000원"))
+        assertEquals(null, movement("KB스타뱅킹", "자동이체 출금 예정 30,000원 12/10 잔액 부족"))
+        assertEquals(null, movement("우리WON뱅킹 입출금알림", "[출금] 이체 취소 50,000원 1002-343-325***계좌"))
+        assertEquals(null, movement("카카오톡", "5만원 입금해 줄게"))
+        assertEquals(null, movement("입출금 안내", "잔액 110,627원"))
+        assertEquals(null, movement("KB국민카드", "KB국민카드1234승인\n홍*동님\n5,600원 일시불\n12/08 09:41\n스타벅스강남R\n누적1,234,000원"))
+    }
 }

@@ -165,7 +165,47 @@ data class NotificationUpload(
     val card_id: String? = null,
     val parsed: Parsed? = null,
     val failure: String? = null,
+    /** A deposit or withdrawal from a bank app linked to an account; sent instead of [parsed]. */
+    val movement: Movement? = null,
 ) {
     @Serializable
     data class Parsed(val merchant: String, val amount_minor: Long, val occurred_at: String)
+
+    /** [account_id] stays null while the bank app is not linked to an account yet; such events wait on the phone. */
+    @Serializable
+    data class Movement(
+        val account_id: String? = null,
+        val direction: String,
+        val amount_minor: Long,
+        val occurred_at: String,
+        val counterparty: String? = null,
+    )
 }
+
+/** A deposit or withdrawal waiting for the user to say what it was. */
+@Serializable
+data class BankMovement(
+    val id: String,
+    val account_id: String,
+    val account_name: String,
+    /** "in" or "out". */
+    val direction: String,
+    val amount_minor: Long,
+    val occurred_at: String,
+    val counterparty: String? = null,
+    /** The opposite movement of the same amount on another of the user's accounts: together, one transfer. */
+    val pair_id: String? = null,
+    val version: Int,
+    /** A card purchase on the same account that this withdrawal repeats (a debit card payment). */
+    val card_purchase_id: String? = null,
+)
+
+@Serializable
+data class NamedOption(val id: String, val name: String)
+
+@Serializable
+data class BankMovements(
+    val movements: List<BankMovement> = emptyList(),
+    val accounts: List<NamedOption> = emptyList(),
+    val income_categories: List<NamedOption> = emptyList(),
+)

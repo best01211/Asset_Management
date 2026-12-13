@@ -275,13 +275,17 @@
 .gb-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .gb-actions button { padding: 4px 10px; font-size: 12px; }
 .gb-table { max-height: 300px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
-.gb-table table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.gb-table table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+.gb-table th:nth-child(1) { width: 36px; }
+.gb-table th:nth-child(3) { width: 150px; }
+.gb-table th:nth-child(4) { width: 150px; }
 .gb-table th { position: sticky; top: 0; background: var(--surface); text-align: left; font-size: 12px; color: var(--text-secondary); padding: 6px 8px; border-bottom: 1px solid var(--border); }
 .gb-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
-.gb-table td:nth-child(2) { display: grid; gap: 2px; }
-.gb-table td:nth-child(3) { white-space: nowrap; color: var(--brand-primary); font-weight: 600; }
+.gb-table td:nth-child(2) > * { display: block; overflow-wrap: anywhere; }
+.gb-table td:nth-child(3) { color: var(--brand-primary); font-weight: 600; font-size: 12px; }
 .gb-table tr[data-off] td:nth-child(n+2) { color: var(--text-muted); }
-.gb-table select { max-width: 150px; font-size: 12px; }
+.gb-table tr[data-off] td:nth-child(3) { font-weight: 400; }
+.gb-table select { width: 100%; font-size: 12px; }
 .gb-hint { color: var(--warning); font-size: 11px; }
 .gb-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .gb-foot small { color: var(--text-secondary); font-size: 12px; }

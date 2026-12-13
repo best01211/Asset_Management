@@ -407,11 +407,11 @@ html[data-sidebar="collapsed"] .finance-sidebar details:has(a[aria-current]) > s
 .card-image-sm { width: 46px; height: 30px; border-radius: 4px; }
 .card-image-md { width: 84px; height: 54px; font-size: 1.4rem; }
 .card-chips button { display: inline-flex; align-items: center; }
-.card-gorilla { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin: .7rem 0 .4rem; padding: .65rem .75rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-muted); }
+.card-gorilla { box-sizing: border-box; width: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin: .7rem 0 .4rem; padding: .65rem .75rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-muted); }
 .card-gorilla > div:nth-child(2) { flex: 1 1 18rem; display: grid; gap: .15rem; }
 .card-gorilla small { color: var(--text-secondary); }
 .card-gorilla .row-actions { margin: 0; }
-.gf { display: grid; gap: .6rem; margin: .4rem 0 .6rem; }
+.gf { display: grid; gap: .6rem; margin: .4rem 0 .6rem; width: 100%; }
 .gf-form { display: flex; align-items: end; flex-wrap: wrap; gap: .55rem; }
 .gf-form label { display: grid; gap: .25rem; flex: 1 1 14rem; font-size: .88rem; }
 .gf-form label:nth-child(2) { flex: 0 1 10rem; }

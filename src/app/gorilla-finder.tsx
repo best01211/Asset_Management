@@ -1,5 +1,5 @@
 'use client'
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GorillaCard, GorillaDetail } from '@/lib/card-gorilla'
 import CardImage from './card-image'
 
@@ -73,17 +73,16 @@ export default function GorillaFinder({ initialQuery, kind, picked, busy, onPick
     void search(initialQuery, null)
   }, [initialQuery, search])
 
-  function submit(e: FormEvent) {
-    e.preventDefault()
-    void search(query, issuer)
-  }
+  // Not a <form>: the finder sits inside the card form, so Enter searches here instead of saving the card.
+  const submit = () => void search(query, issuer)
 
   return (
     <div className="gf" aria-busy={loading}>
-      <form className="gf-form" onSubmit={submit}>
+      <div className="gf-form" role="search">
         <label>
           카드 이름 또는 카드고릴라 주소
-          <input value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} placeholder="예: 신한카드 Mr.Life" />
+          <input value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} placeholder="예: 신한카드 Mr.Life"
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }} />
         </label>
         <label>
           카드사
@@ -96,10 +95,10 @@ export default function GorillaFinder({ initialQuery, kind, picked, busy, onPick
             ))}
           </select>
         </label>
-        <button type="submit" disabled={loading || !query.trim()}>
+        <button type="button" disabled={loading || !query.trim()} onClick={submit}>
           {loading ? '찾는 중' : '찾기'}
         </button>
-      </form>
+      </div>
       {error && <p role="alert" className="gf-message">{error}</p>}
       {found && !found.cards.length && (
         <p className="gf-message">

@@ -118,6 +118,7 @@ class Api(private val auth: AuthStore) {
     suspend fun recommend(categoryId: String?, amount: Long): Recommendations =
         get("/api/mobile/recommend", mapOf("category_id" to categoryId, "amount" to amount.toString()))
     suspend fun uploadNotification(event: NotificationUpload): JsonObject = post("/api/mobile/notifications", event)
+    suspend fun bankMovements(): BankMovements = get("/api/mobile/bank-movements")
 
     // 전체 menu screens. Reads come from /api/mobile/*; saves go to the same web APIs the web screens use.
     private suspend fun write(method: String, path: String, body: JsonObject): JsonObject =
@@ -140,6 +141,13 @@ class Api(private val auth: AuthStore) {
     suspend fun saveAnnotation(transactionId: String, memo: String, tags: List<String>, version: Int) =
         write("PATCH", "/api/transactions/$transactionId", buildJsonObject {
             put("memo", memo); putJsonArray("tags") { tags.forEach { add(it) } }; put("version", version)
+        })
+
+    /** Records a bank movement as "transfer", "expense", "income" or "dismiss"; a pair becomes one transfer. */
+    suspend fun resolveMovement(movement: BankMovement, action: String, categoryId: String? = null, otherAccountId: String? = null) =
+        write("POST", "/api/mobile/bank-movements", buildJsonObject {
+            put("id", movement.id); put("expected_version", movement.version); put("action", action)
+            categoryId?.let { put("category_id", it) }; otherAccountId?.let { put("other_account_id", it) }
         })
 
     suspend fun menu(): MenuSummary = get("/api/mobile/menu")

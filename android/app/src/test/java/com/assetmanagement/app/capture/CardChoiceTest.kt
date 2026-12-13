@@ -53,4 +53,25 @@ class CardChoiceTest {
         assertEquals(setOf("credit-card", "check-card", "pay-card"), linkedCardIds(links))
         assertEquals(emptySet<String>(), linkedCardIds(emptyMap()))
     }
+
+    private val woori = com.assetmanagement.app.data.AccountLink("woori-account", "325")
+    private val shinhan = com.assetmanagement.app.data.AccountLink("shinhan-account", "7298")
+    private val deposit = NotificationUpload(
+        "android:2", "com.example.bank", "2026-12-08T09:30:12+09:00",
+        movement = NotificationUpload.Movement(null, "in", 50000, "2026-12-08T09:30:00+09:00", "홍길동"),
+    )
+
+    @Test fun accountIsChosenByTheDigitsTheNotificationShows() {
+        assertEquals("woori-account", chooseAccount(listOf(woori), null))
+        assertEquals("woori-account", chooseAccount(listOf(woori, shinhan), "1002343325"))
+        assertEquals("shinhan-account", chooseAccount(listOf(woori, shinhan), "7298"))
+        assertEquals(null, chooseAccount(listOf(woori, shinhan), null))
+        assertEquals(null, chooseAccount(listOf(woori, shinhan.copy(digits = null)), "1111"))
+    }
+
+    @Test fun movementWithoutAKnownAccountWaitsForRecovery() {
+        assertEquals("shinhan-account", withAccount(deposit, listOf(woori, shinhan), "7298").movement?.account_id)
+        assertEquals(deposit.copy(movement = null, failure = "ambiguous_payment"), withAccount(deposit, listOf(woori, shinhan), "9999"))
+        assertEquals(setOf("woori-account", "shinhan-account"), linkedAccountIds(mapOf("a" to listOf(woori), "b" to listOf(shinhan))))
+    }
 }

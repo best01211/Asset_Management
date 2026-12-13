@@ -12,10 +12,11 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 /**
- * Receives every notification the phone shows and keeps only payment notifications.
- * Apps the user linked to a card are queued for the server. Other apps that post something payment-like are
- * remembered by name so the user can link them in settings, and their payments wait on the phone until then.
- * Notification text never leaves the phone; only the amount, merchant and time read from it do.
+ * Receives every notification the phone shows and keeps only payment notifications and bank deposits/withdrawals.
+ * Apps the user linked to a card (payments) or an account (deposits and withdrawals) are queued for the server.
+ * Other apps that post something payment-like are remembered by name so the user can link them in settings,
+ * and their notifications wait on the phone until then.
+ * Notification text never leaves the phone; only the amount, merchant or other party, and time read from it do.
  */
 class PaymentNotificationService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -25,35 +26,54 @@ class PaymentNotificationService : NotificationListenerService() {
         val extras = sbn.notification.extras
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
         val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()
+        val receivedAt = OffsetDateTime.ofInstant(Instant.ofEpochMilli(sbn.postTime), ZoneOffset.ofHours(9))
+            .withNano(0).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+        val queue = EventQueue.get(this)
+
+        // Kept on the phone until the user links this app in settings, then sent with the card or account linked.
+        // A hidden app stays off the link list, but its notifications are still held in case it was hidden by mistake.
+        fun hold(event: NotificationUpload, digits: String?) {
+            if (!app.settings.isHidden(sbn.packageName)) {
+                val label = runCatching {
+                    packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString()
+                }.getOrDefault(sbn.packageName)
+                app.settings.rememberApp(sbn.packageName, label, sbn.postTime)
+            }
+            queue.hold(event, digits)
+        }
+
+        // A bank deposit or withdrawal goes with an account, and waits on the server for the user to say what it was.
+        NotificationParser.movement(title, text, sbn.postTime)?.let { m ->
+            val event = NotificationUpload(
+                device_event_id = eventId(sbn), source_package = sbn.packageName, received_at = receivedAt,
+                movement = NotificationUpload.Movement(null, m.direction, m.amount, m.occurredAt, m.counterparty),
+            )
+            val accounts = app.settings.accountLinks[sbn.packageName].orEmpty()
+            if (accounts.isEmpty()) hold(event, m.accountDigits)
+            else {
+                queue.add(withAccount(event, accounts, m.accountDigits))
+                SyncWorker.enqueue(this)
+            }
+            return
+        }
+
         val result = NotificationParser.parse(title, text, sbn.postTime)
         if (result is NotificationParser.Result.Ignore) return
 
         val event = NotificationUpload(
             device_event_id = eventId(sbn),
             source_package = sbn.packageName,
-            received_at = OffsetDateTime.ofInstant(Instant.ofEpochMilli(sbn.postTime), ZoneOffset.ofHours(9))
-                .withNano(0).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
+            received_at = receivedAt,
             parsed = (result as? NotificationParser.Result.Parsed)?.let {
                 NotificationUpload.Parsed(it.merchant, it.amount, it.occurredAt)
             },
             failure = (result as? NotificationParser.Result.Failed)?.code,
         )
         val digits = NotificationParser.cardDigits(title, text)
-        val queue = EventQueue.get(this)
 
         val links = app.settings.cardLinks[sbn.packageName].orEmpty()
         if (links.isEmpty()) {
-            // A hidden app stays off the link list, but its payments are still held in case it was hidden by mistake.
-            if (app.settings.isHidden(sbn.packageName)) {
-                queue.hold(event, digits)
-                return
-            }
-            val label = runCatching {
-                packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString()
-            }.getOrDefault(sbn.packageName)
-            app.settings.rememberApp(sbn.packageName, label, sbn.postTime)
-            // Kept on the phone until the user links this app to a card in settings, then sent with that card.
-            queue.hold(event, digits)
+            hold(event, digits)
             return
         }
 

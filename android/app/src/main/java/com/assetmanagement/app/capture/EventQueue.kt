@@ -5,6 +5,7 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import com.assetmanagement.app.data.AccountLink
 import com.assetmanagement.app.data.CardLink
 import com.assetmanagement.app.data.NotificationUpload
 
@@ -14,8 +15,10 @@ import com.assetmanagement.app.data.NotificationUpload
  *
  * Notifications from an app not yet linked to a card are held here too (awaiting_link = 1), with the card
  * ending they showed, and go out once the user links that app. Held ones older than [HOLD_DAYS] are dropped.
+ * Deposits and withdrawals from bank apps (direction set) are held the same way until the app is linked to an account,
+ * with the account digits they showed in card_digits.
  */
-class EventQueue(context: Context) : SQLiteOpenHelper(context, "capture.db", null, 2) {
+class EventQueue(context: Context) : SQLiteOpenHelper(context, "capture.db", null, 3) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """create table events (
@@ -31,7 +34,10 @@ class EventQueue(context: Context) : SQLiteOpenHelper(context, "capture.db", nul
                 last_error text,
                 created_ms integer not null,
                 awaiting_link integer not null default 0,
-                card_digits text
+                card_digits text,
+                direction text,
+                counterparty text,
+                account_id text
             )""",
         )
     }
@@ -41,14 +47,22 @@ class EventQueue(context: Context) : SQLiteOpenHelper(context, "capture.db", nul
             db.execSQL("alter table events add column awaiting_link integer not null default 0")
             db.execSQL("alter table events add column card_digits text")
         }
+        if (oldVersion < 3) {
+            db.execSQL("alter table events add column direction text")
+            db.execSQL("alter table events add column counterparty text")
+            db.execSQL("alter table events add column account_id text")
+        }
     }
 
     private fun values(event: NotificationUpload) = ContentValues().apply {
         put("card_id", event.card_id)
         put("merchant", event.parsed?.merchant)
-        put("amount_minor", event.parsed?.amount_minor)
-        put("occurred_at", event.parsed?.occurred_at)
+        put("amount_minor", event.parsed?.amount_minor ?: event.movement?.amount_minor)
+        put("occurred_at", event.parsed?.occurred_at ?: event.movement?.occurred_at)
         put("failure", event.failure)
+        put("direction", event.movement?.direction)
+        put("counterparty", event.movement?.counterparty)
+        put("account_id", event.movement?.account_id)
     }
 
     /** Queues an event to send now. */
@@ -78,14 +92,22 @@ class EventQueue(context: Context) : SQLiteOpenHelper(context, "capture.db", nul
      * Gives the held events of [packageName] a card from [links], the same way a new notification gets one,
      * and makes them ready to send. Returns how many were released.
      */
-    fun release(packageName: String, links: List<CardLink>): Int {
-        if (links.isEmpty()) return 0
+    fun release(packageName: String, links: List<CardLink>): Int =
+        if (links.isEmpty()) 0 else releaseHeld(packageName, movements = false) { event, digits -> withCard(event, links, digits) }
+
+    /** Like [release], for held deposits and withdrawals once the app is linked to accounts. */
+    fun releaseMovements(packageName: String, links: List<AccountLink>): Int =
+        if (links.isEmpty()) 0 else releaseHeld(packageName, movements = true) { event, digits -> withAccount(event, links, digits) }
+
+    private fun releaseHeld(packageName: String, movements: Boolean, link: (NotificationUpload, String?) -> NotificationUpload): Int {
         val held = readableDatabase.query(
-            "events", null, "awaiting_link = 1 and source_package = ?", arrayOf(packageName), null, null, "created_ms",
+            "events", null,
+            "awaiting_link = 1 and source_package = ? and direction is " + if (movements) "not null" else "null",
+            arrayOf(packageName), null, null, "created_ms",
         ).use { c -> buildList { while (c.moveToNext()) add(event(c) to c.getString(c.getColumnIndexOrThrow("card_digits"))) } }
         held.forEach { (event, digits) ->
             writableDatabase.update(
-                "events", values(withCard(event, links, digits)).apply { put("awaiting_link", 0) },
+                "events", values(link(event, digits)).apply { put("awaiting_link", 0) },
                 "device_event_id = ?", arrayOf(event.device_event_id),
             )
         }
@@ -97,6 +119,7 @@ class EventQueue(context: Context) : SQLiteOpenHelper(context, "capture.db", nul
     private fun event(c: Cursor): NotificationUpload {
         fun s(name: String) = c.getString(c.getColumnIndexOrThrow(name))
         val merchant = s("merchant")
+        val direction = s("direction")
         val amountIndex = c.getColumnIndexOrThrow("amount_minor")
         return NotificationUpload(
             device_event_id = s("device_event_id"),
@@ -107,6 +130,9 @@ class EventQueue(context: Context) : SQLiteOpenHelper(context, "capture.db", nul
                 NotificationUpload.Parsed(merchant, c.getLong(amountIndex), s("occurred_at"))
             } else null,
             failure = s("failure"),
+            movement = if (direction != null && !c.isNull(amountIndex)) {
+                NotificationUpload.Movement(s("account_id"), direction, c.getLong(amountIndex), s("occurred_at"), s("counterparty"))
+            } else null,
         )
     }
 

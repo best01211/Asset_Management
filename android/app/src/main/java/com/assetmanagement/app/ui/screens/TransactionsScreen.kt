@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.assetmanagement.app.AssetApp
 import com.assetmanagement.app.data.ApprovalItem
+import com.assetmanagement.app.data.BankMovements
+import com.assetmanagement.app.data.movementUnits
 import com.assetmanagement.app.data.HistoryRow
 import com.assetmanagement.app.data.PendingItem
 import com.assetmanagement.app.data.errorText
@@ -120,30 +122,35 @@ private fun PendingTab(onWeb: (String, String) -> Unit, onPendingCount: (Int) ->
         coroutineScope {
             val review = async { api.pending("pending_review") }
             val duplicates = async { api.pending("duplicate_suspected") }
-            (review.await() + duplicates.await()).sortedByDescending { it.occurred_at }
+            // Bank deposits and withdrawals are listed too; if they cannot load, the expenses still show.
+            val movements = async { runCatching { api.bankMovements() }.getOrDefault(BankMovements()) }
+            (review.await() + duplicates.await()).sortedByDescending { it.occurred_at } to movements.await()
         }
     }
     when (val state = loader.state) {
         Load.Loading -> Loading()
         is Load.Failed -> ErrorBox(state.message, loader.reload)
-        is Load.Ok -> PendingList(state.value, onWeb, loader.reload, onPendingCount)
+        is Load.Ok -> PendingList(state.value.first, state.value.second, onWeb, loader.reload, onPendingCount)
     }
 }
 
 @Composable
-private fun PendingList(items: List<PendingItem>, onWeb: (String, String) -> Unit, reload: () -> Unit, onPendingCount: (Int) -> Unit) {
+private fun PendingList(
+    items: List<PendingItem>, movements: BankMovements, onWeb: (String, String) -> Unit, reload: () -> Unit, onPendingCount: (Int) -> Unit,
+) {
     val approvable = items.filter { it.status == "pending_review" }
     var selected by remember(items) { mutableStateOf(approvable.map { it.id }.toSet()) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<PendingItem?>(null) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(items) { onPendingCount(items.size) }
+    val movementCount = movementUnits(movements.movements).size
+    LaunchedEffect(items, movementCount) { onPendingCount(items.size + movementCount) }
     editing?.let { item ->
         PendingEditDialog(item, onClose = { editing = null }, onSaved = { editing = null; message = "거래를 고쳤어요."; reload() })
     }
 
-    if (items.isEmpty()) {
+    if (items.isEmpty() && movementCount == 0) {
         Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(Icons.Outlined.CheckCircle, null, tint = Palette.Positive, modifier = Modifier.size(40.dp))
             Spacer(Modifier.height(8.dp))
@@ -158,7 +165,10 @@ private fun PendingList(items: List<PendingItem>, onWeb: (String, String) -> Uni
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
             item {
                 message?.let { Text(it, color = Palette.Positive, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp)) }
-                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (movementCount > 0) Box(Modifier.padding(bottom = 8.dp)) {
+                    BankMovementsCard(movements) { done -> message = done; reload() }
+                }
+                if (items.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("${items.size}건", color = Palette.Text3, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     val all = selected.size == approvable.size && approvable.isNotEmpty()
                     Text(if (all) "선택 해제" else "전체 선택", color = Palette.Brand, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
@@ -187,7 +197,7 @@ private fun PendingList(items: List<PendingItem>, onWeb: (String, String) -> Uni
         }
         val chosen = approvable.filter { it.id in selected }
         val total = chosen.filter { it.currency == "KRW" }.sumOf { it.amount_minor.toLong() }
-        Box(Modifier.background(Palette.Background).padding(horizontal = 16.dp, vertical = 10.dp)) {
+        if (items.isNotEmpty()) Box(Modifier.background(Palette.Background).padding(horizontal = 16.dp, vertical = 10.dp)) {
             PrimaryButton(
                 if (chosen.isEmpty()) "승인할 거래를 골라 주세요" else "선택한 ${chosen.size}건 승인 · ${won(total)}",
                 enabled = chosen.isNotEmpty(), loading = busy,

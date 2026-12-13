@@ -8,11 +8,23 @@ import { isUuid } from '@/lib/supabase/pending-expenses'
 // the user linked to that app. This route fills the account, payment method and category from the
 // user's own data and stores the event with the same RPC as POST /api/notification-events, so retries,
 // failures and the recovery list behave the same. The notification text itself is never sent.
+// A deposit or withdrawal from a bank app linked to an account comes as `movement` instead: it waits in the
+// bank movement review list (GET /api/mobile/bank-movements) until the user says what it was.
 const timestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/
 const failures = ['unrecognized_format', 'missing_fields', 'ambiguous_payment']
 const fallbackCategories = ['미분류', '기타', '기타 지출']
 
 type Parsed = { merchant: string; amount_minor: number; occurred_at: string }
+type Movement = { account_id: string; direction: 'in' | 'out'; amount_minor: number; occurred_at: string; counterparty?: string | null }
+
+function movement(value: unknown): value is Movement {
+  if (!value || typeof value !== 'object') return false
+  const m = value as Record<string, unknown>
+  return isUuid(m.account_id) && (m.direction === 'in' || m.direction === 'out')
+    && typeof m.amount_minor === 'number' && Number.isSafeInteger(m.amount_minor) && m.amount_minor > 0
+    && typeof m.occurred_at === 'string' && timestamp.test(m.occurred_at)
+    && (m.counterparty == null || (typeof m.counterparty === 'string' && m.counterparty.length <= 200))
+}
 
 function parsed(value: unknown): value is Parsed {
   if (!value || typeof value !== 'object') return false
@@ -29,14 +41,33 @@ export async function POST(request: NextRequest) {
     || typeof b.source_package !== 'string' || !b.source_package || b.source_package.length > 200
     || typeof b.received_at !== 'string' || !timestamp.test(b.received_at)
     || (b.card_id != null && !isUuid(b.card_id))
+    || (b.movement != null && (!movement(b.movement) || b.parsed != null || b.card_id != null))
     || (b.parsed != null && !parsed(b.parsed))
-    || (b.parsed == null && (typeof b.failure !== 'string' || !failures.includes(b.failure)))) {
+    || (b.movement == null && b.parsed == null && (typeof b.failure !== 'string' || !failures.includes(b.failure)))) {
     return financeJson({ error: 'INVALID_INPUT' }, 400)
   }
   const { supabase, user, response } = await requireFinanceUser()
   if (!supabase) return response
 
-  let extraction: Record<string, unknown> = { status: 'failed', error_code: b.parsed == null ? b.failure : 'missing_fields' }
+  if (b.movement != null) {
+    const m = b.movement as Movement
+    const result = await supabase.rpc('ingest_bank_movement', {
+      p_device_event_id: b.device_event_id, p_source_package: b.source_package, p_received_at: b.received_at,
+      p_account_id: m.account_id, p_direction: m.direction, p_amount_minor: m.amount_minor,
+      p_occurred_at: m.occurred_at, p_counterparty: m.counterparty?.trim().slice(0, 100) || null,
+    })
+    if (result.error?.message === 'NOTIFICATION_EVENT_CONFLICT') return financeJson({ error: result.error.message }, 409)
+    // An account closed since it was linked: the event still reaches the web recovery list below.
+    if (result.error?.message !== 'BANK_ACCOUNT_INVALID') {
+      if (result.error?.code.startsWith('22')) return financeJson({ error: 'INVALID_INPUT' }, 400)
+      if (result.error) return financeJson({ error: 'NOTIFICATION_INGESTION_FAILED' }, 500)
+      return financeJson(result.data)
+    }
+  }
+
+  let extraction: Record<string, unknown> = {
+    status: 'failed', error_code: b.movement != null ? 'missing_fields' : b.parsed == null ? b.failure : 'missing_fields',
+  }
   if (b.parsed != null && b.card_id != null) {
     const p = b.parsed as Parsed
     const merchant = p.merchant.trim()

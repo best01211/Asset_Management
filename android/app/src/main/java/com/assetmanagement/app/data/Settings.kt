@@ -34,6 +34,14 @@ class Settings(context: Context) {
             .remove("card_apps")
             .apply()
 
+    /**
+     * Package name → the bank accounts that app reports deposits and withdrawals for. An app with several accounts
+     * tells them apart by digits of the account number its notifications show.
+     */
+    var accountLinks: Map<String, List<AccountLink>>
+        get() = prefs.getString("account_links", null)?.let { Json.decodeFromString<Map<String, List<AccountLink>>>(it) } ?: emptyMap()
+        set(value) = prefs.edit().putString("account_links", Json.encodeToString(value.filterValues { it.isNotEmpty() })).apply()
+
     /** Apps that posted something that looked like a payment, newest first, so the user can link them to a card. */
     var seenApps: List<SeenApp>
         get() = prefs.getString("seen_apps", null)?.let { Json.decodeFromString<List<SeenApp>>(it) } ?: emptyList()
@@ -69,6 +77,13 @@ class Settings(context: Context) {
 /** A card an app reports payments for, and the last four digits its notifications show (null when not entered). */
 @kotlinx.serialization.Serializable
 data class CardLink(val cardId: String, val last4: String? = null)
+
+/**
+ * A bank account an app reports deposits and withdrawals for, and digits of the account number its notifications
+ * show, such as 7298 from 입출금(7298) or 325 from 1002-343-325*** (null when not entered).
+ */
+@kotlinx.serialization.Serializable
+data class AccountLink(val accountId: String, val digits: String? = null)
 
 @kotlinx.serialization.Serializable
 data class SeenApp(val packageName: String, val label: String, val lastSeen: Long)

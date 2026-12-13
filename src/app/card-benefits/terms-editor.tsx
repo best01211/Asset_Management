@@ -3,6 +3,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { validateTerms, type BenefitRule, type BenefitTerms, type BenefitTier, type BenefitWorkspace } from '@/lib/card-benefits'
 import type { TermsInput } from './data'
 import MoneyInput from '../money-input'
+import type { TermsSeed } from './gorilla-draft'
 
 type Draft = Omit<TermsInput, 'request_id'>
 const emptyRule = (): BenefitRule => ({ label: '', category_ids: [], rate_bps: 100, min_purchase: '0', cap: null })
@@ -52,6 +53,7 @@ export function TermsEditor({
   onSave,
   intro,
   submitLabel = '약관 버전 저장',
+  seed,
 }: {
   data: BenefitWorkspace
   card: string
@@ -60,17 +62,19 @@ export function TermsEditor({
   onSave: (terms: TermsInput) => Promise<void>
   intro?: string
   submitLabel?: string
+  /** A draft from CardGorilla: fills source, fee, tiers and rules; the rest stays as the base had it. */
+  seed?: TermsSeed | null
 }) {
   const [draft, set] = useState<Draft>(() => ({
     card_id: card || data.cards[0]?.id || '',
     effective_from: base && base.effective_from > today ? base.effective_from : today,
     effective_until: base?.effective_until ?? null,
-    source: base?.source ?? '',
-    annual_fee: base?.annual_fee ?? null,
+    source: seed?.source ?? base?.source ?? '',
+    annual_fee: seed ? seed.annual_fee : (base?.annual_fee ?? null),
     fee_month: base?.fee_month ?? null,
     excluded: base?.excluded ?? [],
-    tiers: base?.tiers ?? [{ min_prior: '0', cap: null }],
-    rules: base?.rules ?? [emptyRule()],
+    tiers: seed?.tiers ?? base?.tiers ?? [{ min_prior: '0', cap: null }],
+    rules: seed?.rules ?? base?.rules ?? [emptyRule()],
   }))
   const [error, fail] = useState('')
   const [busy, setBusy] = useState(false)
@@ -102,6 +106,17 @@ export function TermsEditor({
       <p>
         {intro ?? (base ? '버전 ' + base.version + '을 바탕으로 새 버전을 만듭니다. 저장한 버전은 수정되지 않습니다.' : '카드사 상품설명서의 혜택 조건을 입력하세요.')}
       </p>
+      {seed && (
+        <div className="cb-seed" role="note">
+          <b>카드고릴라에서 채운 초안이에요. 아래 내용을 확인하고 고친 뒤 저장해 주세요.</b>
+          {seed.notes.length > 0 && (
+            <details>
+              <summary>규칙으로 옮기지 않은 혜택 {seed.notes.length}개 (원문)</summary>
+              <ul>{seed.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+            </details>
+          )}
+        </div>
+      )}
       <fieldset className="cs-fields" disabled={busy}>
         <label>
           카드

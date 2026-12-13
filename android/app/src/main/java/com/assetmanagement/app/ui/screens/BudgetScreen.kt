@@ -5,9 +5,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -34,6 +36,7 @@ import com.assetmanagement.app.data.Budget
 import com.assetmanagement.app.data.errorText
 import com.assetmanagement.app.ui.AppCard
 import com.assetmanagement.app.ui.Bar
+import com.assetmanagement.app.ui.CategoryArtwork
 import com.assetmanagement.app.ui.Chip
 import com.assetmanagement.app.ui.DetailScreen
 import com.assetmanagement.app.ui.Gap
@@ -78,7 +81,7 @@ fun BudgetScreen(onBack: () -> Unit) {
             if (b.categories.isEmpty()) Note("카테고리가 없어요.")
             b.categories.forEach { c -> CategoryBudget(c) { editing = c } }
         }
-        Note("쓴 돈은 확정 지출 기준이고, 할부는 이번 달 청구분(회차 원금과 수수료)만 반영해요. 카테고리를 누르면 이번 달 예산 금액을 바꿀 수 있어요. 전체 예산과 여러 달 한꺼번에 나누기는 PC 웹에서 할 수 있어요.")
+        Note("쓴 돈은 확정 지출 기준이에요. 할부 원금과 수수료는 각 청구월의 전달에 반영하고, 구매월보다 이른 회차는 구매월에 합산해요. 대분류를 누르면 이번 달 예산 금액을 바꿀 수 있어요. 전체 예산과 여러 달 한꺼번에 나누기는 PC 웹에서 할 수 있어요.")
     }
 
     editing?.let { c ->
@@ -93,6 +96,8 @@ private fun CategoryBudget(c: Budget.Category, onClick: () -> Unit) {
     val color = when (c.status) { "over" -> Palette.Negative; "warning" -> Palette.Warning; else -> Palette.Brand }
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 9.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            CategoryArtwork(c.name)
+            Spacer(Modifier.width(8.dp))
             Text(c.name, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f),
                 color = if (c.status == "over") Palette.Negative else Palette.Text)
             Text(won(spent), fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = if (c.status == "over") Palette.Negative else Palette.Text)

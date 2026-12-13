@@ -83,6 +83,7 @@ label { display: grid; gap: .25rem; font-size: .875rem; font-weight: 700; min-wi
 .sidebar a { color: inherit; text-decoration: none; }
 .brand, nav a { display: flex; align-items: center; gap: .75rem; padding: .55rem .6rem; white-space: nowrap; }
 .brand > span { display: grid; place-items: center; width: 1.85rem; height: 1.85rem; flex: none; border-radius: .45rem; background: #a7e8c5; color: #14382d; font-weight: 800; }
+.brand > .brand-art, .login-brand > .brand-art { background: url('/icons/app.png') center / contain no-repeat; }
 nav { display: grid; gap: .3rem; }
 nav a { border-radius: .45rem; font-size: .875rem; }
 nav a:hover, nav a:focus-visible { background: #23473b; }
@@ -187,6 +188,9 @@ td .budget-form { margin: 0; }
 }
 .chatbot-launcher:hover { background: var(--brand-hover); }
 .chatbot-launcher:focus-visible { outline-color: var(--brand-primary); }
+.chatbot-launcher .assistant-art, .ai-avatar .assistant-art { display: block; width: 100%; height: 100%; background: url('/icons/assistant.png') center / contain no-repeat; }
+.chatbot-launcher { overflow: hidden; background: #fff; }
+.chatbot-launcher:hover { background: #f0f7f7; }
 
 .chatbot-logo {
   position: relative;

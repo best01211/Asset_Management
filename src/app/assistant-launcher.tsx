@@ -44,7 +44,7 @@ export default function AssistantLauncher() {
   return <>
     <button className="chatbot-launcher" type="button" aria-label="AI 금융 비서 열기" aria-haspopup="dialog"
       aria-controls="finance-assistant" onClick={() => open()}>
-      <span className="chatbot-logo" aria-hidden="true"><span /></span>
+      <span className="assistant-art" aria-hidden="true" />
     </button>
     <dialog ref={dialog} id="finance-assistant" className="finance-assistant" aria-label="AI 금융 비서"
       onClick={(event) => { if (event.target === dialog.current) dialog.current?.close() }}>

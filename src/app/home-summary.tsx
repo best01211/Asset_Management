@@ -1,4 +1,6 @@
 import CountUp from './count-up'
+import Image from 'next/image'
+import { categoryArtwork } from './category-artwork'
 import { homeWon as won } from './editorial-home'
 
 export function HomeSource({ source, detail }: { source: string; detail: string }) {
@@ -31,7 +33,7 @@ export function BudgetSummary({ budget, spent, scheduled, href, scheduleNotice }
       <span>{confirmed === null ? '사용률 산정 불가' : `${confirmed.toFixed(1)}% 사용`}</span>
       {confirmed !== null && <div className="home-budget-track" aria-hidden="true"><span style={{ width: `${usedWidth}%` }} /></div>}
     </div>
-    <p className="home-budget-note">월 목표 기준 · 할부는 이번 달 청구분만 반영 · 은행 계좌 잔액은 순자산에서 확인</p>
+    <p className="home-budget-note">월 목표 기준 · 할부는 회차마다 쓴 달에 반영 · 은행 계좌 잔액은 순자산에서 확인</p>
   </section>
 }
 
@@ -47,7 +49,7 @@ export function CategorySpending({ entries, total, net = false }: {
       <ul className="home-category-list">{sorted.slice(0, 5).map((item) => {
         const share = canShowShare ? Number(item.amount) / Number(total) * 100 : null
         return <li key={item.id}><a href={item.href}>
-          <span className="home-category-name">{item.name}</span><strong>{won(item.amount)}</strong><span className="home-share">{share === null ? '—' : `${share.toFixed(1)}%`}</span>
+          <span className="home-category-name"><Image src={'/icons/' + categoryArtwork(item.name) + '.png'} width={30} height={30} alt="" />{item.name}</span><strong>{won(item.amount)}</strong><span className="home-share">{share === null ? '—' : `${share.toFixed(1)}%`}</span>
           <span className="home-category-track" aria-hidden="true"><span style={{ width: `${Math.max(0, Math.min(share ?? 0, 100))}%` }} /></span>
         </a></li>
       })}</ul>

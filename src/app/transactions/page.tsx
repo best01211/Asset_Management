@@ -14,7 +14,7 @@ import './transactions.css'
 export const metadata: Metadata = { title: '거래 | 개인 금융 관리' }
 
 export default async function TransactionsPage({ searchParams }: {
-  searchParams: Promise<{ tab?: string; id?: string; new?: string; mode?: string; month?: string; category?: string; year?: string; type?: string }>
+  searchParams: Promise<{ tab?: string; id?: string; new?: string; mode?: string; month?: string; category?: string; target?: string; year?: string; type?: string }>
 }) {
   const query = await searchParams
   const demo = query.mode === 'demo' || (query.mode !== 'connected' && !await createClient())
@@ -29,7 +29,8 @@ export default async function TransactionsPage({ searchParams }: {
       </PageHeader>
       <TransactionsWorkspace demo={demo} explicitConnected={query.mode === 'connected'} tab={query.tab === 'review' ? 'review' : 'history'}
         reviewId={typeof query.id === 'string' ? query.id : undefined} startNew={query.new === '1'}
-        range={range} initialType={query.type==='income'||query.type==='expense'?query.type:''} category={typeof query.category === 'string' ? query.category : ''} />
+        range={range} initialType={query.type==='income'||query.type==='expense'?query.type:''} category={typeof query.category === 'string' ? query.category : ''}
+        target={typeof query.target === 'string' ? query.target : ''} />
     </main>
   </div>
 }

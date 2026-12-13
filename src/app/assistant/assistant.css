@@ -81,6 +81,7 @@
   box-shadow: 0 4px 10px #6E3B8F33;
 }
 .ai-avatar .chatbot-logo { transform: scale(.72); }
+.ai-avatar { overflow: hidden; background: #fff; }
 .ai-answer { display: grid; justify-items: start; gap: 8px; flex: 1; min-width: 0; max-width: min(640px, 86%); }
 .ai-bubble {
   padding: 10px 16px;

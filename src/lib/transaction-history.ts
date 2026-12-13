@@ -9,11 +9,18 @@ export type HistoryRow = {
   id: string; name: string; date: string; amount: string; currency: string; kind: string
   categories: Option[]; accounts: Option[]; payment?: string; source: string; pendingId?: string
   annotation?: Annotation; reversed?: boolean; categoryAssignments?: CategoryAssignment[]
+  /** The merchant as it was posted, when the row shows a corrected display name. */
+  postedName?: string
+  /** Who the money was for; a refund follows its purchase. Empty on rows that have no target. */
+  target?: Option
+  /** Purchases, fees and loan interest can change their target. */
+  targetEditable?: boolean
   /** Set on check-card purchases, whose card can move between the cards of the paying account. */
   card?: { id: string | null; accountId: string }
 }
 export type HistorySummary = { income: string; expense: string; net: string; count: number; month: string }
-export type HistoryData = { rows: HistoryRow[]; summary: HistorySummary | null; annotations: boolean }
+export type SpendingTarget = Option & { isDefault: boolean }
+export type HistoryData = { rows: HistoryRow[]; summary: HistorySummary | null; annotations: boolean; targets?: SpendingTarget[] }
 export type HistoryDetails = {
   related: { id: string; name: string; date: string; kind: string }[]
   audit: { id: string; date: string; action: string }[]

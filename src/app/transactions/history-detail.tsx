@@ -5,7 +5,7 @@ import type { FormEvent } from 'react'
 import { formatSeoulTime } from '@/lib/format-finance'
 import { readDemoFinance, storageKey } from '@/lib/local-finance'
 import { formatMinor, isPurchase, kindLabels } from '@/lib/transaction-history'
-import type { Annotation, HistoryDetails, HistoryRow } from '@/lib/transaction-history'
+import type { Annotation, HistoryDetails, HistoryRow, SpendingTarget } from '@/lib/transaction-history'
 import { canLeaveDraft, useUnsavedDraft } from './draft'
 import CategoryMoveForm from './category-move-form'
 import CardChangeForm from './card-change-form'
@@ -13,6 +13,8 @@ import CardChangeForm from './card-change-form'
 const auditLabels: Record<string, string> = {
   transaction_annotation_saved: '메모·태그 저장',
   transaction_category_changed: '카테고리 이동',
+  transaction_target_changed: '대상 변경',
+  transaction_merchant_renamed: '표시 이름 변경',
   transaction_tags_updated: '연결된 태그 변경',
   purchase_refund: '환불 기록',
   purchase_reversal: '정정 기록',
@@ -20,8 +22,8 @@ const auditLabels: Record<string, string> = {
 }
 const displayDate = (date: string) => date.length === 10 ? date : formatSeoulTime(date)
 
-export default function HistoryDetail({ row, annotation, annotations, revision, demo, onSave, onCategoryChange, onClose }: {
-  row: HistoryRow; annotation?: Annotation; annotations: boolean; revision: number; demo: boolean
+export default function HistoryDetail({ row, annotation, annotations, revision, demo, targets, onSave, onCategoryChange, onClose }: {
+  row: HistoryRow; annotation?: Annotation; annotations: boolean; revision: number; demo: boolean; targets: SpendingTarget[]
   onSave: (annotation: Annotation) => void; onCategoryChange: () => void; onClose: () => void
 }) {
   const [detail, setDetail] = useState<HistoryDetails | null>(null)
@@ -36,7 +38,11 @@ export default function HistoryDetail({ row, annotation, annotations, revision, 
   const [tags, setTags] = useState(annotation?.tags.join(', ') ?? '')
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
+  const [renaming, setRenaming] = useState(false)
+  const [name, setName] = useState(row.name)
+  const [target, setTarget] = useState(row.target?.id ?? '')
   const dirty = editing && (memo !== (annotation?.memo ?? '') || tags !== (annotation?.tags.join(', ') ?? ''))
+    || renaming && name.trim() !== row.name
   useUnsavedDraft(dirty)
 
   useEffect(() => {
@@ -112,6 +118,59 @@ export default function HistoryDetail({ row, annotation, annotations, revision, 
     } finally { setSaving(false) }
   }
 
+  async function changeTarget(next: string) {
+    const previous = target
+    const choice = targets.find((item) => item.id === next)
+    if (!choice || next === previous || saving) return
+    setTarget(next)
+    setSaving(true)
+    setMessage('')
+    try {
+      if (demo) {
+        const local = readDemoFinance(localStorage)
+        localStorage.setItem(storageKey, JSON.stringify({ ...local, purchases: local.purchases.map((item) => item.id !== row.id ? item
+          : { ...item, targetId: choice.isDefault ? undefined : next }) }))
+      } else {
+        const response = await fetch('/api/transactions/' + encodeURIComponent(row.id) + '/target', {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target_id: next }),
+        })
+        if (!response.ok) throw new Error()
+      }
+      setMessage('대상을 ' + choice.name + '(으)로 바꿨습니다.')
+      onCategoryChange()
+    } catch {
+      setTarget(previous)
+      setMessage('대상을 바꾸지 못했습니다.')
+    } finally { setSaving(false) }
+  }
+
+  async function rename(event: FormEvent<HTMLFormElement> | null, restore = false) {
+    event?.preventDefault()
+    const next = restore ? '' : name.trim()
+    if (saving || [...next].length > 80) return
+    setSaving(true)
+    setMessage('')
+    try {
+      if (demo) {
+        const local = readDemoFinance(localStorage)
+        const names = { ...local.displayNames }
+        if (next && next !== (row.postedName ?? row.name)) names[row.id] = next
+        else delete names[row.id]
+        localStorage.setItem(storageKey, JSON.stringify({ ...local, displayNames: names }))
+      } else {
+        const response = await fetch('/api/transactions/' + encodeURIComponent(row.id) + '/merchant', {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: next }),
+        })
+        if (!response.ok) throw new Error()
+      }
+      setRenaming(false)
+      setMessage(restore || !next ? '원래 이름으로 되돌렸습니다.' : '표시 이름을 바꿨습니다. 원장에는 원래 이름이 남아 있어요.')
+      onCategoryChange()
+    } catch {
+      setMessage('표시 이름을 바꾸지 못했습니다.')
+    } finally { setSaving(false) }
+  }
+
   return <section className="panel transaction-detail" aria-labelledby="transaction-detail-title" data-unsaved={dirty} data-saving={saving}>
     <div className="transaction-list-heading">
       <h2 id="transaction-detail-title">거래 상세</h2>
@@ -119,11 +178,15 @@ export default function HistoryDetail({ row, annotation, annotations, revision, 
     </div>
     <div className="transaction-detail-value">
       <span>{row.reversed ? '정정됨 · ' : ''}{kindLabels[row.kind] ?? '기타'}</span>
-      <h3>{row.name}</h3><strong>{formatMinor(row.amount, row.currency)}</strong>
+      <h3>{row.name}</h3>{row.postedName && <small className="transaction-posted-name">원래 이름 · {row.postedName}</small>}<strong>{formatMinor(row.amount, row.currency)}</strong>
     </div>
     <dl className="transaction-fields">
       <dt>거래 일시</dt><dd>{displayDate(row.date)}</dd>
       <dt>카테고리</dt><dd>{row.categories.map((item) => item.name).join(' · ') || '—'}</dd>
+      {row.target && <><dt>대상</dt><dd>{row.targetEditable && targets.length
+        ? <select className="transaction-target" aria-label="대상" value={target} disabled={saving} onChange={(event) => void changeTarget(event.target.value)}>
+          {targets.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+        : row.target.name}{row.kind === 'purchase_refund' && <small>원래 구매의 대상</small>}</dd></>}
       <dt>계좌·카드</dt><dd>{row.accounts.map((item) => item.name).join(' · ') || '—'}{row.payment && <small>{row.payment}</small>}</dd>
       <dt>원본 출처</dt><dd>{row.source}</dd>
       {!editing && <><dt>메모</dt><dd>{annotation?.memo || '—'}</dd>
@@ -135,7 +198,15 @@ export default function HistoryDetail({ row, annotation, annotations, revision, 
       }} /> : moving && row.categoryAssignments?.length ? <CategoryMoveForm transactionId={row.id} assignments={row.categoryAssignments}
       onClose={() => setMoving(false)} onSaved={() => {
         setMoving(false); setMessage('카테고리를 이동했습니다.'); onCategoryChange()
-      }} /> : editing ? <form className="transaction-annotation" onSubmit={save}>
+      }} /> : renaming ? <form className="transaction-annotation" onSubmit={(event) => void rename(event)}>
+      <label>표시 이름<input value={name} maxLength={80} required disabled={saving} onChange={(event) => setName(event.target.value)} /></label>
+      <p>목록과 보고서에 이 이름으로 보여요. 원장에는 {row.postedName ?? row.name}(으)로 남아 있어요.</p>
+      <div className="row-actions"><button type="submit" disabled={saving || !name.trim() || name.trim() === row.name}>{saving ? '저장 중' : '저장'}</button>
+        {row.postedName && <button type="button" className="outline" disabled={saving} onClick={() => void rename(null, true)}>원래 이름으로</button>}
+        <button type="button" className="outline" disabled={saving} onClick={() => {
+          if (canLeaveDraft()) { setRenaming(false); setName(row.name) }
+        }}>취소</button></div>
+    </form> : editing ? <form className="transaction-annotation" onSubmit={save}>
       <label>메모<textarea maxLength={1000} value={memo} disabled={saving} onChange={(event) => setMemo(event.target.value)} /></label>
       <label>태그<input value={tags} disabled={saving} placeholder="쉼표로 구분" onChange={(event) => setTags(event.target.value)} /></label>
       {tagOptions.length > 0 && <div className="row-actions transaction-tag-options" aria-label="등록된 태그">
@@ -152,6 +223,7 @@ export default function HistoryDetail({ row, annotation, annotations, revision, 
           if (canLeaveDraft()) { setEditing(false); setMessage('') }
         }}>취소</button></div>
     </form> : <div className="transaction-actions">
+      {row.targetEditable && <button type="button" className="outline" onClick={() => { setMessage(''); setName(row.name); setRenaming(true) }}>이름 고치기</button>}
       {Boolean(row.categoryAssignments?.length) && <button type="button" className="outline" onClick={() => { setMessage(''); setMoving(true) }}>카테고리 이동</button>}
       {!demo && row.card && <button type="button" className="outline" onClick={() => { setMessage(''); setChangingCard(true) }}>카드 바꾸기</button>}
       {annotations && <button className="outline" type="button" onClick={() => {

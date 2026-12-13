@@ -20,7 +20,8 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     || typeof input.occurred_at !== 'string' || !timestamp.test(input.occurred_at) || !Number.isFinite(Date.parse(input.occurred_at))
     || !paymentMethods.some((method) => method === input.payment_method)
     || !isUuid(input.payment_account_id) || !isUuid(input.category_id)
-    || (input.card_id != null && !isUuid(input.card_id))) {
+    || (input.card_id != null && !isUuid(input.card_id))
+    || (input.target_id != null && !isUuid(input.target_id))) {
     return NextResponse.json({ error: 'INVALID_INPUT' }, { status: 400, headers })
   }
 
@@ -54,5 +55,10 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   }
   if (error?.code.startsWith('22')) return NextResponse.json({ error: 'INVALID_INPUT' }, { status: 400, headers })
   if (error) return NextResponse.json({ error: 'PENDING_EDIT_FAILED' }, { status: 500, headers })
+  // A caller that does not send target_id keeps the payment's target; null returns it to the default.
+  if ('target_id' in input) {
+    const target = await supabase.rpc('set_pending_target', { p_id: id, p_target: input.target_id ?? null })
+    if (target.error) return NextResponse.json({ error: 'PENDING_TARGET_FAILED' }, { status: 500, headers })
+  }
   return NextResponse.json(data, { headers })
 }

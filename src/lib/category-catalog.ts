@@ -15,7 +15,8 @@ export type CatalogCategory = CategoryOption & {
 }
 export type CatalogTag = { id: string; name: string }
 export type Catalog = { groups: CategoryGroup[]; categories: CatalogCategory[]; tags: CatalogTag[] }
-export type CategoryUsage = { pending: number; confirmed: number; budgets: number; rules: number }
+/** Budgets are set on groups, so a category has no budget of its own. */
+export type CategoryUsage = { pending: number; confirmed: number; rules: number }
 export type CategoryAssignment = { sourceId: string; currentId: string; name: string }
 
 export const categoryTypeLabels: Record<CategoryType, string> = { expense: '지출', income: '수입' }

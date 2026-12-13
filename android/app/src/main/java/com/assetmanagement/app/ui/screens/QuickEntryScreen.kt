@@ -1,5 +1,7 @@
 package com.assetmanagement.app.ui.screens
 
+import com.assetmanagement.app.ui.CategoryArtwork
+
 import com.assetmanagement.app.ui.ThousandsTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.foundation.background
@@ -28,6 +30,12 @@ import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,6 +50,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -50,11 +61,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.assetmanagement.app.AssetApp
 import com.assetmanagement.app.data.ActivityOptions
+import com.assetmanagement.app.data.CategoryOption
 import com.assetmanagement.app.data.Income
 import com.assetmanagement.app.data.ExpenseStart
 import com.assetmanagement.app.data.ExpenseValues
 import com.assetmanagement.app.data.PurchaseOptions
 import com.assetmanagement.app.data.occurredAt
+import com.assetmanagement.app.data.calendarDay
+import com.assetmanagement.app.data.calendarMillis
+import com.assetmanagement.app.data.pickableDay
 import com.assetmanagement.app.data.payersWith
 import com.assetmanagement.app.data.groupCategories
 import com.assetmanagement.app.data.QuickEntry
@@ -157,13 +172,52 @@ private fun dayLabel(date: LocalDate): String {
         (if (date.year != today.year) "${date.year}년 " else "") + "${date.monthValue}월 ${date.dayOfMonth}일"
 }
 
-/** The last seven days, and [also] (the day an expense being fixed is on) when it is older. */
+/**
+ * A month calendar opened on [current]. Any day up to today in Seoul can be picked, so an expense being fixed can stay
+ * on its own day however old it is; later days are greyed out.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DatePick(onPick: (LocalDate) -> Unit, onDismiss: () -> Unit, also: LocalDate? = null) {
-    val today = LocalDate.now(seoul)
-    val days = (0L..6L).map { today.minusDays(it) }.let { week -> if (also != null && also !in week && !also.isAfter(today)) week + also else week }
-    PickDialog("날짜", days.map { it.toString() to (if (it.year != today.year) "${it.year}년 " else "") + "${it.monthValue}월 ${it.dayOfMonth}일" + if (it == today) " (오늘)" else "" },
-        onPick = { onPick(LocalDate.parse(it)) }, onDismiss = onDismiss)
+private fun DatePick(current: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
+    val today = remember { LocalDate.now(seoul) }
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = calendarMillis(current.coerceAtMost(today)),
+        yearRange = 2000..today.year,
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = pickableDay(utcTimeMillis, today)
+            override fun isSelectableYear(year: Int) = year <= today.year
+        },
+    )
+    val colors = DatePickerDefaults.colors(
+        containerColor = Palette.Surface,
+        selectedDayContainerColor = Palette.Brand,
+        todayDateBorderColor = Palette.Brand,
+        todayContentColor = Palette.Brand,
+        selectedYearContainerColor = Palette.Brand,
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = { state.selectedDateMillis?.let { onPick(calendarDay(it)) } }, enabled = state.selectedDateMillis != null) {
+                Text("확인", color = Palette.Brand, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("닫기", color = Palette.Text2) } },
+        colors = colors,
+    ) {
+        DatePicker(
+            state,
+            colors = colors,
+            showModeToggle = false,
+            title = { Text("날짜", color = Palette.Text2, fontSize = 13.sp, modifier = Modifier.padding(start = 24.dp, top = 16.dp)) },
+            headline = {
+                Text(
+                    state.selectedDateMillis?.let { dayLabel(calendarDay(it)) } ?: "날짜를 골라 주세요",
+                    fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 24.dp, bottom = 8.dp),
+                )
+            },
+        )
+    }
 }
 
 @Composable
@@ -205,7 +259,7 @@ private fun IncomeForm(data: Income, onDone: () -> Unit) {
     when (picking) {
         "category" -> PickDialog("수입 분류", data.categories.map { it.id to it.name }, onPick = { categoryId = it; picking = null }, onDismiss = { picking = null })
         "account" -> PickDialog("입금 계좌", data.accounts.map { it.id to it.name }, onPick = { accountId = it; picking = null }, onDismiss = { picking = null })
-        "date" -> DatePick({ date = it; picking = null }, { picking = null })
+        "date" -> DatePick(date, { date = it; picking = null }, { picking = null })
     }
 }
 
@@ -253,9 +307,9 @@ private fun TransferForm(data: ActivityOptions, onDone: () -> Unit) {
     when (picking) {
         "from" -> PickDialog("보낸 계좌", accounts.map { it.id to it.name }, onPick = { from = it; picking = null }, onDismiss = { picking = null })
         "to" -> PickDialog("받은 계좌", accounts.map { it.id to it.name }, onPick = { to = it; picking = null }, onDismiss = { picking = null })
-        "fee" -> PickDialog("수수료 분류", data.categories.map { it.id to (it.group?.let { g -> "$g · " }.orEmpty() + it.name) },
-            onPick = { feeCategory = it; picking = null }, onDismiss = { picking = null })
-        "date" -> DatePick({ date = it; picking = null }, { picking = null })
+        "fee" -> CategoryPickDialog("수수료 분류", data.categories, feeCategory,
+            onPick = { feeCategory = it.id; picking = null }, onDismiss = { picking = null })
+        "date" -> DatePick(date, { date = it; picking = null }, { picking = null })
     }
 }
 
@@ -307,11 +361,10 @@ fun ExpenseForm(
     onSave: suspend (ExpenseValues) -> Unit,
 ) {
     val ways = remember(options) { payersWith(options, start?.payer) }
-    val groups = remember(options) { groupCategories(options.categories) }
     var amount by remember { mutableStateOf(start?.amount?.toString().orEmpty()) }
     var merchant by remember { mutableStateOf(start?.merchant.orEmpty()) }
     var categoryId by remember { mutableStateOf(start?.categoryId?.takeIf { id -> options.categories.any { it.id == id } }) }
-    var group by remember { mutableStateOf(groups.firstOrNull { (_, items) -> items.any { it.id == categoryId } }?.first) }
+    val selectedCategory = options.categories.firstOrNull { it.id == categoryId }
     var payer by remember { mutableStateOf(start?.payer?.let { p -> ways.firstOrNull { it.same(p) } } ?: ways.firstOrNull()) }
     var date by remember { mutableStateOf(start?.date ?: LocalDate.now(seoul)) }
     var picking by remember { mutableStateOf<String?>(null) }
@@ -346,24 +399,8 @@ fun ExpenseForm(
                 .background(Palette.SurfaceMuted).padding(10.dp))
             Spacer(Modifier.height(10.dp))
         }
-        // Two steps: the major group first, then one of its categories. A group with a single category picks it at once.
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            groups.forEach { (name, items) ->
-                Chip(name, group == name) {
-                    if (group != name) {
-                        group = name
-                        categoryId = items.singleOrNull()?.id
-                    }
-                }
-            }
-        }
-        groups.firstOrNull { it.first == group }?.let { (name, items) ->
-            Spacer(Modifier.height(10.dp))
-            Text(if (categoryId == null) "$name 안에서 골라 주세요" else name, color = Palette.Text3, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(6.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items.forEach { c -> Chip(c.name, categoryId == c.id, categoryIcon(c.name)) { categoryId = c.id } }
-            }
+        Field("분류", onClick = { picking = "category" }) {
+            Value(selectedCategory?.let { "${it.group ?: "기타"} · ${it.name}" } ?: "대분류 선택")
         }
         Spacer(Modifier.height(6.dp))
         Field("내용") { TextInput(merchant, { merchant = it.take(200) }, "가게 이름") }
@@ -374,7 +411,9 @@ fun ExpenseForm(
     when (picking) {
         "payer" -> PickDialog("결제 수단", ways.mapIndexed { i, p -> i.toString() to p.label },
             onPick = { payer = ways[it.toInt()]; picking = null }, onDismiss = { picking = null })
-        "date" -> DatePick({ date = it; picking = null }, { picking = null }, also = start?.date)
+        "category" -> CategoryPickDialog("지출 분류", options.categories, categoryId,
+            onPick = { categoryId = it.id; picking = null }, onDismiss = { picking = null })
+        "date" -> DatePick(date, { date = it; picking = null }, { picking = null })
     }
 }
 
@@ -416,6 +455,53 @@ private fun Keypad(onKey: (String) -> Unit) {
             }
         }
     }
+}
+
+@Composable
+internal fun CategoryPickDialog(
+    title: String,
+    categories: List<CategoryOption>,
+    selectedId: String?,
+    onPick: (CategoryOption) -> Unit,
+    onDismiss: () -> Unit,
+    empty: String = "고를 분류가 없어요.",
+) {
+    val groups = remember(categories) { groupCategories(categories) }
+    var expanded by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (groups.isEmpty()) Text(empty, color = Palette.Text2)
+                groups.forEach { (name, items) ->
+                    val open = expanded == name
+                    Row(
+                        Modifier.fillMaxWidth().clickable { expanded = if (open) null else name }
+                            .semantics { stateDescription = if (open) "펼쳐짐" else "접힘" }
+                            .padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CategoryArtwork(name)
+                        Spacer(Modifier.width(10.dp))
+                        Text(name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                        if (items.any { it.id == selectedId }) Text("선택됨", color = Palette.Brand, fontSize = 13.sp)
+                        Icon(Icons.Outlined.ExpandMore, null, Modifier.rotate(if (open) 180f else 0f))
+                    }
+                    if (open) {
+                        items.forEach { category ->
+                            Text(category.name, color = if (category.id == selectedId) Palette.Brand else Palette.Text,
+                                modifier = Modifier.fillMaxWidth().background(Palette.SurfaceMuted)
+                                    .clickable { onPick(category) }.padding(horizontal = 16.dp, vertical = 12.dp))
+                        }
+                    }
+                    HorizontalDivider(color = Palette.Divider)
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("닫기", color = Palette.Brand) } },
+    )
 }
 
 @Composable

@@ -7,6 +7,7 @@ declare
  bank uuid:=public.create_krw_payment_account('Workspace checking','asset');
  savings uuid:=public.create_krw_payment_account('Workspace savings','asset');
  category uuid:=public.create_krw_expense_category('Workspace category');
+ budget_group uuid:=(select parent_id from public.categories where id=category);
  service_id uuid:=gen_random_uuid();
  draft uuid;
  purchase uuid;
@@ -16,12 +17,12 @@ declare
  settings jsonb;
 begin
  perform public.save_budget_allocations(period,jsonb_build_array(
-  jsonb_build_object('category_id',null,'amount_minor','15000','expected_version',0),
-  jsonb_build_object('category_id',category,'amount_minor','20000','expected_version',0)));
+  jsonb_build_object('group_id',null,'amount_minor','15000','expected_version',0),
+  jsonb_build_object('group_id',budget_group,'amount_minor','20000','expected_version',0)));
  begin
   perform public.save_budget_allocations(period,jsonb_build_array(
-   jsonb_build_object('category_id',null,'amount_minor','90000','expected_version',1),
-   jsonb_build_object('category_id',category,'amount_minor','21000','expected_version',0)));
+   jsonb_build_object('group_id',null,'amount_minor','90000','expected_version',1),
+   jsonb_build_object('group_id',budget_group,'amount_minor','21000','expected_version',0)));
   raise exception 'expected stale budget rejection';
  exception when raise_exception then
   if sqlerrm<>'BUDGET_VERSION_CHANGED' then raise; end if;

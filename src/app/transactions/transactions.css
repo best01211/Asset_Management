@@ -152,3 +152,30 @@
   .transactions-shell main > .history-grid > * { max-height: 100%; overflow: auto; }
   .transactions-shell .transaction-list thead th { position: sticky; top: 0; z-index: 1; background: var(--surface-muted); }
 }
+
+/* Deposits and withdrawals from bank app notifications, above the review list. */
+.bank-movements { margin-bottom: 14px; padding: 14px 18px; }
+.bm-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 6px; }
+.bm-head h2 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 6px; }
+.bm-head p { margin: 0; color: var(--text-secondary); font-size: 13px; }
+.bm-list { list-style: none; margin: 0; padding: 0; max-height: 236px; overflow: auto; }
+.bm-list:has(> li[data-open]) { max-height: 380px; }
+.bm-list > li { border-top: 1px solid var(--border); }
+.bm-list > li:first-child { border-top: 0; }
+.bm-row { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 9px 0; }
+.bm-when { color: var(--text-secondary); font-size: 13px; font-variant-numeric: tabular-nums; }
+.bm-what { display: flex; flex-direction: column; min-width: 0; }
+.bm-what b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bm-what small { color: var(--text-secondary); font-size: 12px; }
+.bm-what em { font-style: normal; font-size: 12px; font-weight: 600; color: var(--warning); }
+.bm-amount { font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bm-amount[data-dir="in"] { color: var(--brand-primary); }
+.bm-actions { display: flex; gap: 6px; }
+.bm-actions button { padding: 6px 12px; font-size: 13px; white-space: nowrap; }
+.bm-form { padding: 2px 0 12px 106px; }
+.bm-form fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; }
+.bm-choice { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.bm-form .category-picker, .bm-account { flex: 1 1 100%; max-width: 520px; }
+.bm-account { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.bm-form .row-actions { flex: 1 1 100%; display: flex; gap: 6px; }
+.bm-note { margin: 0 0 12px; }

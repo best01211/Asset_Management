@@ -134,6 +134,10 @@ class Api(private val auth: AuthStore) {
     suspend fun reversePurchase(purchaseId: String, reason: String) = write("POST", "/api/account-activity", buildJsonObject {
         put("kind", "purchase_reversal"); put("original_purchase_id", purchaseId); put("reason", reason)
     })
+    /** Corrects a confirmed transfer between own accounts; its bank notifications go back to review or join another transfer. */
+    suspend fun reverseTransfer(transferId: String, reason: String) = write("POST", "/api/account-activity", buildJsonObject {
+        put("kind", "transfer_reversal"); put("original_transfer_id", transferId); put("reason", reason)
+    })
     suspend fun moveCategory(transactionId: String, sourceId: String, currentId: String, targetId: String) =
         write("PATCH", "/api/transactions/$transactionId/category", buildJsonObject {
             put("source_id", sourceId); put("current_id", currentId); put("target_id", targetId); put("confirmed", true)
@@ -213,7 +217,10 @@ fun errorText(error: Throwable): String = when ((error as? ApiException)?.code) 
     "PENDING_NOT_FOUND", "TRANSACTION_NOT_FOUND", "ORIGINAL_PURCHASE_NOT_FOUND" -> "거래를 찾을 수 없어요. 새로 고침해 주세요."
     "PENDING_SPLIT_AMOUNT_MISMATCH" -> "카테고리를 나눠 담은 거래예요. 금액을 바꾸려면 PC 웹에서 나눈 금액도 함께 고쳐 주세요."
     "PURCHASE_HAS_REFUNDS" -> "환불 기록이 있는 거래는 앱에서 고칠 수 없어요. PC 웹에서 정리해 주세요."
-    "PURCHASE_ALREADY_REVERSED" -> "이미 정정한 거래예요. 새로 고침해 주세요."
+    "PURCHASE_ALREADY_REVERSED", "TRANSFER_ALREADY_REVERSED" -> "이미 정정한 거래예요. 새로 고침해 주세요."
+    "ORIGINAL_TRANSFER_NOT_FOUND" -> "정정할 이체를 찾지 못했어요. 새로 고침해 주세요."
+    "TRANSFER_HAS_FEE" -> "수수료가 붙은 이체는 앱에서 정정할 수 없어요. PC 웹에서 정리해 주세요."
+    "TRANSFER_LINKED_TO_GOAL" -> "목표 저축으로 옮긴 이체예요. 목표 저축에서 정리해 주세요."
     "STALE_ANNOTATION", "STALE_CATEGORY" -> "다른 곳에서 이미 바뀌었어요. 새로 고침한 뒤 다시 해 주세요."
     "CATEGORY_UNAVAILABLE" -> "쓸 수 없는 카테고리예요. 다른 카테고리를 골라 주세요."
     "MANUAL_REQUEST_CONFLICT" -> "저장 요청이 겹쳤어요. 다시 저장해 주세요."

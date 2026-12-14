@@ -15,6 +15,7 @@ type LedgerRow = {
   refunds: { category: Option }[]
   movement: { fee: { category: Option } | null; original: { id: string; splits: { category: Option }[] } | null } | null
   reversal: { reason: string } | null
+  transferReversal: { reason: string } | null
   card?: CardLink | CardLink[] | null
 }
 type CardLink = { card_id: string; card: { name: string } | null }
@@ -30,6 +31,7 @@ const ledgerFields = [
   'refunds:refund_allocations!refund_allocations_user_id_transaction_id_fkey(category:categories!refund_allocations_user_id_category_id_fkey(id,name))',
   'movement:account_movements!account_movements_user_id_transaction_id_fkey(fee:transfer_fees!transfer_fees_user_id_transaction_id_fkey(category:categories!transfer_fees_user_id_category_id_fkey(id,name)),original:transactions!account_movements_user_id_original_purchase_id_fkey(id,splits:transaction_splits!transaction_splits_user_id_transaction_id_fkey(category:categories!transaction_splits_user_id_category_id_fkey(id,name))))',
   'reversal:purchase_reversals!purchase_reversals_user_id_original_purchase_id_fkey(reason)',
+  'transferReversal:transfer_reversals!transfer_reversals_user_id_original_transfer_id_fkey(reason)',
   'card:transaction_cards!transaction_cards_user_id_transaction_id_fkey(card_id,card:payment_cards!transaction_cards_user_id_card_id_fkey(name))',
 ].join(',')
 
@@ -157,7 +159,7 @@ export async function loadHistory(supabase: SupabaseClient, userId: string, from
       }) : undefined,
       source: row.pending?.notification_event_id ? '결제 알림' : row.source_pending_id ? '사용자 입력 · 가져오기' : '원장 작업',
       pendingId: row.source_pending_id ?? undefined, annotation: metadata?.get(row.id),
-      reversed: Boolean(row.reversal), card: checkCard(row),
+      reversed: Boolean(row.reversal ?? row.transferReversal), card: checkCard(row),
     }
   })
   const totals = spending.data as { gross_spending_minor: string; fee_minor: string; spending_minor: string } | null
@@ -173,18 +175,20 @@ export async function loadHistoryDetails(supabase: SupabaseClient, userId: strin
   const { data: row, error } = await supabase.from('transactions').select('source_pending_id').eq('user_id', userId).eq('id', id).maybeSingle()
   if (error) throw new Error('TRANSACTION_LOOKUP_FAILED')
   if (!row) return null
-  const [movements, reversals, audit] = await Promise.all([
+  const [movements, reversals, transferReversals, audit] = await Promise.all([
     readPages<{ transaction_id: string; original_purchase_id: string | null }>((start, end) => supabase.from('account_movements')
       .select('transaction_id,original_purchase_id').eq('user_id', userId)
       .or('transaction_id.eq.' + id + ',original_purchase_id.eq.' + id).order('transaction_id').range(start, end)),
     supabase.from('purchase_reversals').select('transaction_id,original_purchase_id').eq('user_id', userId)
       .or('transaction_id.eq.' + id + ',original_purchase_id.eq.' + id),
+    supabase.from('transfer_reversals').select('transaction_id,original_purchase_id:original_transfer_id').eq('user_id', userId)
+      .or('transaction_id.eq.' + id + ',original_transfer_id.eq.' + id),
     supabase.from('audit_logs').select('id,action,created_at').eq('user_id', userId)
       .in('entity_id', row.source_pending_id ? [id, row.source_pending_id] : [id])
       .order('created_at', { ascending: false }).order('id').limit(100),
   ])
-  if (!movements || reversals.error || audit.error) throw new Error('TRANSACTION_DETAILS_FAILED')
-  const ids = [...new Set([...movements, ...reversals.data].flatMap((entry) => [entry.transaction_id, entry.original_purchase_id]))]
+  if (!movements || reversals.error || transferReversals.error || audit.error) throw new Error('TRANSACTION_DETAILS_FAILED')
+  const ids = [...new Set([...movements, ...reversals.data, ...transferReversals.data].flatMap((entry) => [entry.transaction_id, entry.original_purchase_id]))]
     .filter((value): value is string => Boolean(value) && value !== id)
   const related: Related[] = []
   for (let start = 0; start < ids.length; start += 100) {

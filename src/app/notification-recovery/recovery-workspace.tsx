@@ -56,6 +56,7 @@ export default function RecoveryWorkspace({ connected, initialAccounts, initialC
   const [mode, setMode] = useState<Mode | ''>('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [confirmDismiss, setConfirmDismiss] = useState(false)
   const [listError, setListError] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -185,6 +186,34 @@ export default function RecoveryWorkspace({ connected, initialAccounts, initialC
     }
   }
 
+  async function dismiss(event: RecoveryEvent) {
+    if (saving) return
+    setSaving(true)
+    setNotice('')
+    try {
+      if (connected) {
+        const response = await fetch('/api/notification-events/' + encodeURIComponent(event.event_id) + '/dismiss', { method: 'POST' })
+        if (response.status === 401) throw new Error('인증 세션이 만료되었습니다.')
+        if (response.status === 409 || response.status === 404) throw new Error('이 알림의 처리 정보가 변경되었습니다. 목록을 새로고침해 주세요.')
+        if (!response.ok) throw new Error('알림을 목록에서 빼지 못했습니다. 다시 시도해 주세요.')
+      } else {
+        const finance = readDemoFinance(localStorage)
+        finance.recoveryEvents = (finance.recoveryEvents ?? demoRecoveryEvents()).filter((item) => item.event_id !== event.event_id)
+        localStorage.setItem(storageKey, JSON.stringify(finance))
+      }
+      setEvents((current) => current.filter((item) => item.event_id !== event.event_id))
+      setSelectedId(null)
+      setMode('')
+      setConfirmDismiss(false)
+      setNotice('알림을 목록에서 뺐습니다. 거래는 만들지 않았습니다.')
+    } catch (error) {
+      setNotice(error instanceof Error && !(error instanceof TypeError) && connected
+        ? error.message : '변경 사항을 저장하지 못했습니다. 다시 시도해 주세요.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
     <div className="recovery-workspace">
       <section className="panel" aria-labelledby="recovery-list-title">
@@ -199,6 +228,7 @@ export default function RecoveryWorkspace({ connected, initialAccounts, initialC
                 if (selectedId !== item.event_id) {
                   setSelectedId(item.event_id)
                   setMode('')
+                  setConfirmDismiss(false)
                   setNotice('')
                 }
               }}>
@@ -236,9 +266,18 @@ export default function RecoveryWorkspace({ connected, initialAccounts, initialC
           {mode === 'card' && <p>카드를 고르면 결제 통장과 체크·신용 구분이 자동으로 정해집니다.</p>}
           {(!accounts.length || !categories.length) && <p>복구하려면 결제 계좌와 카테고리가 필요합니다.</p>}
           {mode && !choices.length && <p>{mode === 'card' ? '등록된 카드가 없습니다. 계좌 잔액 화면에서 카드를 추가하세요.' : '고를 수 있는 통장이 없습니다.'}</p>}
-          <button type="submit" disabled={saving || !choices.length || !categories.length}>
-            {saving ? '저장 중' : '대기 거래 만들기'}
-          </button>
+          {confirmDismiss ? <>
+            <p>이 알림을 기록하지 않을까요? 목록에서 빠지고, 되돌릴 수 없습니다.</p>
+            <div className="row-actions">
+              <button type="button" disabled={saving} onClick={() => dismiss(selected)}>{saving ? '처리 중' : '기록하지 않기'}</button>
+              <button type="button" className="outline" disabled={saving} onClick={() => setConfirmDismiss(false)}>취소</button>
+            </div>
+          </> : <div className="row-actions">
+            <button type="submit" disabled={saving || !choices.length || !categories.length}>
+              {saving ? '저장 중' : '대기 거래 만들기'}
+            </button>
+            <button type="button" className="outline" disabled={saving} onClick={() => { setConfirmDismiss(true); setNotice('') }}>기록하지 않기</button>
+          </div>}
         </form>}
         <p className="recovery-message" role="status">{notice}</p>
         {!selected && notice && <a href={connected ? '/transaction-review' : '/demo/transactions'}>대기 거래 확인</a>}

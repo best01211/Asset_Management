@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Dashboard from '../dashboard'
 import ReviewWorkspace from '../transaction-review/review-workspace'
 import HistoryWorkspace from './history-workspace'
+import BankMovements from './bank-movements'
 import { readDemoFinance } from '@/lib/local-finance'
 
 import { canLeaveDraft } from './draft'
@@ -55,6 +56,7 @@ export default function TransactionsWorkspace({ demo, explicitConnected, tab, re
           <Link href="/notification-recovery?mode=connected">알림 복구</Link>
           <Link href="/ledger-summary">확정 원장 집계</Link>
         </div>
+        <BankMovements />
         <ReviewWorkspace key={(reviewId ?? '') + startNew} initialId={reviewId} startNew={startNew && !reviewId} onChanged={refreshBadge} openOnly />
       </>}
   </>

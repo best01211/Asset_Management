@@ -60,6 +60,8 @@ export default function ReviewWorkspace({ initialId, openOnly = false, startNew 
   const [editingBusy, setEditingBusy] = useState(false)
   const [comparing, setComparing] = useState(false)
   const [splitting, setSplitting] = useState(false)
+  /** The row whose 「기록하지 않기」 is waiting for a second click. */
+  const [dismissingId, setDismissingId] = useState('')
   const [markedIds, setMarkedIds] = useState<string[]>([])
   const [reviewingBatch, setReviewingBatch] = useState(false)
   const [batchResults, setBatchResults] = useState<BatchLine[]>([])
@@ -119,6 +121,7 @@ export default function ReviewWorkspace({ initialId, openOnly = false, startNew 
     setEditing(false)
     setComparing(false)
     setSplitting(false)
+    setDismissingId('')
     setMarkedIds([])
     setReviewingBatch(false)
     setListError('')
@@ -212,6 +215,35 @@ export default function ReviewWorkspace({ initialId, openOnly = false, startNew 
     } catch (error) {
       setNotice(error instanceof Error && !(error instanceof TypeError)
         ? error.message : '승인 결과를 확인하지 못했습니다. 다시 시도해 주세요.')
+    } finally {
+      setApproving(false)
+    }
+  }
+
+  async function dismiss(row: ReviewTransaction) {
+    if (busy || row.status !== 'pending_review') return
+    setApproving(true)
+    setNotice('')
+    setBatchResults([])
+    try {
+      const response = await fetch('/api/pending-transactions/' + encodeURIComponent(row.id) + '/dismiss', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expected_version: row.version }),
+      })
+      if (response.status === 409 || response.status === 404) {
+        setNotice('거래 상태가 변경되었습니다. 최신 목록을 다시 불러옵니다.')
+        refresh()
+        return
+      }
+      if (response.status === 401) throw new Error('인증 세션을 확인할 수 없습니다.')
+      if (!response.ok) throw new Error()
+      await leave([row.id])
+      setNotice(row.merchant + ' 거래를 기록하지 않기로 했습니다. 지출과 잔액에 들어가지 않습니다.')
+      refresh()
+    } catch (error) {
+      setNotice(error instanceof Error && !(error instanceof TypeError) && error.message
+        ? error.message : '거래를 제외하지 못했습니다. 다시 시도해 주세요.')
     } finally {
       setApproving(false)
     }
@@ -340,6 +372,7 @@ export default function ReviewWorkspace({ initialId, openOnly = false, startNew 
                     onClick={() => {
                       if (!canLeaveDraft()) return
                       setSelected(row)
+                      setDismissingId('')
                       setEditing(false)
                       setComparing(status === 'duplicate_suspected')
                       setSplitting(false)
@@ -386,7 +419,15 @@ export default function ReviewWorkspace({ initialId, openOnly = false, startNew 
               <dt>카테고리</dt><dd>{selected.allocations?.length
                 ? '분할 ' + selected.allocations.length + '개' : selected.category?.name ?? '미분류'}</dd>
             </dl>
-            <div className="row-actions">
+            {dismissingId === selected.id ? <>
+              <p className="recovery-message">이 거래를 기록하지 않을까요? 지출과 잔액에 들어가지 않고, 되돌릴 수 없습니다.</p>
+              <div className="row-actions">
+                <button type="button" disabled={busy || loading} onClick={() => dismiss(selected)}>
+                  {approving ? '처리 중' : '기록하지 않기'}
+                </button>
+                <button type="button" className="outline" disabled={busy} onClick={() => setDismissingId('')}>취소</button>
+              </div>
+            </> : <div className="row-actions">
               <button type="button" disabled={busy || loading} onClick={() => approve(selected)}>
                 {approving ? '승인 중' : '확정 승인'}
               </button>
@@ -396,8 +437,10 @@ export default function ReviewWorkspace({ initialId, openOnly = false, startNew 
                 onClick={() => { setSplitting(true); setNotice('') }}>분할</button>}
               <button type="button" className="outline" disabled={busy || loading}
                 onClick={() => { setComparing(true); setNotice('') }}>중복 비교</button>
+              {selected.status === 'pending_review' && <button type="button" className="outline" disabled={busy || loading}
+                onClick={() => { setDismissingId(selected.id); setNotice('') }}>기록하지 않기</button>}
               <button type="button" className="outline" disabled={busy} onClick={() => { setSelected(null); setNotice('') }}>닫기</button>
-            </div>
+            </div>}
           </>
         ) : reviewingBatch ? (
           <>

@@ -131,6 +131,10 @@ class Api(private val auth: AuthStore) {
         put("occurred_at", values.occurredAt); put("payment_method", values.payer.method)
         put("payment_account_id", values.payer.accountId); put("category_id", values.categoryId); put("card_id", values.payer.cardId)
     })
+    /** Takes an expense off the approval list without recording it. */
+    suspend fun dismissPending(item: PendingItem) = write("POST", "/api/pending-transactions/${item.id}/dismiss", buildJsonObject {
+        put("expected_version", item.version)
+    })
     suspend fun reversePurchase(purchaseId: String, reason: String) = write("POST", "/api/account-activity", buildJsonObject {
         put("kind", "purchase_reversal"); put("original_purchase_id", purchaseId); put("reason", reason)
     })

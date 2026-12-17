@@ -52,10 +52,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.work.WorkManager
 import com.assetmanagement.app.AssetApp
+import com.assetmanagement.app.capture.CaptureState
+import com.assetmanagement.app.capture.rememberCaptureState
 import com.assetmanagement.app.Routes
 import com.assetmanagement.app.ui.Load
 import com.assetmanagement.app.ui.rememberLoader
@@ -71,7 +72,7 @@ import androidx.compose.foundation.layout.PaddingValues
 fun MoreScreen(onOpen: (String) -> Unit, onCapture: () -> Unit, onSignedOut: () -> Unit) {
     val context = LocalContext.current
     val app = AssetApp.instance
-    val capturing = NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+    val capture = rememberCaptureState()
     var summaryOn by remember { mutableStateOf(app.settings.summaryEnabled) }
     var hour by remember { mutableStateOf(app.settings.summaryHour) }
     var pickingTime by remember { mutableStateOf(false) }
@@ -101,7 +102,11 @@ fun MoreScreen(onOpen: (String) -> Unit, onCapture: () -> Unit, onSignedOut: () 
         }
         Group("앱 설정") {
             MenuRow(Icons.Outlined.NotificationsActive, "결제 알림 수집",
-                value = if (capturing) "켜짐 · 앱 ${app.settings.cardLinks.size}개" else "꺼짐", onClick = onCapture)
+                value = when (capture) {
+                    CaptureState.OFF -> "꺼짐"
+                    CaptureState.LOST -> "끊김"
+                    else -> "켜짐 · 앱 ${app.settings.cardLinks.size}개"
+                }, onClick = onCapture)
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Alarm, null, tint = Palette.Brand, modifier = Modifier.size(19.dp))
                 Spacer(Modifier.width(11.dp))

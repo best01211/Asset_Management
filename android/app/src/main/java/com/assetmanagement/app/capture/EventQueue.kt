@@ -17,8 +17,11 @@ import com.assetmanagement.app.data.NotificationUpload
  * ending they showed, and go out once the user links that app. Held ones older than [HOLD_DAYS] are dropped.
  * Deposits and withdrawals from bank apps (direction set) are held the same way until the app is linked to an account,
  * with the account digits they showed in card_digits.
+ *
+ * Every event id taken in is remembered in `handled`, because reconnecting reads the notifications still shown again
+ * and one that was already sent must not go out a second time.
  */
-class EventQueue(context: Context) : SQLiteOpenHelper(context, "capture.db", null, 3) {
+class EventQueue(context: Context) : SQLiteOpenHelper(context, "capture.db", null, 4) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """create table events (
@@ -40,7 +43,11 @@ class EventQueue(context: Context) : SQLiteOpenHelper(context, "capture.db", nul
                 account_id text
             )""",
         )
+        createHandled(db)
     }
+
+    private fun createHandled(db: SQLiteDatabase) =
+        db.execSQL("create table handled (device_event_id text primary key, at_ms integer not null)")
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) {
@@ -52,6 +59,7 @@ class EventQueue(context: Context) : SQLiteOpenHelper(context, "capture.db", nul
             db.execSQL("alter table events add column counterparty text")
             db.execSQL("alter table events add column account_id text")
         }
+        if (oldVersion < 4) createHandled(db)
     }
 
     private fun values(event: NotificationUpload) = ContentValues().apply {
@@ -65,7 +73,7 @@ class EventQueue(context: Context) : SQLiteOpenHelper(context, "capture.db", nul
         put("account_id", event.movement?.account_id)
     }
 
-    /** Queues an event to send now. */
+    /** Queues an event to send now. Returns false when the same event was taken in before. */
     fun add(event: NotificationUpload) = insert(event, held = false, digits = null)
 
     /** Keeps an event from an app with no linked card until [release] gives it one. */
@@ -77,15 +85,29 @@ class EventQueue(context: Context) : SQLiteOpenHelper(context, "capture.db", nul
         insert(event, held = true, digits = digits)
     }
 
-    private fun insert(event: NotificationUpload, held: Boolean, digits: String?) {
-        writableDatabase.insertWithOnConflict("events", null, values(event).apply {
-            put("device_event_id", event.device_event_id)
-            put("source_package", event.source_package)
-            put("received_at", event.received_at)
-            put("created_ms", System.currentTimeMillis())
-            put("awaiting_link", if (held) 1 else 0)
-            put("card_digits", digits)
-        }, SQLiteDatabase.CONFLICT_IGNORE)
+    private fun insert(event: NotificationUpload, held: Boolean, digits: String?): Boolean {
+        val db = writableDatabase
+        val now = System.currentTimeMillis()
+        db.beginTransaction()
+        try {
+            db.delete("handled", "at_ms < ?", arrayOf((now - HANDLED_DAYS * 86_400_000L).toString()))
+            val first = db.insertWithOnConflict("handled", null, ContentValues().apply {
+                put("device_event_id", event.device_event_id)
+                put("at_ms", now)
+            }, SQLiteDatabase.CONFLICT_IGNORE) != -1L
+            val added = first && db.insertWithOnConflict("events", null, values(event).apply {
+                put("device_event_id", event.device_event_id)
+                put("source_package", event.source_package)
+                put("received_at", event.received_at)
+                put("created_ms", now)
+                put("awaiting_link", if (held) 1 else 0)
+                put("card_digits", digits)
+            }, SQLiteDatabase.CONFLICT_IGNORE) != -1L
+            db.setTransactionSuccessful()
+            return added
+        } finally {
+            db.endTransaction()
+        }
     }
 
     /**
@@ -167,6 +189,7 @@ class EventQueue(context: Context) : SQLiteOpenHelper(context, "capture.db", nul
 
     companion object {
         const val HOLD_DAYS = 30
+        private const val HANDLED_DAYS = 90
 
         @Volatile private var instance: EventQueue? = null
         fun get(context: Context) = instance ?: synchronized(this) {

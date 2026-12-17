@@ -1,6 +1,7 @@
 package com.assetmanagement.app.ui.screens
 
 import android.content.Intent
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,14 +47,15 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.assetmanagement.app.AssetApp
+import com.assetmanagement.app.capture.CaptureState
 import com.assetmanagement.app.capture.EventQueue
 import com.assetmanagement.app.capture.SyncWorker
 import com.assetmanagement.app.capture.linkedAccountIds
 import com.assetmanagement.app.capture.linkedCardIds
+import com.assetmanagement.app.capture.rememberCaptureState
 import com.assetmanagement.app.data.AccountLink
 import com.assetmanagement.app.data.PurchaseOptions
 import com.assetmanagement.app.ui.AppCard
@@ -79,7 +81,10 @@ fun CaptureSettingsScreen(onBack: () -> Unit) {
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    val enabled = remember(refresh) { NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName) }
+    val capture = rememberCaptureState()
+    val unrestricted = remember(refresh) {
+        context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
+    }
     var links by remember { mutableStateOf(app.settings.cardLinks) }
     fun save(next: Map<String, List<CardLink>>) {
         links = next.filterValues { it.isNotEmpty() }
@@ -126,15 +131,37 @@ fun CaptureSettingsScreen(onBack: () -> Unit) {
             AppCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("알림 접근 권한", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    if (enabled) Pill("켜짐", Palette.PositiveBg, Palette.Positive) else Pill("꺼짐", Palette.WarningBg, Palette.Warning)
+                    when (capture) {
+                        CaptureState.CONNECTED -> Pill("받는 중", Palette.PositiveBg, Palette.Positive)
+                        CaptureState.CONNECTING -> Pill("연결 확인 중")
+                        CaptureState.LOST -> Pill("끊김", Palette.WarningBg, Palette.Warning)
+                        CaptureState.OFF -> Pill("꺼짐", Palette.WarningBg, Palette.Warning)
+                    }
                 }
                 Text(
                     "은행·카드 앱이 보낸 결제 알림에서 금액·가게·시간만 읽어 대기 거래로 올려요. 알림 원문은 폰 밖으로 보내지 않아요. " +
                         "알림을 받지 못한 결제는 모을 수 없어요.",
                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp),
                 )
-                if (!enabled) PrimaryButton("알림 접근 허용하러 가기") {
-                    context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                val openAccess = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                if (capture == CaptureState.OFF) PrimaryButton("알림 접근 허용하러 가기", onClick = openAccess)
+                if (capture == CaptureState.LOST) {
+                    Text(
+                        "권한은 켜져 있지만 휴대폰이 알림을 넘겨주지 않아요. 자동으로 다시 연결해 봤지만 되지 않았어요. " +
+                            "설정에서 이 앱의 알림 접근을 껐다가 다시 켜 주세요.",
+                        fontSize = 13.sp, color = Palette.WarningText, modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                    PrimaryButton("알림 접근 설정 열기", onClick = openAccess)
+                    TextButton(onClick = { app.checkListener() }) { Text("다시 연결해 보기") }
+                }
+                if (capture != CaptureState.OFF && !unrestricted) {
+                    Text(
+                        "휴대폰이 배터리를 아끼려고 이 앱을 멈추면 알림을 놓칠 수 있어요. 배터리 최적화에서 이 앱을 빼 두면 덜 끊겨요.",
+                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp),
+                    )
+                    TextButton(onClick = {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+                    }) { Text("배터리 최적화 설정 열기") }
                 }
             }
 

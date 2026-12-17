@@ -24,6 +24,8 @@ object NotificationParser {
     private val amountPattern = Regex("""([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\s*원""")
     private val timePattern = Regex("""(\d{1,2})[/.-](\d{1,2})\s*(\d{1,2}):(\d{2})(?::\d{2})?""")
     private val atPattern = Regex("""([^\n,]+?)에서\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\s*원""")
+    // "- 가맹점명: 쿠팡페이": a labelled line says which part is the merchant, wherever it stands.
+    private val merchantLabel = Regex("""가맹점(?:명)?\s*[::]\s*([^\n]+)""")
     private val paymentWords = listOf("승인", "결제", "사용", "출금", "이용")
     private val skipWords = listOf("취소", "거절", "입금", "환불", "충전")
     private val notAmountBefore = listOf("누적", "잔액", "한도", "잔여", "포인트", "적립")
@@ -57,6 +59,8 @@ object NotificationParser {
     private val accountNotice = Regex("""잔액|입출금|계좌|\[(?:입금|출금)]""")
     // Card payments (a debit card withdrawal is reported by the card app), and notices of what has not happened.
     private val notMovement = listOf("승인", "카드", "취소", "거절", "예정", "실패", "불능")
+    // The bank's own account tag, 입출금(7298). With it, 카드 is only who was paid, such as a card bill.
+    private val accountTag = Regex("""입출금\s*\(\s*\d{3,4}\s*\)""")
     private val accountNumber = Regex("""\d{2,6}(?:-[\d*]{2,8}){1,4}\**""")
     private val accountEnding = Regex("""\(\s*(\d{3,4})\s*\)""")
     private val movementNoise = Regex(
@@ -70,7 +74,7 @@ object NotificationParser {
      */
     fun movement(title: String?, text: String?, postedAt: Long): Movement? {
         val full = listOfNotNull(title, text).joinToString("\n").replace(' ', ' ').trim()
-        if (full.isEmpty() || !accountNotice.containsMatchIn(full) || notMovement.any { it in full }) return null
+        if (full.isEmpty() || !accountNotice.containsMatchIn(full) || isNotMovement(full)) return null
         val words = full.replace("입출금", " ")
         val incoming = "입금" in words
         val outgoing = "출금" in words
@@ -84,6 +88,11 @@ object NotificationParser {
             accountDigits = accountEnding.find(full)?.groupValues?.get(1)
                 ?: accountNumber.find(full)?.value?.filter(Char::isDigit)?.takeIf { it.length >= 3 },
         )
+    }
+
+    private fun isNotMovement(full: String): Boolean {
+        val paidToCard = accountTag.containsMatchIn(full) && "체크" !in full
+        return notMovement.any { it in full && !(it == "카드" && paidToCard) }
     }
 
     /** Who the money went to or came from: what is left once the amount, account, time and labels are taken out. */
@@ -101,6 +110,8 @@ object NotificationParser {
         Regex("""(?<![\d,.:/\-])\(?(\d{4})\)?\s*승인"""),
         // ****1234, *1234, 끝자리 1234, 끝번호:1234
         Regex("""(?:\*+-?|끝\s*(?:4\s*)?(?:자리|번호)\s*:?\s*)(\d{4})$notAfterDigits"""),
+        // [신한체크승인] 노*우(1454): after the holder's name
+        Regex("""승인]\s*[가-힣*]{2,10}\s*\((\d{4})\)"""),
     )
 
     /** The last four digits of the card a notification names, or null when it shows none. */
@@ -117,6 +128,9 @@ object NotificationParser {
     private fun clean(part: String) = part.replace(noise, " ").replace(Regex("""\s+"""), " ").trim().trim('-', ':', '/', '|', '·')
 
     private fun merchant(full: String): String? {
+        merchantLabel.find(full)?.let { match ->
+            match.groupValues[1].trim().takeIf { it.isNotEmpty() }?.let { return it.take(60) }
+        }
         atPattern.find(full)?.let { match ->
             clean(match.groupValues[1]).takeIf { it.length >= 2 }?.let { return it.take(60) }
         }

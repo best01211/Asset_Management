@@ -39,15 +39,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.app.NotificationManagerCompat
 import com.assetmanagement.app.AssetApp
+import com.assetmanagement.app.capture.CaptureState
+import com.assetmanagement.app.capture.rememberCaptureState
 import com.assetmanagement.app.data.Home
 import com.assetmanagement.app.ui.AppCard
 import com.assetmanagement.app.ui.ErrorBox
@@ -66,7 +66,7 @@ import java.time.temporal.ChronoUnit
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(onReview: () -> Unit, onWeb: (String, String) -> Unit, onPendingCount: (Int) -> Unit) {
+fun HomeScreen(onReview: () -> Unit, onWeb: (String, String) -> Unit, onCapture: () -> Unit, onPendingCount: (Int) -> Unit) {
     val loader = rememberLoader {
         val api = AssetApp.instance.api
         val home = api.home()
@@ -83,16 +83,15 @@ fun HomeScreen(onReview: () -> Unit, onWeb: (String, String) -> Unit, onPendingC
         is Load.Ok -> {
             LaunchedEffect(state.value) { onPendingCount(state.value.review?.count ?: 0) }
             PullToRefreshBox(isRefreshing = false, onRefresh = loader.reload, modifier = Modifier.fillMaxSize()) {
-                HomeContent(state.value, onReview, onWeb)
+                HomeContent(state.value, onReview, onWeb, onCapture)
             }
         }
     }
 }
 
 @Composable
-private fun HomeContent(home: Home, onReview: () -> Unit, onWeb: (String, String) -> Unit) {
-    val context = LocalContext.current
-    val capturing = NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+private fun HomeContent(home: Home, onReview: () -> Unit, onWeb: (String, String) -> Unit, onCapture: () -> Unit) {
+    val capture = rememberCaptureState()
     val today = LocalDate.parse(home.today)
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 20.dp),
@@ -100,12 +99,18 @@ private fun HomeContent(home: Home, onReview: () -> Unit, onWeb: (String, String
     ) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("${today.monthValue}월", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-            if (capturing) Pill("알림 수집 중", Palette.PositiveBg, Palette.Positive, Icons.Outlined.NotificationsActive)
-            else Pill("알림 수집 꺼짐", Palette.WarningBg, Palette.Warning, Icons.Outlined.NotificationsOff)
+            when (capture) {
+                CaptureState.CONNECTED -> Pill("알림 수집 중", Palette.PositiveBg, Palette.Positive, Icons.Outlined.NotificationsActive)
+                CaptureState.CONNECTING -> Pill("알림 연결 확인 중", icon = Icons.Outlined.NotificationsActive)
+                CaptureState.LOST -> Pill("알림 수집 끊김", Palette.WarningBg, Palette.Warning, Icons.Outlined.NotificationsOff)
+                CaptureState.OFF -> Pill("알림 수집 꺼짐", Palette.WarningBg, Palette.Warning, Icons.Outlined.NotificationsOff)
+            }
             IconButton(onClick = { onWeb("/assistant", "AI 금융 비서") }) {
                 Icon(Icons.Outlined.SmartToy, "AI 금융 비서", tint = Palette.Text2)
             }
         }
+
+        if (capture == CaptureState.LOST) WarningRow("결제 알림을 받지 못하고 있어요", onCapture)
 
         SpendingHero(home, today)
 
@@ -135,17 +140,8 @@ private fun HomeContent(home: Home, onReview: () -> Unit, onWeb: (String, String
             }
         }
 
-        if ((home.recovery_count ?: 0) > 0) {
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Palette.WarningBg)
-                    .clickable { onWeb("/notification-recovery?mode=connected", "알림 복구") }.padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Outlined.WarningAmber, null, tint = Palette.WarningText, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("읽지 못한 알림 ${home.recovery_count}건", color = Palette.WarningText, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                Text("확인", color = Palette.WarningText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            }
+        if ((home.recovery_count ?: 0) > 0) WarningRow("읽지 못한 알림 ${home.recovery_count}건") {
+            onWeb("/notification-recovery?mode=connected", "알림 복구")
         }
 
         AppCard {
@@ -175,6 +171,20 @@ private fun HomeContent(home: Home, onReview: () -> Unit, onWeb: (String, String
                 else -> recent.forEach { row -> RecentRow(row, today) }
             }
         }
+    }
+}
+
+@Composable
+private fun WarningRow(text: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Palette.WarningBg)
+            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.WarningAmber, null, tint = Palette.WarningText, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(text, color = Palette.WarningText, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text("확인", color = Palette.WarningText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
 }
 

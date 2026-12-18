@@ -133,14 +133,17 @@ fun HistoryDetailDialog(row: HistoryRow, onClose: () -> Unit, onChanged: () -> U
         }
         else -> EditPage("거래 상세", onClose) {
             Detail(row, message, onCorrect = { message = null; mode = "correct" }, onMemo = { message = null; mode = "memo" },
-                onMoved = { message = "카테고리를 옮겼어요."; onChanged() })
+                onMoved = { message = "카테고리를 옮겼어요."; onChanged() },
+                onReversed = { text -> message = text; onChanged() })
         }
     }
 }
 
 @Composable
-private fun Detail(row: HistoryRow, message: String?, onCorrect: () -> Unit, onMemo: () -> Unit, onMoved: () -> Unit) {
+private fun Detail(row: HistoryRow, message: String?, onCorrect: () -> Unit, onMemo: () -> Unit, onMoved: () -> Unit, onReversed: (String) -> Unit) {
     var moving by remember { mutableStateOf(false) }
+    var reversing by remember { mutableStateOf(false) }
+    val transfer = row.kind == "own_transfer" && row.currency == "KRW" && !row.reversed
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
         Text((if (row.reversed) "정정됨 · " else "") + (kindNames[row.kind] ?: "거래"), color = Palette.Text3, fontSize = 12.5.sp)
         Text(row.name, fontSize = 19.sp, fontWeight = FontWeight.Bold)
@@ -156,20 +159,66 @@ private fun Detail(row: HistoryRow, message: String?, onCorrect: () -> Unit, onM
         Spacer(Modifier.height(14.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (canCorrect(row)) PrimaryButton("금액·가게·날짜 고치기", onClick = onCorrect)
+            if (transfer) Action("이체 정정") { reversing = true }
             if (!row.categoryAssignments.isNullOrEmpty()) Action("카테고리 바꾸기") { moving = true }
             Action("메모·태그 수정", onMemo)
         }
         if (row.reversed) Note("정정된 거래는 금액·가게·날짜를 다시 고칠 수 없어요.")
+        else if (transfer) Note("잘못 기록된 이체는 정정하면 두 계좌의 잔액이 이체 전으로 돌아가요.")
         else if (!canCorrect(row) && row.kind !in incomingKinds) Note("이 거래는 금액·가게·날짜를 앱에서 고칠 수 없어요. PC 웹에서 정리해 주세요.")
         Spacer(Modifier.height(16.dp))
     }
     if (moving) CategoryMove(row, onClose = { moving = false }, onMoved = { moving = false; onMoved() })
+    if (reversing) TransferReversal(row, onClose = { reversing = false }, onDone = { reversing = false; onReversed(it) })
+}
+
+/** Correcting a confirmed transfer, with a reason: the original stays and a correction moves the money back. */
+@Composable
+private fun TransferReversal(row: HistoryRow, onClose: () -> Unit, onDone: (String) -> Unit) {
+    var reason by remember { mutableStateOf("같은 이체가 두 번 기록됨") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    AlertDialog(
+        onDismissRequest = { if (!busy) onClose() },
+        title = { Text("이체 정정", fontWeight = FontWeight.Bold) },
+        text = {
+            Column {
+                Text("${won(row.amount)} 이체를 정정할까요? 원래 이체는 남기고 같은 날짜에 되돌리는 기록을 남겨요. 한 번만 할 수 있어요.")
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(reason, { reason = it.take(200) }, label = { Text("정정 사유") }, singleLine = true,
+                    enabled = !busy, modifier = Modifier.fillMaxWidth())
+                error?.let { Text(it, color = Palette.Negative, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy && reason.isNotBlank(), onClick = {
+                busy = true; error = null
+                scope.launch {
+                    try {
+                        val result = AssetApp.instance.api.reverseTransfer(row.id, reason.trim())
+                        val attached = result["attached_movements"]?.toString()?.toIntOrNull() ?: 0
+                        val returned = result["returned_movements"]?.toString()?.toIntOrNull() ?: 0
+                        onDone(when {
+                            attached > 0 -> "이체를 정정했어요. 은행 알림은 이미 기록된 다른 이체에 연결했어요."
+                            returned > 0 -> "이체를 정정했어요. 은행 알림은 승인 대기의 입출금 확인으로 돌아갔어요."
+                            else -> "이체를 정정했어요."
+                        })
+                    } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        error = errorText(e)
+                    } finally { busy = false }
+                }
+            }) { Text(if (busy) "정정 중" else "정정하기", color = Palette.Negative) }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = onClose) { Text("취소", color = Palette.Text2) } },
+    )
 }
 
 private val kindNames = mapOf(
     "purchase_credit" to "지출", "purchase_debit" to "지출", "purchase_cash" to "지출", "transfer_fee" to "수수료",
     "own_transfer" to "이체", "card_payment" to "카드 대금 납부", "purchase_refund" to "환불", "purchase_reversal" to "정정",
-    "balance_adjustment" to "잔액 조정", "income" to "수입", "income_reversal" to "수입 취소",
+    "balance_adjustment" to "잔액 조정", "income" to "수입", "income_reversal" to "수입 취소", "transfer_reversal" to "이체 정정",
 )
 private val incomingKinds = setOf("income", "purchase_refund", "purchase_reversal", "income_reversal")
 

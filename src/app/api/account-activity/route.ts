@@ -47,6 +47,10 @@ const errors: Record<string, number> = {
   REFUND_CATEGORY_UNSUPPORTED: 422,
   PURCHASE_ALREADY_REVERSED: 409,
   PURCHASE_HAS_REFUNDS: 409,
+  ORIGINAL_TRANSFER_NOT_FOUND: 404,
+  TRANSFER_ALREADY_REVERSED: 409,
+  TRANSFER_HAS_FEE: 409,
+  TRANSFER_LINKED_TO_GOAL: 409,
   MOVEMENT_ACCOUNT_MISMATCH: 422,
   FEE_CATEGORY_INVALID: 422,
   BALANCE_CHECK_NOT_FOUND: 404,
@@ -72,6 +76,16 @@ export async function POST(request: NextRequest) {
     if (!supabase) return response
     const { data, error } = await supabase.rpc('reverse_confirmed_purchase', {
       p_purchase_id: input.original_purchase_id, p_reason: input.reason.trim(),
+    })
+    return error ? rpcError(error) : reply(data)
+  }
+  if (input?.kind === 'transfer_reversal') {
+    if (!isUuid(input.original_transfer_id) || typeof input.reason !== 'string'
+      || !input.reason.trim() || input.reason.trim().length > 200) return reply({ error: 'INVALID_INPUT' }, 400)
+    const { supabase, response } = await authorize()
+    if (!supabase) return response
+    const { data, error } = await supabase.rpc('reverse_own_transfer', {
+      p_transfer_id: input.original_transfer_id, p_reason: input.reason.trim(),
     })
     return error ? rpcError(error) : reply(data)
   }

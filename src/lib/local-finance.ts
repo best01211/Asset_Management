@@ -78,31 +78,42 @@ export function demoMonthlyPayments(data: Finance, month: string) {
   const scheduled = remaining.reduce((sum, item) => sum + BigInt(item.amount), 0n)
   const ledger = approved.filter(p => p.date.startsWith(month)).reduce((sum,p) => sum + BigInt(p.amount), 0n)
   const spent = [...installmentBudgetShift(data, month).values()].reduce((sum, v) => sum + v, ledger)
+  const installment = installmentBudgetBills(data, month)
   const budget = demoTotalBudget(data)
-  return { payments, remaining, scheduled, spent, budget }
+  return { payments, remaining, scheduled, spent, installment, budget }
 }
 
 const monthIndex = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1
 
-/** Budgets count a card installment by the month each bill was spent, per category: the purchase month drops the
- * planned principal and each bill's principal and fee count the month before it is billed, never before the purchase
- * month. The ledger keeps the whole purchase. */
-export function installmentBudgetShift(data: Finance, month: string) {
-  const shift = new Map<string, bigint>()
+/** Budgets count a card installment by the month each bill was spent: the purchase month drops the planned principal
+ * and each bill's principal and fee count the month before it is billed, never before the purchase month. */
+function installmentMoves(data: Finance, month: string) {
   const approved = new Map(data.purchases.filter(p => p.status === 'approved').map(p => [p.id, p]))
   const target = monthIndex(month)
-  for (const plan of data.installmentPlans ?? []) {
+  return (data.installmentPlans ?? []).flatMap((plan) => {
     const purchase = approved.get(plan.purchase_id)
-    if (!purchase) continue
+    if (!purchase) return []
     const bought = monthIndex(purchase.date)
-    let amount = bought === target ? -BigInt(plan.principal_minor) : 0n
+    let bills = 0n
     for (let n = 1; n <= plan.payment_count; n++)
       if (Math.max(monthIndex(plan.first_month) + n - 2, bought) === target)
-        amount += installmentShare(BigInt(plan.principal_minor), plan.payment_count, n)
+        bills += installmentShare(BigInt(plan.principal_minor), plan.payment_count, n)
           + installmentShare(BigInt(plan.fee_minor), plan.payment_count, n)
-    if (amount) shift.set(purchase.categoryId, (shift.get(purchase.categoryId) ?? 0n) + amount)
-  }
+    return [{ categoryId: purchase.categoryId, drop: bought === target ? BigInt(plan.principal_minor) : 0n, bills }]
+  })
+}
+
+/** The installment moves per category. The ledger keeps the whole purchase. */
+export function installmentBudgetShift(data: Finance, month: string) {
+  const shift = new Map<string, bigint>()
+  for (const { categoryId, drop, bills } of installmentMoves(data, month))
+    if (bills !== drop) shift.set(categoryId, (shift.get(categoryId) ?? 0n) + bills - drop)
   return shift
+}
+
+/** The installment bills counted this month (billed next month), already inside the budget's spending. */
+export function installmentBudgetBills(data: Finance, month: string) {
+  return installmentMoves(data, month).reduce((sum, move) => sum + move.bills, 0n)
 }
 
 /** Each group's budget and its spending this month, counting installment purchases by their monthly share. */

@@ -2,18 +2,18 @@ import CountUp from './count-up'
 import Image from 'next/image'
 import { categoryArtwork } from './category-artwork'
 import { homeWon as won } from './editorial-home'
+import { BudgetSplitBar } from './budget-split-bar'
 
 export function HomeSource({ source, detail }: { source: string; detail: string }) {
   return <div className="home-source"><strong>{source}</strong><span>{detail}</span></div>
 }
 
-export function BudgetSummary({ budget, spent, scheduled, href, scheduleNotice }: {
-  budget: bigint | null; spent: bigint | null; scheduled: bigint | null; href: string; scheduleNotice?: string
+export function BudgetSummary({ budget, spent, installment, scheduled, href, scheduleNotice }: {
+  budget: bigint | null; spent: bigint | null; installment: bigint | null; scheduled: bigint | null; href: string; scheduleNotice?: string
 }) {
   const balance = budget !== null && spent !== null ? budget - spent : null
   const available = balance !== null && scheduled !== null ? balance - scheduled : null
   const confirmed = budget !== null && budget > 0n && spent !== null ? Number(spent) / Number(budget) * 100 : null
-  const usedWidth = Math.max(0, Math.min(confirmed ?? 0, 100))
   return <section className="home-budget" aria-labelledby="home-budget-heading">
     <div className="home-section-heading"><h2 id="home-budget-heading">이번 달 실제 남은 예산</h2><a href={href}>예산 확인 <span aria-hidden="true">→</span></a></div>
     <div className="home-budget-body">
@@ -25,14 +25,11 @@ export function BudgetSummary({ budget, spent, scheduled, href, scheduleNotice }
       </div>
       <dl className="home-budget-breakdown">
         <div><dt>월 목표 사용량</dt><dd>{budget === null ? '미설정 또는 조회 불가' : won(budget)}</dd></div>
-        <div><dt>확정 지출</dt><dd>{spent === null ? '조회 불가' : won(spent)}</dd></div>
-        <div><dt>미결제 정기 결제</dt><dd>{scheduled === null ? scheduleNotice ?? '일정 데이터 없음' : won(scheduled)}</dd></div>
+        <div><dt>확정 지출 사용률</dt><dd>{confirmed === null ? '산정 불가' : `${confirmed.toFixed(1)}%`}</dd></div>
+        {scheduled === null && <div><dt>미결제 정기 결제</dt><dd>{scheduleNotice ?? '일정 데이터 없음'}</dd></div>}
       </dl>
     </div>
-    <div className="home-budget-meter">
-      <span>{confirmed === null ? '사용률 산정 불가' : `${confirmed.toFixed(1)}% 사용`}</span>
-      {confirmed !== null && <div className="home-budget-track" aria-hidden="true"><span style={{ width: `${usedWidth}%` }} /></div>}
-    </div>
+    <BudgetSplitBar target={budget} spent={spent} installment={installment} scheduled={scheduled} />
     <p className="home-budget-note">월 목표 기준 · 할부는 회차마다 쓴 달에 반영 · 은행 계좌 잔액은 순자산에서 확인</p>
   </section>
 }

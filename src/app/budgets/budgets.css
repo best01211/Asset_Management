@@ -29,11 +29,12 @@
   padding: 22px 26px; color: white; background: var(--budget-hero); border-radius: 16px; }
 .budget-hero-panel h2 { font-size: 16px; }
 .budget-main-amount { font-size: clamp(32px, 3.4vw, 44px); font-weight: 700; line-height: 1.13; margin: 8px 0; overflow-wrap: anywhere; }
-.budget-hero-panel p:last-child, .budget-hero-panel dt { color: #ebdff4; font-size: 13px; }
-.budget-hero-panel dl { margin: 0; display: grid; gap: 6px; }
-.budget-hero-panel dl > div { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 3px 10px; padding: 6px 0; }
-.budget-hero-panel dl > div + div { border-top: 1px solid #ffffff32; }
-.budget-hero-panel dd { margin: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.budget-hero-panel p:last-child, .budget-hero-panel > dl dt { color: #ebdff4; font-size: 13px; }
+.budget-hero-panel > dl { margin: 0; display: grid; gap: 6px; }
+.budget-hero-panel > dl > div { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 3px 10px; padding: 6px 0; }
+.budget-hero-panel > dl > div + div { border-top: 1px solid #ffffff32; }
+.budget-hero-panel > dl dd { margin: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.budget-hero-panel .budget-split-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
 .budget-forecast { padding: 20px 0 20px 24px; border-inline-start: 1px solid var(--border); align-content: center; }
 .budget-forecast h2 { font-size: 17px; }
 .budget-forecast-amount { font-weight: 600; font-size: 32px; margin: 6px 0; overflow-wrap: anywhere; }

@@ -109,6 +109,7 @@ export default async function ConnectedDashboard({ supabase }: { supabase: Supab
         </section> : <EditorialHome
           budget={<BudgetSummary href="/budgets" budget={budget?.total?.amount_minor != null ? BigInt(budget.total.amount_minor) : null}
             spent={budget ? BigInt(budget.spent_minor) : null} scheduled={scheduled}
+            installment={budget?.installment_minor != null ? BigInt(budget.installment_minor) : null}
             scheduleNotice={foreignScheduled ? '외화 환산 기준 필요' : undefined} />}
           flow={<HomeFlow demo={false} date={date} />}
           assets={<AssetChart date={date} points={points} monthly basis="원화 계좌 잔액 · 이전 월은 저장된 월말 결산"

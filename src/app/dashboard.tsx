@@ -89,7 +89,7 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
   const balances = data.accounts.map((account) => ({
     ...account, balance: accountBalance(account, approved.filter((purchase) => purchase.date <= todayDate), finance.cardPayments?.filter(p=>p.date<=todayDate), postedIncomes(finance, todayDate), postedTransfers(finance, todayDate)),
   }))
-  const { budget, spent, remaining, scheduled } = demoMonthlyPayments(data, month)
+  const { budget, spent, installment, remaining, scheduled } = demoMonthlyPayments(data, month)
   const remainingPayments = remaining.map(item => ({ ...item, href: demoRecurringHref(month, item.id) }))
   const categoryTotals = new Map<string, number>()
   for (const purchase of approvedThisMonth) {
@@ -208,7 +208,7 @@ export default function Dashboard({ page = 'overview', embedded = false, initial
         </div>
       </div>
       <EditorialHome
-        budget={<BudgetSummary budget={budget} spent={spent} scheduled={scheduled} href="/demo/budgets" />}
+        budget={<BudgetSummary budget={budget} spent={spent} installment={installment} scheduled={scheduled} href="/demo/budgets" />}
         flow={<HomeFlow demo date={todayDate} />}
         assets={<DemoAssetChart data={data} approved={approved} date={todayDate} />}
         review={<ReviewPanel href="/transactions?mode=demo&tab=review" count={pending.length} amount={BigInt(total(pending))}>

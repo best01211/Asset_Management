@@ -1,4 +1,4 @@
-import { demoMonthlyPayments, demoTotalBudget, installmentBudgetShift, readDemoFinance, storageKey, today, type Finance } from '@/lib/local-finance'
+import { demoMonthlyPayments, demoTotalBudget, installmentBudgetBills, installmentBudgetShift, readDemoFinance, storageKey, today, type Finance } from '@/lib/local-finance'
 import { monthsBefore } from '@/lib/home-dates'
 import type { BudgetWorkspaceData, MonthlyBudget } from '@/lib/monthly-budget'
 import type { Allocation } from './editors'
@@ -22,6 +22,7 @@ function monthBudget(f: Finance, month: string, current: boolean): MonthlyBudget
   return {
     month,
     spent_minor: String(categories.reduce((sum, c) => sum + BigInt(c.spent_minor), 0n)),
+    installment_minor: String(installmentBudgetBills(f, month)),
     total: current ? { amount_minor: String(demoTotalBudget(f)), version: 1 } : null,
     groups, categories,
   }

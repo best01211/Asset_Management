@@ -16,7 +16,7 @@ export type MonthlyBudget = {
   month: string
   spent_minor: string
   /** Installment bills counted this month (billed next month), already inside spent_minor. Missing before the
-   * 20261218120000 migration. */
+   * 20261218052127 migration. */
   installment_minor?: string
   total: BudgetLimit | null
   groups: BudgetGroupRow[]

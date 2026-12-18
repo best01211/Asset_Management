@@ -19,10 +19,32 @@ import java.time.format.DateTimeFormatter
  * Notification text never leaves the phone; only the amount, merchant or other party, and time read from it do.
  */
 class PaymentNotificationService : NotificationListenerService() {
+    /** Also reads what is still shown, since notifications posted while disconnected are never delivered later. */
+    override fun onListenerConnected() {
+        ListenerHealth.onConnected(this)
+        val oldest = System.currentTimeMillis() - CATCH_UP_MS
+        val shown = runCatching { activeNotifications }.getOrNull().orEmpty()
+        val queued = shown.filter { it.postTime >= oldest }.sortedBy { it.postTime }
+            .count { sbn -> runCatching { capture(sbn) }.getOrDefault(false) }
+        if (queued > 0) SyncWorker.enqueue(this)
+    }
+
+    override fun onListenerDisconnected() = ListenerHealth.onDisconnected()
+
+    override fun onDestroy() {
+        ListenerHealth.onDisconnected()
+        super.onDestroy()
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        if (sbn.packageName == packageName || sbn.isOngoing) return
+        if (capture(sbn)) SyncWorker.enqueue(this)
+    }
+
+    /** Reads one notification. Returns whether an event is now ready to send. */
+    private fun capture(sbn: StatusBarNotification): Boolean {
+        if (sbn.packageName == packageName || sbn.isOngoing) return false
         val app = AssetApp.instance
-        if (!app.auth.signedIn) return
+        if (!app.auth.signedIn) return false
         val extras = sbn.notification.extras
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
         val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()
@@ -49,16 +71,12 @@ class PaymentNotificationService : NotificationListenerService() {
                 movement = NotificationUpload.Movement(null, m.direction, m.amount, m.occurredAt, m.counterparty),
             )
             val accounts = app.settings.accountLinks[sbn.packageName].orEmpty()
-            if (accounts.isEmpty()) hold(event, m.accountDigits)
-            else {
-                queue.add(withAccount(event, accounts, m.accountDigits))
-                SyncWorker.enqueue(this)
-            }
-            return
+            if (accounts.isEmpty()) { hold(event, m.accountDigits); return false }
+            return queue.add(withAccount(event, accounts, m.accountDigits))
         }
 
         val result = NotificationParser.parse(title, text, sbn.postTime)
-        if (result is NotificationParser.Result.Ignore) return
+        if (result is NotificationParser.Result.Ignore) return false
 
         val event = NotificationUpload(
             device_event_id = eventId(sbn),
@@ -74,13 +92,12 @@ class PaymentNotificationService : NotificationListenerService() {
         val links = app.settings.cardLinks[sbn.packageName].orEmpty()
         if (links.isEmpty()) {
             hold(event, digits)
-            return
+            return false
         }
 
         // Several cards in one app: the card ending the notification shows. When it cannot tell, the event is
         // still sent, as ambiguous_payment, so it waits in the web recovery list for the user to pick the card.
-        queue.add(withCard(event, links, digits))
-        SyncWorker.enqueue(this)
+        return queue.add(withCard(event, links, digits))
     }
 
     /** Stable across retries and app restarts: the same notification always gets the same id. */
@@ -88,5 +105,9 @@ class PaymentNotificationService : NotificationListenerService() {
         val digest = MessageDigest.getInstance("SHA-256")
             .digest("${sbn.packageName}|${sbn.key}|${sbn.postTime}".toByteArray())
         return "android:" + digest.joinToString("") { "%02x".format(it) }.take(40)
+    }
+
+    companion object {
+        private const val CATCH_UP_MS = 7 * 24 * 60 * 60 * 1000L
     }
 }

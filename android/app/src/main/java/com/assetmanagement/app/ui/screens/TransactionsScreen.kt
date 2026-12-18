@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,6 +32,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,9 +47,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.assetmanagement.app.AssetApp
+import com.assetmanagement.app.data.ApiException
 import com.assetmanagement.app.data.ApprovalItem
 import com.assetmanagement.app.data.BankMovements
 import com.assetmanagement.app.data.movementUnits
@@ -143,11 +147,16 @@ private fun PendingList(
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<PendingItem?>(null) }
+    var dismissing by remember { mutableStateOf<PendingItem?>(null) }
     val scope = rememberCoroutineScope()
     val movementCount = movementUnits(movements.movements).size
     LaunchedEffect(items, movementCount) { onPendingCount(items.size + movementCount) }
     editing?.let { item ->
         PendingEditDialog(item, onClose = { editing = null }, onSaved = { editing = null; message = "거래를 고쳤어요."; reload() })
+    }
+
+    dismissing?.let { item ->
+        DismissDialog(item, onClose = { dismissing = null }, onDone = { dismissing = null; message = "기록하지 않기로 했어요."; reload() })
     }
 
     if (items.isEmpty() && movementCount == 0) {
@@ -188,7 +197,8 @@ private fun PendingList(
                                     // Duplicates are compared on the web; other won expenses open for fixing here.
                                     if (item.status == "duplicate_suspected" || item.currency != "KRW") onWeb("/transactions?tab=review", "거래 검토")
                                     else editing = item
-                                })
+                                },
+                                onDismiss = { dismissing = item })
                         }
                     }
                 }
@@ -225,7 +235,7 @@ private fun PendingList(
 }
 
 @Composable
-private fun PendingRow(item: PendingItem, checked: Boolean, onToggle: () -> Unit, onOpen: () -> Unit) {
+private fun PendingRow(item: PendingItem, checked: Boolean, onToggle: () -> Unit, onOpen: () -> Unit, onDismiss: () -> Unit) {
     val duplicate = item.status == "duplicate_suspected"
     ListRow(
         icon = null,
@@ -246,8 +256,50 @@ private fun PendingRow(item: PendingItem, checked: Boolean, onToggle: () -> Unit
             item.category == null -> Pill("분류 필요", Palette.WarningBg, Palette.Warning)
             else -> Pill(item.category.name)
         }
-        Text(item.card?.name ?: item.account?.name ?: paymentNames[item.payment_method].orEmpty(), color = Palette.Text3, fontSize = 12.sp)
+        Text(item.card?.name ?: item.account?.name ?: paymentNames[item.payment_method].orEmpty(), color = Palette.Text3, fontSize = 12.sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        // Duplicates are settled on the web, next to the expense they may repeat.
+        if (!duplicate) Text("기록하지 않기", color = Palette.Text3, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onDismiss).padding(horizontal = 6.dp, vertical = 4.dp))
     }
+}
+
+/** Asks once before an expense is taken off the approval list. */
+@Composable
+private fun DismissDialog(item: PendingItem, onClose: () -> Unit, onDone: () -> Unit) {
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    AlertDialog(
+        onDismissRequest = { if (!busy) onClose() },
+        title = { Text("이 거래를 기록하지 않을까요?") },
+        text = {
+            Column {
+                Text("${item.merchant} · " + if (item.currency == "KRW") won(item.amount_minor) else "${item.amount_minor} ${item.currency}",
+                    fontWeight = FontWeight.SemiBold)
+                Text("승인 대기에서 빠지고 지출로 잡히지 않아요.", fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+                error?.let { Text(it, color = Palette.Negative, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy, onClick = {
+                busy = true; error = null
+                scope.launch {
+                    try {
+                        AssetApp.instance.api.dismissPending(item)
+                        onDone()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        error = if ((e as? ApiException)?.code == "HTTP_404") "서버가 아직 이 기능을 지원하지 않아요. 잠시 뒤에 다시 해 주세요."
+                            else errorText(e)
+                    }
+                    busy = false
+                }
+            }) { Text(if (busy) "빼는 중…" else "기록하지 않기", color = Palette.Negative) }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = onClose) { Text("취소") } },
+    )
 }
 
 

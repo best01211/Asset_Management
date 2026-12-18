@@ -34,6 +34,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +56,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.assetmanagement.app.capture.ListenerHealthWorker
 import com.assetmanagement.app.capture.SyncWorker
 import com.assetmanagement.app.summary.DailySummaryWorker
 import com.assetmanagement.app.ui.AssetTheme
@@ -94,6 +96,8 @@ class MainActivity : ComponentActivity() {
                             val app = AssetApp.instance
                             DailySummaryWorker.schedule(this@MainActivity, app.settings.summaryHour, app.settings.summaryMinute)
                             SyncWorker.enqueue(this@MainActivity)
+                            ListenerHealthWorker.schedule(this@MainActivity)
+                            app.checkListener()
                             if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                         })
                     } else {
@@ -104,8 +108,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (AssetApp.instance.auth.signedIn) AssetApp.instance.checkListener()
+    }
+
     companion object {
         const val EXTRA_TAB = "tab"
+        const val TAB_CAPTURE = "capture"
     }
 }
 
@@ -155,6 +165,7 @@ private fun AppShell(startTab: String?, onSignedOut: () -> Unit) {
     }
     val back: () -> Unit = { nav.popBackStack() }
 
+    LaunchedEffect(Unit) { if (startTab == MainActivity.TAB_CAPTURE) nav.navigate(Routes.CAPTURE) { launchSingleTop = true } }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth().statusBarsPadding()) {
             NavHost(nav, startDestination = if (startTab == "transactions") Routes.TRANSACTIONS else Routes.HOME) {
@@ -162,6 +173,7 @@ private fun AppShell(startTab: String?, onSignedOut: () -> Unit) {
                     HomeScreen(
                         onReview = { nav.tab(Routes.TRANSACTIONS) },
                         onWeb = openWeb,
+                        onCapture = { nav.navigate(Routes.CAPTURE) },
                         onPendingCount = { pendingCount = it },
                     )
                 }

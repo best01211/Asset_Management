@@ -71,6 +71,28 @@ class NotificationParserTest {
         assertEquals(null, digits("결제 완료", "GS25 역삼점에서 3,200원 결제했어요"))
     }
 
+    // The 신한 SOL페이 app's check card notification, as shown on the phone on 2026-12-17. Its title is empty.
+    private val solPay = "[신한체크승인] 노*우(1454)\n- 승인일시: 12/17 19:11\n- 승인금액: 29,990원\n- 가맹점명: 쿠팡페이\n\n[신한카드 1544-7000]"
+    private val solPayPosted = LocalDateTime.of(2026, 12, 17, 19, 11, 2).atZone(ZoneId.of("Asia/Seoul")).toInstant().toEpochMilli()
+
+    @Test fun labelledCheckCardPayment() {
+        assertEquals(Result.Parsed("쿠팡페이", 29990, "2026-12-17T19:11:00+09:00"), NotificationParser.parse("", solPay, solPayPosted))
+        assertEquals("1454", NotificationParser.cardDigits("", solPay))
+        assertEquals(null, NotificationParser.movement("", solPay, solPayPosted))
+    }
+
+    @Test fun merchantLabelIsNotPartOfTheName() {
+        // The label also comes right after the time, and the name keeps words that are noise elsewhere.
+        val result = NotificationParser.parse(null, "[신한체크승인] 노*우(1454)\n- 승인금액: 100원\n- 승인일시: 12/08 09:02\n- 가맹점명: 카카오T일반택시_5", posted)
+        assertEquals(Result.Parsed("카카오T일반택시_5", 100, "2026-12-08T09:02:00+09:00"), result)
+        assertEquals(Result.Parsed("우리카드결제", 100, "2026-12-08T09:02:00+09:00"),
+            NotificationParser.parse(null, "[신한체크승인] 노*우(1454)\n- 승인금액: 100원\n- 승인일시: 12/08 09:02\n- 가맹점명: 우리카드결제", posted))
+    }
+
+    @Test fun labelledCancellationIsIgnored() {
+        assertEquals(Result.Ignore, NotificationParser.parse("", solPay.replace("체크승인]", "체크승인취소]"), solPayPosted))
+    }
+
     private fun movement(title: String?, text: String?) = NotificationParser.movement(title, text, posted)
 
     @Test fun bankDepositNamesItsAccountEnding() {
@@ -88,6 +110,22 @@ class NotificationParserTest {
         )
         // Cut short on the lock screen, it still has what is needed.
         assertEquals("out", movement("우리WON뱅킹 입출금알림", "[출금] 토스 홍길동 50,000원 1002-343-325***계좌 12/08 09:30:…")?.direction)
+    }
+
+    @Test fun bankWithdrawalToACardCompanyIsAMovement() {
+        // The bank's own account tag shows it is an account notice, even when the other party's name has 카드 in it.
+        assertEquals(
+            NotificationParser.Movement("out", 50000, "신한카드", "2026-12-08T09:30:00+09:00", "7298"),
+            movement("출금", "50,000원 신한카드 입출금(7298) 12.08 09:30 잔액 110,627원"),
+        )
+        assertEquals(null, movement("출금", "50,000원 신한체크카드 입출금(7298) 12.08 09:30 잔액 110,627원"))
+    }
+
+    @Test fun plainBankWithdrawalHasNoMerchantButIsAMovement() {
+        // Read as a payment this fails with missing_fields, which is what app versions before bank movements sent.
+        val text = "23,000원 배달의민족 입출금(7298) 12.08 09:30 잔액 110,627원"
+        assertEquals(Result.Failed("missing_fields"), NotificationParser.parse("출금", text, posted))
+        assertEquals("배달의민족", movement("출금", text)?.counterparty)
     }
 
     @Test fun cardPaymentsAndNoticesAreNotMovements() {

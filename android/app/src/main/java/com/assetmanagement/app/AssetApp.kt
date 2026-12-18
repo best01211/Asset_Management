@@ -3,11 +3,17 @@ package com.assetmanagement.app
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import com.assetmanagement.app.capture.ListenerHealth
+import com.assetmanagement.app.capture.ListenerHealthWorker
 import com.assetmanagement.app.capture.SyncWorker
 import com.assetmanagement.app.data.Api
 import com.assetmanagement.app.data.AuthStore
 import com.assetmanagement.app.data.Settings
 import com.assetmanagement.app.summary.DailySummaryWorker
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class AssetApp : Application() {
     lateinit var auth: AuthStore
@@ -16,6 +22,7 @@ class AssetApp : Application() {
         private set
     lateinit var settings: Settings
         private set
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
         super.onCreate()
@@ -28,14 +35,25 @@ class AssetApp : Application() {
                 description = "승인을 기다리는 거래와 남은 예산을 하루 한 번 알려 줍니다."
             },
         )
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CAPTURE_CHANNEL, "알림 수집 상태", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "결제 알림을 받지 못하게 되면 알려 줍니다."
+            },
+        )
         if (auth.signedIn) {
             DailySummaryWorker.schedule(this, settings.summaryHour, settings.summaryMinute)
             SyncWorker.enqueue(this)
+            ListenerHealthWorker.schedule(this)
+            checkListener()
         }
     }
 
+    /** Reconnects the notification listener if it was lost. */
+    fun checkListener() { scope.launch { ListenerHealth.ensure(this@AssetApp) } }
+
     companion object {
         const val SUMMARY_CHANNEL = "daily_summary"
+        const val CAPTURE_CHANNEL = "capture_status"
         lateinit var instance: AssetApp
             private set
     }

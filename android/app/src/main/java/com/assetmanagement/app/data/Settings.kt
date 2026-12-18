@@ -18,6 +18,11 @@ class Settings(context: Context) {
         get() = prefs.getInt("summary_minute", 0)
         set(value) = prefs.edit().putInt("summary_minute", value).apply()
 
+    /** When the user was last told that notifications are not being received; 0 once they are again. */
+    var captureWarnedAt: Long
+        get() = prefs.getLong("capture_warned_at", 0)
+        set(value) = prefs.edit().putLong("capture_warned_at", value).apply()
+
     /**
      * Package name → the cards that app reports payments for. Only notifications from these apps are read.
      * An app with several cards (one card company, two cards) tells them apart by the last four digits.

@@ -10,6 +10,7 @@ import type { BudgetAnalysis, BudgetGroup, BudgetWorkspaceData } from '@/lib/mon
 import { changeMonth } from '@/lib/recurring-payments'
 import { canLeaveDraft } from '../transactions/draft'
 import { categoryArtwork } from '../category-artwork'
+import { BudgetSplitBar } from '../budget-split-bar'
 import { BudgetChart, BudgetComparison, BudgetForecastBasis, BudgetInsights, BudgetRisk, groupComparison, statusNames } from './analytics'
 import { BudgetSettings, GroupEditor } from './editors'
 import type { SaveBudget } from './editors'
@@ -26,14 +27,15 @@ const budgetTabs = [
 type BudgetTab = typeof budgetTabs[number]['id']
 
 function BudgetSummary({ analysis }: { analysis: BudgetAnalysis }) {
-  const { target, spent, pendingWon, projected, remaining, active, closed, foreign } = analysis
+  const { target, spent, installment, pendingWon, projected, remaining, active, closed, foreign } = analysis
   return <section className="budget-overview" aria-label="월 예산 요약">
     <div className="budget-hero-panel">
       <div><h2>{active ? '이번 달 실제 남은 예산' : '조회 월 실제 남은 예산'}</h2>
         <p className="budget-main-amount" data-negative={remaining !== null && remaining < 0n}>{remaining === null ? '—' : balance(remaining)}</p>
-        <p>{target === null ? '월 목표 예산을 설정해 주세요.' : foreign ? '미결제 외화 회차의 환산 기준이 필요합니다.' : '확정 지출과 미결제 정기 결제를 반영한 예산 · 할부는 회차마다 쓴 달에 반영'}</p></div>
-      <dl><div><dt>월 목표 예산</dt><dd>{amount(target)}</dd></div><div><dt>확정 지출</dt><dd>{amount(spent)}</dd></div>
-        <div><dt>미결제 정기 결제</dt><dd>{amount(pendingWon)}{foreign && ' + 외화'}</dd></div></dl>
+        <p>{target === null ? '월 목표 예산을 설정해 주세요.' : foreign ? '미결제 외화 회차의 환산 기준이 필요합니다.' : `월 목표 ${budgetWon(target)} · 할부는 회차마다 쓴 달에 반영`}</p></div>
+      {target !== null && !foreign ? <BudgetSplitBar target={target} spent={spent} installment={installment} scheduled={pendingWon} />
+        : <dl><div><dt>월 목표 예산</dt><dd>{amount(target)}</dd></div><div><dt>확정 지출</dt><dd>{amount(spent)}</dd></div>
+          <div><dt>미결제 정기 결제</dt><dd>{amount(pendingWon)}{foreign && ' + 외화'}</dd></div></dl>}
     </div>
     <div className="budget-forecast">
       <h2>{closed ? '월말 확정 지출' : '월말 예상 총지출'}</h2>

@@ -32,11 +32,11 @@ export default function DemoSchedule({month, service}: {month: string; service: 
   if (month !== currentMonth) return <section><h1>정기 결제</h1><p>{month} 샘플 결제 일정은 보관되어 있지 않습니다.</p><Link href={demoRecurringHref(currentMonth)}>이번 달 일정 보기</Link></section>
   if (error) return <p role="alert">브라우저의 샘플 결제 데이터를 불러오지 못했습니다.</p>
   if (!finance) return <p role="status">결제 일정을 불러오는 중입니다.</p>
-  const {payments, scheduled, spent, budget} = demoMonthlyPayments(finance, month)
+  const {payments, scheduled, spent, installment, budget} = demoMonthlyPayments(finance, month)
   const item = payments.find(p => p.id === service)
   return <>
     <header className="recurring-header"><div><small>{month} · 브라우저 샘플</small><h1>정기 결제</h1></div><Link href="/demo">금융 현황으로</Link></header>
-    <BudgetSummary spent={spent} budget={budget} scheduled={scheduled} href="/demo/budgets" />
+    <BudgetSummary spent={spent} installment={installment} budget={budget} scheduled={scheduled} href="/demo/budgets" />
     <div className="recurring-workspace-grid">
       <section className="panel"><h2>결제 일정</h2>
         {payments.length ? <ul className="demo-schedule-list">{payments.map(p =>

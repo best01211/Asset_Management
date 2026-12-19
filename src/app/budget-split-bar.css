@@ -1,0 +1,21 @@
+/* Four-part bar on the purple budget panels (home and monthly budget). */
+.budget-split { --split-installment: #C9A7EB; --split-paid: #F3E8FD; --split-scheduled: #B98FE0; --split-available: #7FE0B8;
+  display: grid; gap: 10px; min-width: 0; }
+.budget-split-track { display: flex; height: 12px; overflow: hidden; border-radius: 999px; background: rgba(255,255,255,.18); }
+.budget-split-track span { display: block; height: 100%; min-width: 2px; }
+.budget-split-track span + span { box-shadow: inset 2px 0 0 var(--budget-hero); }
+.budget-split [data-part=installment] { --split: var(--split-installment); }
+.budget-split [data-part=paid] { --split: var(--split-paid); }
+.budget-split [data-part=scheduled] { --split: var(--split-scheduled); }
+.budget-split [data-part=available] { --split: var(--split-available); }
+.budget-split-track span { background: var(--split); }
+.budget-split-track [data-part=scheduled] { background: repeating-linear-gradient(45deg, #E9D7F7 0 4px, var(--split) 4px 8px); }
+.budget-split-legend { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.budget-split-legend > div { min-width: 0; }
+.budget-split-legend dt { color: #E9D7F7; font-size: 12px; white-space: nowrap; }
+.budget-split-legend dt::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-inline-end: 5px; border-radius: 2px; background: var(--split); }
+.budget-split-legend dd { margin: 2px 0 0; color: white; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.budget-split-over { display: block; color: #FFB4B4; font-size: 12px; font-weight: 600; }
+@container (max-width: 490px) {
+  .budget-split-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

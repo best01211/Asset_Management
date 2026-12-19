@@ -15,6 +15,9 @@ export type BudgetGroupRow = BudgetLimit & { group_id: string; name: string; sor
 export type MonthlyBudget = {
   month: string
   spent_minor: string
+  /** Installment bills counted this month (billed next month), already inside spent_minor. Missing before the
+   * 20261218052127 migration. */
+  installment_minor?: string
   total: BudgetLimit | null
   groups: BudgetGroupRow[]
   categories: BudgetCategoryRow[]
@@ -119,7 +122,8 @@ export function analyzeBudget(data: BudgetWorkspaceData) {
 
   const previous = cutoff && comparable ? sumAmounts(previousDaily.filter((row) => row.day <= previousEnd! && row.category_id === null).map((row) => BigInt(row.amount_minor))) : null
   const comparisonTotal = sumAmounts([...totalByDay.values()])
-  return { target, spent, pendingWon, foreign, remaining, projected: forecast(spent, pendingWon, foreign),
+  const installment = data.installment_minor == null ? null : BigInt(data.installment_minor)
+  return { target, spent, installment, pendingWon, foreign, remaining, projected: forecast(spent, pendingWon, foreign),
     groups, categories, active, closed, cutoff, previousEnd, previous, comparisonTotal, chart, previousDays }
 }
 

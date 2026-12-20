@@ -211,3 +211,15 @@ data class BankMovements(
     val accounts: List<NamedOption> = emptyList(),
     val income_categories: List<NamedOption> = emptyList(),
 )
+
+@Serializable
+data class HeartbeatUpload(val device_id: String, val listener_enabled: Boolean, val app_version: String?)
+
+/** GET /api/mobile/collection-status: the server's verdict from heartbeats and collected notifications. */
+@Serializable
+data class CollectionStatus(
+    val status: String,
+    val last_heartbeat_at: String? = null,
+    val last_notification_at: String? = null,
+    val listener_enabled: Boolean? = null,
+)

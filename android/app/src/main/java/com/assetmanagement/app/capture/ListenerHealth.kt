@@ -144,6 +144,7 @@ object ListenerHealth {
 class ListenerHealthWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         if (!AssetApp.instance.auth.signedIn) return Result.success()
+        Heartbeat.markAlive()
         if (!ListenerHealth.ensure(applicationContext)) ListenerHealth.warn(applicationContext)
         return Result.success()
     }

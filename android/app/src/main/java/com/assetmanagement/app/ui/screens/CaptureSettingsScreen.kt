@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,6 +53,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.assetmanagement.app.AssetApp
 import com.assetmanagement.app.capture.CaptureState
 import com.assetmanagement.app.capture.EventQueue
+import com.assetmanagement.app.capture.Heartbeat
+import com.assetmanagement.app.capture.ServerStatus
+import com.assetmanagement.app.capture.shortTime
 import com.assetmanagement.app.capture.SyncWorker
 import com.assetmanagement.app.capture.linkedAccountIds
 import com.assetmanagement.app.capture.linkedCardIds
@@ -82,6 +86,10 @@ fun CaptureSettingsScreen(onBack: () -> Unit) {
         onDispose { lifecycle.removeObserver(observer) }
     }
     val capture = rememberCaptureState()
+    val server by Heartbeat.status.collectAsStateWithLifecycle()
+    val slept by Heartbeat.slept.collectAsStateWithLifecycle()
+    // Once the user has read why the app stopped, the home screen stops saying so.
+    DisposableEffect(Unit) { onDispose { Heartbeat.dismissSlept() } }
     val unrestricted = remember(refresh) {
         context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
     }
@@ -153,6 +161,25 @@ fun CaptureSettingsScreen(onBack: () -> Unit) {
                     )
                     PrimaryButton("알림 접근 설정 열기", onClick = openAccess)
                     TextButton(onClick = { app.checkListener() }) { Text("다시 연결해 보기") }
+                }
+                if (capture == CaptureState.CONNECTED) {
+                    val last = shortTime(server?.last_notification_at, java.time.ZoneId.systemDefault())
+                    val quiet = server?.status == ServerStatus.NO_NOTIFICATIONS
+                    if (last != null || quiet) Text(
+                        (last?.let { "마지막으로 모은 결제 알림: $it. " } ?: "") +
+                            if (quiet) "하루 넘게 결제 알림이 없었어요. 그동안 결제가 없었다면 괜찮아요." else "",
+                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 4.dp),
+                    )
+                }
+                slept?.let { hours ->
+                    // The phone stopped the app; battery settings are what keeps it from happening again.
+                    Text(
+                        "휴대폰이 이 앱을 ${hours}시간 동안 멈춰 두어서 그동안 온 결제 알림을 받지 못했어요. " +
+                            if (unrestricted) "배터리 최적화에서는 이미 빠져 있어요. 설정 > 배터리 > 백그라운드 사용 한도에서 " +
+                                "이 앱을 '절전 예외 앱'에 넣어 주세요."
+                            else "아래에서 배터리 최적화를 꺼 주세요.",
+                        fontSize = 13.sp, color = Palette.WarningText, modifier = Modifier.padding(vertical = 4.dp),
+                    )
                 }
                 if (capture != CaptureState.OFF && !unrestricted) {
                     Text(

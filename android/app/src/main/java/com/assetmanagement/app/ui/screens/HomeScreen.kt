@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.SmartToy
@@ -34,6 +35,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,7 +49,10 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.assetmanagement.app.AssetApp
+import com.assetmanagement.app.capture.CaptureBadge
 import com.assetmanagement.app.capture.CaptureState
+import com.assetmanagement.app.capture.Heartbeat
+import com.assetmanagement.app.capture.captureBadge
 import com.assetmanagement.app.capture.rememberCaptureState
 import com.assetmanagement.app.data.Home
 import com.assetmanagement.app.ui.AppCard
@@ -92,6 +98,8 @@ fun HomeScreen(onReview: () -> Unit, onWeb: (String, String) -> Unit, onCapture:
 @Composable
 private fun HomeContent(home: Home, onReview: () -> Unit, onWeb: (String, String) -> Unit, onCapture: () -> Unit) {
     val capture = rememberCaptureState()
+    val server by Heartbeat.status.collectAsStateWithLifecycle()
+    val slept by Heartbeat.slept.collectAsStateWithLifecycle()
     val today = LocalDate.parse(home.today)
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 20.dp),
@@ -99,18 +107,25 @@ private fun HomeContent(home: Home, onReview: () -> Unit, onWeb: (String, String
     ) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("${today.monthValue}월", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-            when (capture) {
-                CaptureState.CONNECTED -> Pill("알림 수집 중", Palette.PositiveBg, Palette.Positive, Icons.Outlined.NotificationsActive)
-                CaptureState.CONNECTING -> Pill("알림 연결 확인 중", icon = Icons.Outlined.NotificationsActive)
-                CaptureState.LOST -> Pill("알림 수집 끊김", Palette.WarningBg, Palette.Warning, Icons.Outlined.NotificationsOff)
-                CaptureState.OFF -> Pill("알림 수집 꺼짐", Palette.WarningBg, Palette.Warning, Icons.Outlined.NotificationsOff)
+            when (captureBadge(capture, server?.status)) {
+                CaptureBadge.COLLECTING -> Pill("알림 수집 중", Palette.PositiveBg, Palette.Positive, Icons.Outlined.NotificationsActive)
+                CaptureBadge.CONNECTING -> Pill("알림 연결 확인 중", icon = Icons.Outlined.NotificationsActive)
+                // A day without payment notifications may only be a day without payments, so it is not a warning.
+                CaptureBadge.QUIET -> Pill("알림 24시간 없음", icon = Icons.Outlined.NotificationsNone)
+                CaptureBadge.LOST -> Pill("알림 수집 끊김", Palette.WarningBg, Palette.Warning, Icons.Outlined.NotificationsOff)
+                CaptureBadge.OFF -> Pill("알림 수집 꺼짐", Palette.WarningBg, Palette.Warning, Icons.Outlined.NotificationsOff)
             }
             IconButton(onClick = { onWeb("/assistant", "AI 금융 비서") }) {
                 Icon(Icons.Outlined.SmartToy, "AI 금융 비서", tint = Palette.Text2)
             }
         }
 
-        if (capture == CaptureState.LOST) WarningRow("결제 알림을 받지 못하고 있어요", onCapture)
+        when {
+            capture == CaptureState.OFF -> WarningRow("결제 알림 권한이 꺼져 있어요", onCapture)
+            capture == CaptureState.LOST -> WarningRow("결제 알림을 받지 못하고 있어요", onCapture)
+            // The phone had stopped the app: payments meanwhile were missed, and battery settings are the fix.
+            slept != null -> WarningRow("앱이 ${slept}시간 동안 멈춰 있었어요", onCapture)
+        }
 
         SpendingHero(home, today)
 

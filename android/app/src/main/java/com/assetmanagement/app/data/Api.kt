@@ -118,6 +118,9 @@ class Api(private val auth: AuthStore) {
     suspend fun recommend(categoryId: String?, amount: Long): Recommendations =
         get("/api/mobile/recommend", mapOf("category_id" to categoryId, "amount" to amount.toString()))
     suspend fun uploadNotification(event: NotificationUpload): JsonObject = post("/api/mobile/notifications", event)
+    /** Says this phone is still collecting; the answer is the collection status. */
+    suspend fun heartbeat(beat: HeartbeatUpload): CollectionStatus = post("/api/mobile/heartbeat", beat)
+    suspend fun collectionStatus(): CollectionStatus = get("/api/mobile/collection-status")
     suspend fun bankMovements(): BankMovements = get("/api/mobile/bank-movements")
 
     // 전체 menu screens. Reads come from /api/mobile/*; saves go to the same web APIs the web screens use.

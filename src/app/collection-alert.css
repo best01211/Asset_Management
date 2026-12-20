@@ -1,0 +1,32 @@
+/* Thin warning band in the home heading row when the phone stops collecting notifications.
+   It sits between the title and the month so the home still fits one 1440x900 screen. */
+.collection-alert {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 8px;
+  padding: 7px 14px;
+  border: 1px solid #ecd3ad;
+  border-left: 4px solid var(--warning);
+  border-radius: 10px;
+  background: #fdf5e8;
+  color: #6f4614;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.collection-alert[data-status="collector_off"] {
+  border-color: #e7bf8c;
+  border-left-color: #b45f12;
+  background: #fbebd4;
+  color: #5e3509;
+}
+.collection-alert-icon { flex: none; width: 16px; height: 16px; }
+.collection-alert-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 12px; margin: 0; }
+.collection-alert-text strong { font-weight: 700; }
+.collection-alert-detail { font-variant-numeric: tabular-nums; opacity: .85; }
+.collection-alert-action { font-weight: 600; }
+/* Title, band and month stay on one row; the band's own text wraps first on narrower screens. */
+.editorial-home .demo-heading:has(.collection-alert) { flex-wrap: nowrap; }
+.demo-heading:has(.collection-alert) h1, .demo-heading:has(.collection-alert) .home-heading-meta { flex: none; }

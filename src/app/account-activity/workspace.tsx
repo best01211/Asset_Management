@@ -1,10 +1,12 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import type { FormEvent } from 'react'
 import type { AccountActivity, ActivityType, BalanceCheck } from '@/lib/account-activity'
 import { formatSeoulTime, formatWon } from '@/lib/format-finance'
 import MoneyInput from '../money-input'
+import RetimeForm from '../transactions/retime-form'
 
 const labels: Record<ActivityType, string> = {
   balance_check: '실제 잔액 대조',
@@ -47,6 +49,8 @@ export default function AccountActivityWorkspace({ purchaseId }: { purchaseId: s
   const [adjustment, setAdjustment] = useState<BalanceCheck | null>(null)
   const [adjustmentNotice, setAdjustmentNotice] = useState('')
   const [reversalNotice, setReversalNotice] = useState('')
+  const [retiming, setRetiming] = useState(false)
+  const router = useRouter()
   const [now, setNow] = useState('')
   const [revision, setRevision] = useState(0)
   const [saving, setSaving] = useState(false)
@@ -247,6 +251,18 @@ export default function AccountActivityWorkspace({ purchaseId }: { purchaseId: s
               <button type="submit" disabled={saving}>구매 기록 정정 확정</button>
             </form>}
           <p role="status">{reversalNotice}</p>
+          {!activity.purchase.reversal_id && !activity.purchase.has_refunds && <>
+            <h2>구매 시각 정정</h2>
+            {retiming ? <RetimeForm transactionId={activity.purchase.id} current={activity.purchase.occurred_at} what="구매"
+              onClose={() => setRetiming(false)} onDone={(result, text) => {
+                // The purchase at the new time takes the place of this one.
+                setRetiming(false)
+                setReversalNotice(text)
+                router.replace('/account-activity?' + new URLSearchParams({ purchase_id: result.transaction_id }))
+              }} />
+              : <p>지금 기록 {formatSeoulTime(activity.purchase.occurred_at)} <button type="button" className="outline" disabled={saving}
+                onClick={() => { setReversalNotice(''); setRetiming(true) }}>시각 정정</button></p>}
+          </>}
         </>}
       </>}
       <p role="status" className="recovery-message">{notice}</p>
@@ -289,7 +305,8 @@ export default function AccountActivityWorkspace({ purchaseId }: { purchaseId: s
             <td className="numeric">{item.difference_minor === null ? '-' : formatWon(item.difference_minor)}</td>
             <td>{item.ledger_minor === null ? '초기 잔액 필요'
               : item.waiting_count > 0 ? '입출금 확인 ' + item.waiting_count + '건 대기'
-              : item.difference_minor === '0' ? '일치' : '차이 있음'}</td>
+              : item.difference_minor === '0' ? '일치' : <>차이 있음<br /><a href="/transactions" title="시각이 틀린 거래를 열어 시각 정정을 고르세요">
+                <small>거래 시각 고치기</small></a></>}</td>
           </tr>)}</tbody>
         </table></div>
       </>}

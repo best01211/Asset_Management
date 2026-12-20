@@ -4,11 +4,12 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { formatSeoulTime } from '@/lib/format-finance'
 import { readDemoFinance, storageKey } from '@/lib/local-finance'
-import { formatMinor, isPurchase, kindLabels } from '@/lib/transaction-history'
+import { formatMinor, isPurchase, kindLabels, retimableKinds } from '@/lib/transaction-history'
 import type { Annotation, HistoryDetails, HistoryRow, SpendingTarget } from '@/lib/transaction-history'
 import { canLeaveDraft, useUnsavedDraft } from './draft'
 import CategoryMoveForm from './category-move-form'
 import CardChangeForm from './card-change-form'
+import RetimeForm from './retime-form'
 
 const auditLabels: Record<string, string> = {
   transaction_annotation_saved: '메모·태그 저장',
@@ -19,6 +20,7 @@ const auditLabels: Record<string, string> = {
   purchase_refund: '환불 기록',
   purchase_reversal: '정정 기록',
   transfer_reversal: '이체 정정',
+  transaction_retimed: '시각 정정',
   approved: '승인', approve: '승인', confirmed: '확정',
 }
 const transferErrors: Record<string, string> = {
@@ -30,9 +32,13 @@ const transferErrors: Record<string, string> = {
 }
 const displayDate = (date: string) => date.length === 10 ? date : formatSeoulTime(date)
 
-export default function HistoryDetail({ row, annotation, annotations, revision, demo, targets, onSave, onCategoryChange, onClose }: {
+export default function HistoryDetail({ row, annotation, annotations, revision, demo, targets, notice, onSave, onCategoryChange, onRetimed, onClose }: {
   row: HistoryRow; annotation?: Annotation; annotations: boolean; revision: number; demo: boolean; targets: SpendingTarget[]
-  onSave: (annotation: Annotation) => void; onCategoryChange: () => void; onClose: () => void
+  /** A message to show when the detail opens, such as the result of the step that opened it. */
+  notice?: string
+  onSave: (annotation: Annotation) => void; onCategoryChange: () => void
+  /** The transaction moved to a new time: the new transaction replaces this one. */
+  onRetimed: (id: string, message: string) => void; onClose: () => void
 }) {
   const [detail, setDetail] = useState<HistoryDetails | null>(null)
   const [detailError, setDetailError] = useState(false)
@@ -42,12 +48,13 @@ export default function HistoryDetail({ row, annotation, annotations, revision, 
   const [moving, setMoving] = useState(false)
   const [changingCard, setChangingCard] = useState(false)
   const [reversing, setReversing] = useState(false)
+  const [retiming, setRetiming] = useState(false)
   const [reason, setReason] = useState('같은 이체가 두 번 기록됨')
   const [tagOptions, setTagOptions] = useState<string[]>([])
   const [memo, setMemo] = useState(annotation?.memo ?? '')
   const [tags, setTags] = useState(annotation?.tags.join(', ') ?? '')
   const [saving, setSaving] = useState(false)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState(notice ?? '')
   const [renaming, setRenaming] = useState(false)
   const [name, setName] = useState(row.name)
   const [target, setTarget] = useState(row.target?.id ?? '')
@@ -214,11 +221,12 @@ export default function HistoryDetail({ row, annotation, annotations, revision, 
       <button type="button" className="outline" onClick={onClose} disabled={saving}>닫기</button>
     </div>
     <div className="transaction-detail-value">
-      <span>{row.reversed ? '정정됨 · ' : ''}{kindLabels[row.kind] ?? '기타'}</span>
+      <span>{row.reversed ? '정정됨 · ' : ''}{kindLabels[row.kind] ?? '기타'}
+        {row.retimed && <em className="retime-badge">시각 정정 {row.retimed.revision}회</em>}</span>
       <h3>{row.name}</h3>{row.postedName && <small className="transaction-posted-name">원래 이름 · {row.postedName}</small>}<strong>{formatMinor(row.amount, row.currency)}</strong>
     </div>
     <dl className="transaction-fields">
-      <dt>거래 일시</dt><dd>{displayDate(row.date)}</dd>
+      <dt>거래 일시</dt><dd>{displayDate(row.date)}{row.retimed && <small>고치기 전 · {displayDate(row.retimed.previous)}</small>}</dd>
       <dt>카테고리</dt><dd>{row.categories.map((item) => item.name).join(' · ') || '—'}</dd>
       {row.target && <><dt>대상</dt><dd>{row.targetEditable && targets.length
         ? <select className="transaction-target" aria-label="대상" value={target} disabled={saving} onChange={(event) => void changeTarget(event.target.value)}>
@@ -235,7 +243,9 @@ export default function HistoryDetail({ row, annotation, annotations, revision, 
       }} /> : moving && row.categoryAssignments?.length ? <CategoryMoveForm transactionId={row.id} assignments={row.categoryAssignments}
       onClose={() => setMoving(false)} onSaved={() => {
         setMoving(false); setMessage('카테고리를 이동했습니다.'); onCategoryChange()
-      }} /> : reversing ? <form className="transaction-annotation" onSubmit={(event) => void reverseTransfer(event)}>
+      }} /> : retiming ? <RetimeForm transactionId={row.id} current={row.date} what={kindLabels[row.kind] ?? '거래'}
+      onClose={() => setRetiming(false)} onDone={(result, text) => { setRetiming(false); onRetimed(result.transaction_id, text) }} />
+      : reversing ? <form className="transaction-annotation" onSubmit={(event) => void reverseTransfer(event)}>
       <p>원래 {row.kind === 'card_payment' ? '카드 대금 납부' : '이체'}는 그대로 남기고, 같은 날짜에 같은 금액을 되돌리는 정정 기록을 남겨요. 두 계좌의 잔액이 이 기록 전으로 돌아가요. 한 번만 할 수 있어요.</p>
       <label>정정 사유<input value={reason} maxLength={200} required disabled={saving} onChange={(event) => setReason(event.target.value)} /></label>
       <div className="row-actions"><button type="submit" disabled={saving || !reason.trim()}>{saving ? '정정 중' : '정정하기'}</button>
@@ -271,6 +281,8 @@ export default function HistoryDetail({ row, annotation, annotations, revision, 
       {annotations && <button className="outline" type="button" onClick={() => {
         setMemo(annotation?.memo ?? ''); setTags(annotation?.tags.join(', ') ?? ''); setMessage(''); setEditing(true)
       }}>메모·태그 수정</button>}
+      {!demo && retimableKinds.includes(row.kind) && row.currency === 'KRW' && !row.reversed && row.date.length > 10 &&
+        <button type="button" className="outline" onClick={() => { setMessage(''); setRetiming(true) }}>시각 정정</button>}
       {!demo && isPurchase(row.kind) && row.currency === 'KRW' && !row.reversed &&
         <a className="button outline" href={'/account-activity?purchase_id=' + encodeURIComponent(row.id)}>환불·정정</a>}
       {!demo && (row.kind === 'own_transfer' || row.kind === 'card_payment') && row.currency === 'KRW' && !row.reversed &&
@@ -281,6 +293,12 @@ export default function HistoryDetail({ row, annotation, annotations, revision, 
     {message && <p className="home-note" role="status">{message}</p>}
     {!annotations && <p className="home-note">메모·태그 저장을 사용할 수 없습니다.</p>}
     {!demo && <div className="transaction-detail-sections">
+      {row.retimed && <details><summary>시각 정정 이력</summary>
+        {detailError ? <p>시각 정정 이력을 불러오지 못했습니다.</p> : !detail ? <p>불러오는 중입니다.</p> : detail.retimes?.length
+          ? <ul>{detail.retimes.map((item) => <li key={item.revision}>{displayDate(item.previous)} → {displayDate(item.next)}
+            <small>{item.revision}회차 · {item.reason}</small></li>)}</ul>
+          : <p>표시할 시각 정정 이력이 없습니다.</p>}
+      </details>}
       <details><summary>연결된 환불·정정 기록</summary>
         {detailError ? <p>연결 기록을 불러오지 못했습니다.</p> : !detail ? <p>불러오는 중입니다.</p> : detail.related.length
           ? <ul>{detail.related.map((item) => <li key={item.id}>{kindLabels[item.kind] ?? '원본 거래'} · {item.name}<small>{displayDate(item.date)}</small></li>)}</ul>

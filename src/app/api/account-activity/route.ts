@@ -63,6 +63,14 @@ const errors: Record<string, number> = {
   BALANCE_CHECK_STALE: 409,
   NO_BALANCE_DIFFERENCE: 422,
   ADJUSTMENT_AMOUNT_OUT_OF_RANGE: 422,
+  TRANSACTION_NOT_FOUND: 404,
+  TRANSACTION_NOT_RETIMABLE: 422,
+  TRANSACTION_ALREADY_REVERSED: 409,
+  SAME_OCCURRED_AT: 422,
+  IDEMPOTENCY_KEY_REUSED: 409,
+  CATEGORY_UNAVAILABLE: 422,
+  ACCOUNT_CATEGORY_MISMATCH: 422,
+  CARD_ACCOUNT_MISMATCH: 422,
 }
 
 function rpcError(error: { message: string; code: string }) {
@@ -92,6 +100,20 @@ export async function POST(request: NextRequest) {
     if (!supabase) return response
     const { data, error } = await supabase.rpc('reverse_own_transfer', {
       p_transfer_id: input.original_transfer_id, p_reason: input.reason.trim(),
+    })
+    return error ? rpcError(error) : reply(data)
+  }
+  if (input?.kind === 'transaction_retiming') {
+    // Moves a confirmed purchase, transfer or card payment to a new date and time; everything else stays the same.
+    if (!isUuid(input.transaction_id) || !isUuid(input.request_id)
+      || typeof input.at !== 'string' || !timestamp.test(input.at) || !Number.isFinite(Date.parse(input.at))
+      || typeof input.reason !== 'string' || !input.reason.trim() || input.reason.trim().length > 200) {
+      return reply({ error: 'INVALID_INPUT' }, 400)
+    }
+    const { supabase, response } = await authorize()
+    if (!supabase) return response
+    const { data, error } = await supabase.rpc('retime_transaction', {
+      p_transaction_id: input.transaction_id, p_occurred_at: input.at, p_reason: input.reason.trim(), p_idempotency_key: input.request_id,
     })
     return error ? rpcError(error) : reply(data)
   }

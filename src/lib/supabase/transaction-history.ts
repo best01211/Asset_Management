@@ -17,9 +17,14 @@ type LedgerRow = {
   reversal: { reason: string } | null
   transferReversal: { reason: string } | null
   card?: CardLink | CardLink[] | null
+  retimedFrom?: OneOrMany<{ revision: number; previous_occurred_at: string; receipt_pending_id: string | null }>
+  retimedTo?: OneOrMany<{ revision: number }>
+  retimeReversal?: OneOrMany<{ revision: number }>
 }
+type OneOrMany<T> = T | T[] | null
 type CardLink = { card_id: string; card: { name: string } | null }
 type Related = { id: string; merchant: string; occurred_at: string; kind: string }
+type RetimingRow = { revision: number; previous_occurred_at: string; occurred_at: string; reason: string; created_at: string }
 type AnnotationRow = Annotation & { transaction_id: string }
 type OverrideRow = { transaction_id: string; source_category_id: string; target: Option }
 
@@ -34,8 +39,17 @@ const ledgerFields = [
   'transferReversal:transfer_reversals!transfer_reversals_user_id_original_transfer_id_fkey(reason)',
   'card:transaction_cards!transaction_cards_user_id_transaction_id_fkey(card_id,card:payment_cards!transaction_cards_user_id_card_id_fkey(name))',
 ].join(',')
+const retimeFields = [
+  'retimedFrom:transaction_retimings!transaction_retimings_replacement_fkey(revision,previous_occurred_at,receipt_pending_id)',
+  'retimedTo:transaction_retimings!transaction_retimings_original_fkey(revision)',
+  'retimeReversal:transaction_retimings!transaction_retimings_reversal_fkey(revision)',
+].join(',')
 
-const cardLink = (row: LedgerRow) => (Array.isArray(row.card) ? row.card[0] : row.card) ?? undefined
+const one = <T,>(value: OneOrMany<T> | undefined) => (Array.isArray(value) ? value[0] : value) ?? undefined
+// A transaction moved to a new time shows once, at the new time: the original and the correction that undoes it stay
+// in the ledger but leave the list.
+const shown = (row: LedgerRow) => !one(row.retimedTo) && !one(row.retimeReversal)
+const cardLink = (row: LedgerRow) => one(row.card)
 const cardName = (row: LedgerRow) => cardLink(row)?.card?.name
 
 // A check-card purchase pays from the asset account on its credit side.
@@ -49,12 +63,23 @@ function nextDate(day: string) {
   return new Date(Date.parse(day) + 86_400_000).toISOString().slice(0, 10)
 }
 
-function readLedger(supabase: SupabaseClient, userId: string, from: string, to: string) {
-  return readPages<LedgerRow>((start, end) => supabase.from('transactions').select(ledgerFields)
+function readRows(supabase: SupabaseClient, userId: string, from: string, to: string, fields: string) {
+  return readPages<LedgerRow>((start, end) => supabase.from('transactions').select(fields)
     .eq('user_id', userId).neq('kind', 'opening_balance')
     .gte('occurred_at', from + 'T00:00:00+09:00').lt('occurred_at', nextDate(to) + 'T00:00:00+09:00')
     .order('occurred_at', { ascending: false }).order('id', { ascending: false }).range(start, end)
     .overrideTypes<LedgerRow[], { merge: false }>())
+}
+
+async function readLedger(supabase: SupabaseClient, userId: string, from: string, to: string) {
+  const rows = await readRows(supabase, userId, from, to, ledgerFields + ',' + retimeFields)
+  // Before time corrections are installed the list still loads, with nothing moved.
+  return rows?.filter(shown) ?? readRows(supabase, userId, from, to, ledgerFields)
+}
+
+function retimedFrom(row: LedgerRow) {
+  const found = one(row.retimedFrom)
+  return found ? { revision: found.revision, previous: found.previous_occurred_at } : undefined
 }
 
 function income(row: LedgerRow) {
@@ -158,8 +183,10 @@ export async function loadHistory(supabase: SupabaseClient, userId: string, from
         return { sourceId: category.id, currentId: current.id, name: current.name }
       }) : undefined,
       source: row.pending?.notification_event_id ? '결제 알림' : row.source_pending_id ? '사용자 입력 · 가져오기' : '원장 작업',
-      pendingId: row.source_pending_id ?? undefined, annotation: metadata?.get(row.id),
+      // A moved purchase keeps the receipts of the purchase as first recorded.
+      pendingId: one(row.retimedFrom)?.receipt_pending_id ?? row.source_pending_id ?? undefined, annotation: metadata?.get(row.id),
       reversed: Boolean(row.reversal ?? row.transferReversal), card: checkCard(row),
+      retimed: retimedFrom(row),
     }
   })
   const totals = spending.data as { gross_spending_minor: string; fee_minor: string; spending_minor: string } | null
@@ -175,7 +202,7 @@ export async function loadHistoryDetails(supabase: SupabaseClient, userId: strin
   const { data: row, error } = await supabase.from('transactions').select('source_pending_id').eq('user_id', userId).eq('id', id).maybeSingle()
   if (error) throw new Error('TRANSACTION_LOOKUP_FAILED')
   if (!row) return null
-  const [movements, reversals, transferReversals, audit] = await Promise.all([
+  const [movements, reversals, transferReversals, audit, retimes] = await Promise.all([
     readPages<{ transaction_id: string; original_purchase_id: string | null }>((start, end) => supabase.from('account_movements')
       .select('transaction_id,original_purchase_id').eq('user_id', userId)
       .or('transaction_id.eq.' + id + ',original_purchase_id.eq.' + id).order('transaction_id').range(start, end)),
@@ -186,6 +213,7 @@ export async function loadHistoryDetails(supabase: SupabaseClient, userId: strin
     supabase.from('audit_logs').select('id,action,created_at').eq('user_id', userId)
       .in('entity_id', row.source_pending_id ? [id, row.source_pending_id] : [id])
       .order('created_at', { ascending: false }).order('id').limit(100),
+    supabase.rpc('list_transaction_retimings', { p_transaction_id: id }),
   ])
   if (!movements || reversals.error || transferReversals.error || audit.error) throw new Error('TRANSACTION_DETAILS_FAILED')
   const ids = [...new Set([...movements, ...reversals.data, ...transferReversals.data].flatMap((entry) => [entry.transaction_id, entry.original_purchase_id]))]
@@ -202,5 +230,9 @@ export async function loadHistoryDetails(supabase: SupabaseClient, userId: strin
       id: item.id, name: item.merchant, date: item.occurred_at, kind: item.kind,
     })),
     audit: audit.data.map((item) => ({ id: item.id, date: item.created_at, action: item.action })),
+    // The move history is extra: without it the details still show.
+    retimes: retimes.error ? undefined : ((retimes.data ?? []) as RetimingRow[]).map((item) => ({
+      revision: item.revision, previous: item.previous_occurred_at, next: item.occurred_at, reason: item.reason, date: item.created_at,
+    })),
   }
 }

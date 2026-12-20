@@ -3,6 +3,8 @@ package com.assetmanagement.app
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import com.assetmanagement.app.capture.Heartbeat
+import com.assetmanagement.app.capture.HeartbeatWorker
 import com.assetmanagement.app.capture.ListenerHealth
 import com.assetmanagement.app.capture.ListenerHealthWorker
 import com.assetmanagement.app.capture.SyncWorker
@@ -44,12 +46,30 @@ class AssetApp : Application() {
             DailySummaryWorker.schedule(this, settings.summaryHour, settings.summaryMinute)
             SyncWorker.enqueue(this)
             ListenerHealthWorker.schedule(this)
+            HeartbeatWorker.schedule(this)
+            Heartbeat.load()
             checkListener()
         }
     }
 
     /** Reconnects the notification listener if it was lost. */
     fun checkListener() { scope.launch { ListenerHealth.ensure(this@AssetApp) } }
+
+    /** The app came to the front: reconnects the listener if needed and tells the server the phone is collecting. */
+    fun opened() {
+        checkListener()
+        scope.launch { Heartbeat.onOpened(this@AssetApp) }
+    }
+
+    /** Just signed in: starts the background work. The time signed out was not a sleep. */
+    fun startCollecting() {
+        DailySummaryWorker.schedule(this, settings.summaryHour, settings.summaryMinute)
+        SyncWorker.enqueue(this)
+        ListenerHealthWorker.schedule(this)
+        HeartbeatWorker.schedule(this)
+        Heartbeat.markAlive(detect = false)
+        opened()
+    }
 
     companion object {
         const val SUMMARY_CHANNEL = "daily_summary"

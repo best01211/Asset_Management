@@ -93,11 +93,7 @@ class MainActivity : ComponentActivity() {
                     if (!signedIn) {
                         LoginScreen(onSignedIn = {
                             signedIn = true
-                            val app = AssetApp.instance
-                            DailySummaryWorker.schedule(this@MainActivity, app.settings.summaryHour, app.settings.summaryMinute)
-                            SyncWorker.enqueue(this@MainActivity)
-                            ListenerHealthWorker.schedule(this@MainActivity)
-                            app.checkListener()
+                            AssetApp.instance.startCollecting()
                             if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                         })
                     } else {
@@ -110,7 +106,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        if (AssetApp.instance.auth.signedIn) AssetApp.instance.checkListener()
+        if (AssetApp.instance.auth.signedIn) AssetApp.instance.opened()
     }
 
     companion object {

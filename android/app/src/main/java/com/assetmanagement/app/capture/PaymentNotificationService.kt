@@ -38,6 +38,7 @@ class PaymentNotificationService : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         if (capture(sbn)) SyncWorker.enqueue(this)
+        Heartbeat.onNotification(this)
     }
 
     /** Reads one notification. Returns whether an event is now ready to send. */

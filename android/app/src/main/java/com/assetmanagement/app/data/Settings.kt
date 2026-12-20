@@ -23,6 +23,30 @@ class Settings(context: Context) {
         get() = prefs.getLong("capture_warned_at", 0)
         set(value) = prefs.edit().putLong("capture_warned_at", value).apply()
 
+    /** This phone's id in heartbeats, made once. Random, so it says nothing about the phone. */
+    val deviceId: String
+        get() = prefs.getString("device_id", null) ?: java.util.UUID.randomUUID().toString().also {
+            prefs.edit().putString("device_id", it).apply()
+        }
+
+    /** The last time any of the app's work ran; a long gap means the phone had put the app to sleep. 0 means never. */
+    var aliveAt: Long
+        get() = prefs.getLong("alive_at", 0)
+        set(value) = prefs.edit().putLong("alive_at", value).apply()
+
+    /** When the server last took a heartbeat from this phone. */
+    var heartbeatSentAt: Long
+        get() = prefs.getLong("heartbeat_sent_at", 0)
+        set(value) = prefs.edit().putLong("heartbeat_sent_at", value).apply()
+
+    /** The last long sleep found and when it was found, shown on the home screen until the user looks; 0 when none. */
+    var sleptHours: Int
+        get() = prefs.getInt("slept_hours", 0)
+        set(value) = prefs.edit().putInt("slept_hours", value).apply()
+    var sleptFoundAt: Long
+        get() = prefs.getLong("slept_found_at", 0)
+        set(value) = prefs.edit().putLong("slept_found_at", value).apply()
+
     /**
      * Package name → the cards that app reports payments for. Only notifications from these apps are read.
      * An app with several cards (one card company, two cards) tells them apart by the last four digits.

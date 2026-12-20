@@ -25,6 +25,10 @@ begin
   perform public.record_device_heartbeat('phone-a',null,'1.0');
   raise exception 'null listener accepted';
  exception when invalid_parameter_value then if sqlerrm<>'INVALID_INPUT' then raise; end if; end;
+ begin
+  perform public.record_device_heartbeat('phone-a',true,repeat('9',51));
+  raise exception 'long version accepted';
+ exception when invalid_parameter_value then if sqlerrm<>'INVALID_INPUT' then raise; end if; end;
  -- 2. A signal arrives, but no notification yet.
  r := public.record_device_heartbeat(' phone-a ',true,' 1.4.0 ');
  if r->>'device_id'<>'phone-a' or r->>'app_version'<>'1.4.0' or (r->>'last_seen_at')::timestamptz<>now() then

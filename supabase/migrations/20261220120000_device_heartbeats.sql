@@ -12,7 +12,7 @@ create table public.device_heartbeats (
  device_id text not null check (length(trim(device_id)) between 1 and 200),
  last_seen_at timestamptz not null,
  listener_enabled boolean not null,
- app_version text check (app_version is null or length(app_version) between 1 and 40),
+ app_version text check (app_version is null or length(app_version) between 1 and 50),
  primary key (user_id,device_id)
 );
 alter table public.device_heartbeats enable row level security;
@@ -35,7 +35,7 @@ declare
 begin
  if uid is null then raise exception 'AUTH_REQUIRED' using errcode='28000'; end if;
  if coalesce(length(device),0) not between 1 and 200 or p_listener_enabled is null
-  or coalesce(length(version),0)>40 then
+  or coalesce(length(version),0)>50 then
   raise exception 'INVALID_INPUT' using errcode='22023';
  end if;
  insert into public.device_heartbeats(user_id,device_id,last_seen_at,listener_enabled,app_version)

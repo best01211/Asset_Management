@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { FormEvent } from 'react'
-import type { AccountActivity, ActivityType, BalanceCheck } from '@/lib/account-activity'
+import type { AccountActivity, ActivityType, BalanceCheck, BankBalanceCheck } from '@/lib/account-activity'
 import { formatSeoulTime, formatWon } from '@/lib/format-finance'
 import MoneyInput from '../money-input'
 import RetimeForm from '../transactions/retime-form'
+import MissingTransaction from './missing-transaction'
+import './reconcile.css'
 
 const labels: Record<ActivityType, string> = {
   balance_check: '실제 잔액 대조',
@@ -39,7 +41,13 @@ const knownErrors: Record<string, string> = {
   BALANCE_CHECK_STALE: '원장 잔액이 바뀌었습니다. 같은 시각의 잔액을 다시 대조해 주세요.',
   NO_BALANCE_DIFFERENCE: '조정할 차액이 없습니다.',
   ADJUSTMENT_AMOUNT_OUT_OF_RANGE: '조정할 차액이 한 전표에 기록할 수 있는 금액을 초과합니다.',
+  BANK_MOVEMENT_NOT_FOUND: '은행 알림을 찾지 못했어요. 목록을 새로 불러왔어요.',
+  BANK_MOVEMENTS_WAITING: '확인을 기다리는 입출금이 있어요. 거래 검토에서 먼저 정리해 주세요.',
 }
+
+/** A difference the buttons can settle: compared, nothing waiting for review, and not zero. */
+const settleable = (item: BankBalanceCheck) => item.ledger_minor !== null && item.waiting_count === 0
+  && item.difference_minor !== null && item.difference_minor !== '0'
 
 export default function AccountActivityWorkspace({ purchaseId }: { purchaseId: string | null }) {
   const [activity, setActivity] = useState<AccountActivity | null>(null)
@@ -49,6 +57,10 @@ export default function AccountActivityWorkspace({ purchaseId }: { purchaseId: s
   const [adjustment, setAdjustment] = useState<BalanceCheck | null>(null)
   const [adjustmentNotice, setAdjustmentNotice] = useState('')
   const [reversalNotice, setReversalNotice] = useState('')
+  const [missing, setMissing] = useState<BankBalanceCheck | null>(null)
+  const [bankAdjustment, setBankAdjustment] = useState<BankBalanceCheck | null>(null)
+  const [bankNotice, setBankNotice] = useState('')
+  const bankRequest = useRef<{ key: string; id: string } | null>(null)
   const [retiming, setRetiming] = useState(false)
   const router = useRouter()
   const [now, setNow] = useState('')
@@ -151,6 +163,36 @@ export default function AccountActivityWorkspace({ purchaseId }: { purchaseId: s
       setRevision((value) => value + 1)
     } catch {
       setAdjustmentNotice('조정 결과를 확인하지 못했습니다. 같은 대조 기록에서 다시 시도할 수 있습니다.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function adjustBankBalance() {
+    const item = bankAdjustment
+    if (!item?.difference_minor || saving) return
+    const key = item.bank_movement_id + '|' + item.difference_minor
+    if (bankRequest.current?.key !== key) bankRequest.current = { key, id: crypto.randomUUID() }
+    setSaving(true)
+    setBankNotice('')
+    try {
+      const response = await fetch('/api/account-activity', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind: 'bank_balance_adjustment', bank_movement_id: item.bank_movement_id,
+          expected_difference_minor: item.difference_minor, request_id: bankRequest.current.id }),
+      })
+      const result = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        setBankNotice(knownErrors[result.error] ?? '조정을 기록하지 못했어요. 다시 시도해 주세요.')
+        if (response.status === 409 || response.status === 404) { setBankAdjustment(null); setRevision((value) => value + 1) }
+        return
+      }
+      bankRequest.current = null
+      setBankAdjustment(null)
+      setBankNotice(item.account_name + ' 차이 ' + formatWon(item.difference_minor) + '을 잔액 조정으로 기록했어요. 거래 상세에서 되돌릴 수 있어요.')
+      setRevision((value) => value + 1)
+    } catch {
+      setBankNotice('조정 결과를 확인하지 못했어요. 같은 줄에서 다시 시도할 수 있어요.')
     } finally {
       setSaving(false)
     }
@@ -304,12 +346,32 @@ export default function AccountActivityWorkspace({ purchaseId }: { purchaseId: s
             <td className="numeric">{item.ledger_minor === null ? '-' : formatWon(item.ledger_minor)}</td>
             <td className="numeric">{item.difference_minor === null ? '-' : formatWon(item.difference_minor)}</td>
             <td>{item.ledger_minor === null ? '초기 잔액 필요'
-              : item.waiting_count > 0 ? '입출금 확인 ' + item.waiting_count + '건 대기'
-              : item.difference_minor === '0' ? '일치' : <>차이 있음<br /><a href="/transactions" title="시각이 틀린 거래를 열어 시각 정정을 고르세요">
-                <small>거래 시각 고치기</small></a></>}</td>
+              : item.waiting_count > 0 ? <a href="/transactions?tab=review">입출금 확인 {item.waiting_count}건 대기</a>
+              : item.difference_minor === '0' ? '일치' : <div className="reconcile-actions">
+                <button type="button" disabled={saving} onClick={() => { setBankNotice(''); setBankAdjustment(null); setMissing(item) }}>빠진 거래 추가</button>
+                <button type="button" className="outline" disabled={saving}
+                  onClick={() => { setBankNotice(''); setBankAdjustment(item) }}>잔액 조정</button>
+                <a href="/transactions" title="시각이 틀린 거래를 열어 시각 정정을 고르세요"><small>거래 시각 고치기</small></a>
+              </div>}</td>
           </tr>)}</tbody>
         </table></div>
+        {bankAdjustment && settleable(bankAdjustment) && <div className="reconcile-confirm" role="group" aria-label="잔액 조정 확인">
+          <p><strong>{bankAdjustment.account_name} 차이 {formatWon(bankAdjustment.difference_minor ?? '0')}</strong>을 ‘잔액 조정’ 한 건으로
+            {' '}{formatSeoulTime(bankAdjustment.observed_at)}에 기록해요. 지출·수입과 가용 금액에는 들어가지 않고, 거래 상세에서 되돌릴 수 있어요.</p>
+          <div className="row-actions">
+            <button type="button" disabled={saving} onClick={adjustBankBalance}>{saving ? '기록 중' : '조정 기록'}</button>
+            <button type="button" className="outline" disabled={saving} onClick={() => setBankAdjustment(null)}>취소</button>
+          </div>
+        </div>}
+        <p role="status" className="recovery-message">{bankNotice}</p>
       </>}
+      {missing && activity && settleable(missing) && <MissingTransaction check={missing} accounts={activity.accounts}
+        expenseCategories={activity.categories} incomeCategories={activity.income_categories ?? []}
+        onClose={() => setMissing(null)} onSaved={(text) => {
+          setMissing(null)
+          setBankNotice(text)
+          setRevision((value) => value + 1)
+        }} />}
     </section>
   </div>
 }

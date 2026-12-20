@@ -1,0 +1,9 @@
+/* Time corrections: a small mark on the moved transaction, and the old -> new time row of the form. */
+.retime-badge { display: inline-block; margin-inline-start: 6px; padding: 1px 7px; border-radius: 999px; background: var(--accent-light); color: var(--brand-hover); font-size: 11px; font-style: normal; font-weight: 600; }
+.transaction-list th small.retime-badge { display: inline-block; margin: 2px 0 0; color: var(--brand-hover); }
+.retime-form p { margin: 0; color: var(--text-secondary); font-size: 13px; }
+.retime-times { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.3fr); align-items: end; gap: 8px; }
+.retime-times > span, .retime-times label { display: grid; gap: 4px; font-size: 13px; }
+.retime-times > span[aria-hidden] { padding-bottom: 8px; color: var(--text-secondary); }
+.retime-times small { color: var(--text-secondary); font-size: 12px; }
+.retime-times input { min-width: 0; }

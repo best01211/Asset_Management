@@ -17,6 +17,8 @@ export type HistoryRow = {
   targetEditable?: boolean
   /** Set on check-card purchases, whose card can move between the cards of the paying account. */
   card?: { id: string | null; accountId: string }
+  /** Set when this row is a transaction moved to a new date and time: how many times, and the time it replaced. */
+  retimed?: { revision: number; previous: string }
 }
 export type HistorySummary = { income: string; expense: string; net: string; count: number; month: string }
 export type SpendingTarget = Option & { isDefault: boolean }
@@ -24,7 +26,12 @@ export type HistoryData = { rows: HistoryRow[]; summary: HistorySummary | null; 
 export type HistoryDetails = {
   related: { id: string; name: string; date: string; kind: string }[]
   audit: { id: string; date: string; action: string }[]
+  /** Earlier dates and times of a moved transaction, newest first. */
+  retimes?: Retiming[]
 }
+export type Retiming = { revision: number; previous: string; next: string; reason: string; date: string }
+/** Confirmed transactions whose date and time can be corrected. */
+export const retimableKinds = ['purchase_credit', 'purchase_debit', 'purchase_cash', 'own_transfer', 'card_payment']
 
 export const kindLabels: Record<string, string> = {
   purchase_credit: '지출', purchase_debit: '지출', purchase_cash: '지출',

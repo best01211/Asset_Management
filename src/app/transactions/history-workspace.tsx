@@ -99,6 +99,8 @@ export default function HistoryWorkspace({ demo, range, category: initialCategor
   const [sort, setSort] = useState<keyof typeof sorts>('newest')
   const [checked, setChecked] = useState<string[]>([])
   const [selected, setSelected] = useState('')
+  // The message for the detail of a transaction that replaced the one moved to a new time.
+  const [detailNotice, setDetailNotice] = useState({ id: '', text: '' })
   const [page, setPage] = useState(0)
   const [saved, setSaved] = useState<Record<string, Annotation>>({})
   const [detailVersion, setDetailVersion] = useState(0)
@@ -284,6 +286,8 @@ export default function HistoryWorkspace({ demo, range, category: initialCategor
                   {row.date.length > 10 && <small>{seoulTime.format(new Date(row.date))}</small>}</td>
                 <th scope="row"><button type="button" className="transaction-name" onClick={() => selectRow(row.id)}>{row.name}</button>
                   {row.reversed && <small>정정됨</small>}
+                  {row.retimed && <small className="retime-badge" title={'고치기 전 ' + seoulDate.format(new Date(row.retimed.previous)) + ' '
+                    + seoulTime.format(new Date(row.retimed.previous))}>시각 정정{row.retimed.revision > 1 ? ' ' + row.retimed.revision + '회' : ''}</small>}
                   <TransactionTags tags={(saved[row.id] ?? row.annotation)?.tags} />
                 </th>
                 <td className="transaction-secondary">{names(row.categories)}</td>
@@ -301,8 +305,14 @@ export default function HistoryWorkspace({ demo, range, category: initialCategor
       </section>
       {selectedRow ? <HistoryDetail key={selectedRow.id} row={selectedRow} annotation={saved[selectedRow.id] ?? selectedRow.annotation}
         annotations={Boolean(result?.annotations)} revision={detailVersion} demo={demo} targets={result?.targets ?? []}
+        notice={detailNotice.id === selectedRow.id ? detailNotice.text : undefined}
         onSave={(annotation) => changeAnnotation(selectedRow.id, annotation)}
         onCategoryChange={() => { setRevision((value) => value + 1); setDetailVersion((value) => value + 1) }}
+        onRetimed={(id, text) => {
+          // The moved transaction leaves the list; the one at the new time opens in its place.
+          setDetailNotice({ id, text }); setSelected(id)
+          setRevision((value) => value + 1); setDetailVersion((value) => value + 1)
+        }}
         onClose={() => selectRow('')} /> : null}
     </div>
   </>

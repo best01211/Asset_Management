@@ -12,6 +12,8 @@ import type { AssetPoint } from './demo-asset-chart'
 import { EditorialHome, RecurringPayments, ReviewPanel } from './editorial-home'
 import { BudgetSummary, CategorySpending, HomeSource } from './home-summary'
 import SettingsWindow from './settings-window'
+import { CollectionAlert } from './collection-alert'
+import type { CollectionStatus } from './collection-alert'
 import { HomeFlow } from './home-flow'
 import './dashboard.css'
 
@@ -56,7 +58,9 @@ export default async function ConnectedDashboard({ supabase }: { supabase: Supab
     supabase.rpc('list_account_balance_checks', { p_limit: 1 }),
     supabase.rpc('list_notification_recovery', { p_limit: 1 }),
     supabase.rpc('read_recurring_month', { p_month: month + '-01', p_home: true }),
+    supabase.rpc('notification_collection_status'),
   ]) : null
+  const collection = dashboard?.[8].error ? null : dashboard?.[8].data as CollectionStatus | null | undefined
   const recurringData = dashboard?.[7].data as (RecurringMonth & { ledger_summary: LedgerSummary }) | null | undefined
   const recurring = Array.isArray(recurringData?.occurrences) && Array.isArray(recurringData?.alerts) ? recurringData : null
   const summary = recurring?.ledger_summary ?? dashboard?.[0].data as LedgerSummary | null | undefined
@@ -98,6 +102,7 @@ export default async function ConnectedDashboard({ supabase }: { supabase: Supab
       <div className="content">
         <div className="section-heading demo-heading">
           <h1>금융 현황</h1>
+          <CollectionAlert state={collection} />
           <div className="home-heading-meta">
             <time className="demo-current-month" dateTime={month}>{month.slice(0, 4)}년 {Number(month.slice(5))}월</time>
             <HomeSource source="Supabase 실제 데이터" detail={sourceDetail} />

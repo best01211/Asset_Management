@@ -1,3 +1,5 @@
+import type { CategoryOption } from './category-catalog'
+
 export const activityTypes = ['balance_check', 'card_payment', 'own_transfer', 'purchase_refund'] as const
 export type ActivityType = typeof activityTypes[number]
 
@@ -21,6 +23,8 @@ export type BalanceCheck = {
 export type BankBalanceCheck = {
   account_id: string
   account_name: string
+  /** Missing before the balance reconciliation migration; bank accounts are assets. */
+  account_kind?: 'asset' | 'liability'
   bank_movement_id: string
   observed_at: string
   reported_minor: string
@@ -29,6 +33,8 @@ export type BankBalanceCheck = {
   difference_minor: string | null
   /** Deposits and withdrawals up to then that still wait for review, so are not in the ledger yet. */
   waiting_count: number
+  /** While the balances differ, the first notification after the last one that matched the ledger. */
+  first_difference_at?: string | null
 }
 export type RefundPurchase = {
   id: string
@@ -46,5 +52,24 @@ export type AccountActivity = {
   checks: BalanceCheck[]
   bank_checks: BankBalanceCheck[]
   purchase: RefundPurchase | null
-  categories: { id: string; name: string }[]
+  categories: CategoryOption[]
+  /** Income categories for a missing deposit; empty when they could not be read. */
+  income_categories: CategoryOption[]
+}
+
+/** The Seoul wall-clock minute of a moment, for a date-time input. */
+export const seoulInput = (milliseconds: number) => new Date(milliseconds + 9 * 3_600_000).toISOString().slice(0, 16)
+
+/**
+ * What a transaction missing from the ledger probably was: the difference's amount, in the direction that closes it
+ * (a lower bank balance on an account is a missing withdrawal), at the minute before the notification where the
+ * difference first appeared.
+ */
+export function missingGuess(check: Pick<BankBalanceCheck, 'difference_minor' | 'account_kind' | 'first_difference_at' | 'observed_at'>) {
+  const difference = BigInt(check.difference_minor ?? '0')
+  const lower = difference < 0n
+  const direction: 'expense' | 'income' = (check.account_kind === 'liability') === lower ? 'income' : 'expense'
+  const first = check.first_difference_at ?? check.observed_at
+  const minute = Math.floor(Date.parse(first) / 60_000) * 60_000
+  return { direction, amount: (lower ? -difference : difference).toString(), at: seoulInput(minute - 60_000), first }
 }

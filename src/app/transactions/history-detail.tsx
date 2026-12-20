@@ -167,7 +167,8 @@ export default function HistoryDetail({ row, annotation, annotations, revision, 
     if (saving || !text || text.length > 200) return
     setSaving(true)
     setMessage('')
-    const what = row.kind === 'card_payment' ? '카드 대금' : '이체'
+    const adjustment = row.kind === 'balance_adjustment'
+    const what = row.kind === 'card_payment' ? '카드 대금' : adjustment ? '잔액 조정' : '이체'
     try {
       const response = await fetch('/api/account-activity', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -175,11 +176,12 @@ export default function HistoryDetail({ row, annotation, annotations, revision, 
       })
       const body = await response.json().catch(() => ({}))
       if (!response.ok) {
-        setMessage(transferErrors[body.error] ?? what + '를 정정하지 못했습니다.')
+        setMessage(body.error === 'TRANSFER_ALREADY_REVERSED' && adjustment ? '이미 되돌린 잔액 조정이에요. 목록을 새로 고쳐 주세요.'
+          : transferErrors[body.error] ?? what + (adjustment ? '을 되돌리지 못했습니다.' : '를 정정하지 못했습니다.'))
         return
       }
       setReversing(false)
-      setMessage(body.attached_movements > 0
+      setMessage(adjustment ? '잔액 조정을 되돌렸어요. 계좌 잔액이 조정 전으로 돌아갔어요.' : body.attached_movements > 0
         ? what + '를 정정했어요. 은행 알림은 이미 기록된 다른 이체에 연결했어요.'
         : body.returned_movements > 0 ? what + '를 정정했어요. 은행 알림은 승인 대기의 입출금 확인으로 돌아갔어요.' : what + '를 정정했어요.')
       onCategoryChange()
@@ -246,9 +248,11 @@ export default function HistoryDetail({ row, annotation, annotations, revision, 
       }} /> : retiming ? <RetimeForm transactionId={row.id} current={row.date} what={kindLabels[row.kind] ?? '거래'}
       onClose={() => setRetiming(false)} onDone={(result, text) => { setRetiming(false); onRetimed(result.transaction_id, text) }} />
       : reversing ? <form className="transaction-annotation" onSubmit={(event) => void reverseTransfer(event)}>
-      <p>원래 {row.kind === 'card_payment' ? '카드 대금 납부' : '이체'}는 그대로 남기고, 같은 날짜에 같은 금액을 되돌리는 정정 기록을 남겨요. 두 계좌의 잔액이 이 기록 전으로 돌아가요. 한 번만 할 수 있어요.</p>
-      <label>정정 사유<input value={reason} maxLength={200} required disabled={saving} onChange={(event) => setReason(event.target.value)} /></label>
-      <div className="row-actions"><button type="submit" disabled={saving || !reason.trim()}>{saving ? '정정 중' : '정정하기'}</button>
+      {row.kind === 'balance_adjustment'
+        ? <p>잔액 조정은 그대로 남기고, 같은 시각에 같은 금액을 되돌리는 기록을 남겨요. 계좌 잔액이 조정 전으로 돌아가요. 한 번만 할 수 있어요.</p>
+        : <p>원래 {row.kind === 'card_payment' ? '카드 대금 납부' : '이체'}는 그대로 남기고, 같은 날짜에 같은 금액을 되돌리는 정정 기록을 남겨요. 두 계좌의 잔액이 이 기록 전으로 돌아가요. 한 번만 할 수 있어요.</p>}
+      <label>{row.kind === 'balance_adjustment' ? '되돌리는 사유' : '정정 사유'}<input value={reason} maxLength={200} required disabled={saving} onChange={(event) => setReason(event.target.value)} /></label>
+      <div className="row-actions"><button type="submit" disabled={saving || !reason.trim()}>{saving ? '처리 중' : row.kind === 'balance_adjustment' ? '되돌리기' : '정정하기'}</button>
         <button type="button" className="outline" disabled={saving} onClick={() => setReversing(false)}>취소</button></div>
     </form> : renaming ? <form className="transaction-annotation" onSubmit={(event) => void rename(event)}>
       <label>표시 이름<input value={name} maxLength={80} required disabled={saving} onChange={(event) => setName(event.target.value)} /></label>
@@ -287,6 +291,8 @@ export default function HistoryDetail({ row, annotation, annotations, revision, 
         <a className="button outline" href={'/account-activity?purchase_id=' + encodeURIComponent(row.id)}>환불·정정</a>}
       {!demo && (row.kind === 'own_transfer' || row.kind === 'card_payment') && row.currency === 'KRW' && !row.reversed &&
         <button type="button" className="outline" onClick={() => { setMessage(''); setReversing(true) }}>정정</button>}
+      {!demo && row.kind === 'balance_adjustment' && row.currency === 'KRW' && !row.reversed &&
+        <button type="button" className="outline" onClick={() => { setMessage(''); setReversing(true) }}>되돌리기</button>}
       {!demo && row.kind === 'purchase_credit' && row.currency === 'KRW' && !row.reversed &&
         <a className="button outline" href={'/card-installments?purchase_id=' + encodeURIComponent(row.id)}>할부 계획</a>}
     </div>}

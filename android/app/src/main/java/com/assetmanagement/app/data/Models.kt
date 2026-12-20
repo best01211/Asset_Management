@@ -124,7 +124,12 @@ data class HistoryRow(
     val categoryAssignments: List<CategoryAssignment>? = null,
     /** Set on check-card purchases: the card used and the account it pays from. */
     val card: CardLink? = null,
+    /** Set when this transaction replaced one at another time: how many moves led here and the time before the last. */
+    val retimed: Retimed? = null,
 ) {
+    @Serializable
+    data class Retimed(val revision: Int, val previous: String)
+
     /** The memo and tags the owner wrote, which search also looks in. */
     @Serializable
     data class Annotation(val memo: String? = null, val tags: List<String> = emptyList(), val version: Int = 0)

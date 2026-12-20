@@ -1,8 +1,12 @@
 package com.assetmanagement.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,14 +15,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,6 +34,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
+import androidx.compose.material3.TimePickerDefaults
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,14 +58,27 @@ import com.assetmanagement.app.data.HistoryRow
 import com.assetmanagement.app.data.PendingItem
 import com.assetmanagement.app.data.QuickEntry
 import com.assetmanagement.app.data.canCorrect
+import com.assetmanagement.app.data.canRetime
 import com.assetmanagement.app.data.errorText
 import com.assetmanagement.app.data.payerFor
+import com.assetmanagement.app.data.retimeAt
+import com.assetmanagement.app.data.retimeErrorText
+import com.assetmanagement.app.data.retimeLabel
+import com.assetmanagement.app.data.retimeProblem
+import com.assetmanagement.app.data.retimeReasons
 import com.assetmanagement.app.data.seoulTime
+import com.assetmanagement.app.ui.AppCard
+import com.assetmanagement.app.ui.Chip
 import com.assetmanagement.app.ui.Palette
 import com.assetmanagement.app.ui.PrimaryButton
 import com.assetmanagement.app.ui.rememberLoader
 import com.assetmanagement.app.ui.won
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonPrimitive
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.util.UUID
 
 /** A full-screen page over the list, with a close button and a title. */
@@ -96,7 +119,7 @@ private class HalfCorrected(val reason: Throwable) : Exception(reason)
  * by a correction that reverses it and the right expense entered again; the category and memo change in place.
  */
 @Composable
-fun HistoryDetailDialog(row: HistoryRow, onClose: () -> Unit, onChanged: () -> Unit) {
+fun HistoryDetailDialog(row: HistoryRow, onClose: () -> Unit, onChanged: () -> Unit, onRetimed: (String) -> Unit = {}) {
     var mode by remember { mutableStateOf("detail") }
     var message by remember { mutableStateOf<String?>(null) }
     when (mode) {
@@ -131,8 +154,13 @@ fun HistoryDetailDialog(row: HistoryRow, onClose: () -> Unit, onChanged: () -> U
         "memo" -> EditPage("메모·태그", onClose = { mode = "detail" }) {
             AnnotationForm(row) { saved -> message = saved; mode = "detail"; onChanged() }
         }
+        "retime" -> EditPage("시각 고치기", onClose = { mode = "detail" }) {
+            // The detail page then shows the new transaction once the list has it.
+            RetimeForm(row) { newId, text -> message = text; mode = "detail"; onRetimed(newId); onChanged() }
+        }
         else -> EditPage("거래 상세", onClose) {
             Detail(row, message, onCorrect = { message = null; mode = "correct" }, onMemo = { message = null; mode = "memo" },
+                onRetime = { message = null; mode = "retime" },
                 onMoved = { message = "카테고리를 옮겼어요."; onChanged() },
                 onReversed = { text -> message = text; onChanged() })
         }
@@ -140,17 +168,22 @@ fun HistoryDetailDialog(row: HistoryRow, onClose: () -> Unit, onChanged: () -> U
 }
 
 @Composable
-private fun Detail(row: HistoryRow, message: String?, onCorrect: () -> Unit, onMemo: () -> Unit, onMoved: () -> Unit, onReversed: (String) -> Unit) {
+private fun Detail(
+    row: HistoryRow, message: String?, onCorrect: () -> Unit, onMemo: () -> Unit, onRetime: () -> Unit,
+    onMoved: () -> Unit, onReversed: (String) -> Unit,
+) {
     var moving by remember { mutableStateOf(false) }
     var reversing by remember { mutableStateOf(false) }
     val transfer = row.kind == "own_transfer" && row.currency == "KRW" && !row.reversed
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        Text((if (row.reversed) "정정됨 · " else "") + (kindNames[row.kind] ?: "거래"), color = Palette.Text3, fontSize = 12.5.sp)
+        val moved = row.retimed?.let { " · 시각 정정" + if (it.revision > 1) " ${it.revision}회" else "" }.orEmpty()
+        Text((if (row.reversed) "정정됨 · " else "") + (kindNames[row.kind] ?: "거래") + moved, color = Palette.Text3, fontSize = 12.5.sp)
         Text(row.name, fontSize = 19.sp, fontWeight = FontWeight.Bold)
         Text(if (row.currency == "KRW") won(row.amount) else "${row.amount} ${row.currency}", fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
         val time = seoulTime(row.date)
-        Line("거래 일시", "${time.year}년 ${time.monthValue}월 ${time.dayOfMonth}일 " + "%02d:%02d".format(time.hour, time.minute))
+        Line("거래 일시", "${time.year}년 ${time.monthValue}월 ${time.dayOfMonth}일 " + "%02d:%02d".format(time.hour, time.minute),
+            sub = row.retimed?.let { "고치기 전 · " + retimeLabel(seoulTime(it.previous), time.year) })
         Line("카테고리", row.categories.joinToString(" · ") { it.name }.ifEmpty { "—" })
         Line("결제 수단", listOfNotNull(row.payment, row.accounts.joinToString(" · ") { it.name }.ifEmpty { null }).distinct().joinToString(" · ").ifEmpty { "—" })
         Line("메모", row.annotation?.memo?.ifBlank { null } ?: "—")
@@ -159,6 +192,7 @@ private fun Detail(row: HistoryRow, message: String?, onCorrect: () -> Unit, onM
         Spacer(Modifier.height(14.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (canCorrect(row)) PrimaryButton("금액·가게·날짜 고치기", onClick = onCorrect)
+            if (canRetime(row)) Action("시각 고치기", onRetime)
             if (transfer) Action("이체 정정") { reversing = true }
             if (!row.categoryAssignments.isNullOrEmpty()) Action("카테고리 바꾸기") { moving = true }
             Action("메모·태그 수정", onMemo)
@@ -223,11 +257,14 @@ private val kindNames = mapOf(
 private val incomingKinds = setOf("income", "purchase_refund", "purchase_reversal", "income_reversal")
 
 @Composable
-private fun Line(label: String, value: String) {
+private fun Line(label: String, value: String, sub: String? = null) {
     Column {
         Row(Modifier.fillMaxWidth().padding(vertical = 11.dp, horizontal = 2.dp)) {
             Text(label, color = Palette.Text2, fontSize = 14.sp, modifier = Modifier.width(84.dp))
-            Text(value, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text(value, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                sub?.let { Text(it, color = Palette.Text3, fontSize = 12.5.sp) }
+            }
         }
         HorizontalDivider(color = Palette.Divider)
     }
@@ -329,3 +366,142 @@ private fun AnnotationForm(row: HistoryRow, onSaved: (String) -> Unit) {
         }
     }
 }
+
+/**
+ * Moving a confirmed transaction to the right date and time, as on the web: the date comes from the calendar, the
+ * minute is typed, a reason is picked or written, and a confirmation shows the change before it is saved.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RetimeForm(row: HistoryRow, onDone: (String, String) -> Unit) {
+    val current = remember(row.id) { seoulTime(row.date) }
+    var date by remember { mutableStateOf(current.toLocalDate()) }
+    var time by remember { mutableStateOf(current.toLocalTime().withSecond(0).withNano(0)) }
+    var reason by remember { mutableStateOf("") }
+    var picking by remember { mutableStateOf<String?>(null) }
+    var confirming by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    // One request id per filled-in request, so saving again after a lost response moves the transaction once.
+    var request by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val scope = rememberCoroutineScope()
+    val thisYear = remember { LocalDate.now(seoulZone).year }
+    val untouched = date == current.toLocalDate() && time == current.toLocalTime().withSecond(0).withNano(0)
+    val problem = retimeProblem(current, date, time, OffsetDateTime.now(seoulZone))
+    val next = OffsetDateTime.parse(retimeAt(date, time))
+    val what = kindNames[row.kind] ?: "거래"
+    val colors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Palette.Brand, unfocusedBorderColor = Palette.Border,
+        focusedContainerColor = Palette.Surface, unfocusedContainerColor = Palette.Surface,
+    )
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Text(row.name + " · " + won(row.amount), color = Palette.Text2, fontSize = 13.sp, modifier = Modifier.padding(bottom = 10.dp))
+            AppCard(padding = PaddingValues(horizontal = 14.dp, vertical = 2.dp)) {
+                PickLine("지금 기록", retimeLabel(current, thisYear))
+                PickLine("새 날짜", "${if (date.year != thisYear) "${date.year}년 " else ""}${date.monthValue}월 ${date.dayOfMonth}일",
+                    enabled = !busy) { picking = "date" }
+                PickLine("새 시각", "%02d:%02d".format(time.hour, time.minute), enabled = !busy, last = true) { picking = "time" }
+            }
+            Text(
+                when { untouched -> "새 날짜나 시각을 골라 주세요."; problem != null -> problem; else -> retimeLabel(current, thisYear) + " → " + retimeLabel(next, thisYear) },
+                color = if (problem != null && !untouched) Palette.Negative else Palette.Text3, fontSize = 12.5.sp,
+                modifier = Modifier.padding(top = 8.dp, start = 2.dp),
+            )
+            Spacer(Modifier.height(14.dp))
+            OutlinedTextField(reason, { reason = it.take(200) }, label = { Text("사유") }, placeholder = { Text("왜 고치는지 적어 주세요") },
+                singleLine = true, enabled = !busy, colors = colors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                retimeReasons.forEach { item -> Chip(item, reason == item) { if (!busy) reason = item } }
+            }
+            Note("시각만 바뀌어요. 금액·계좌·카드·카테고리·메모는 그대로 다시 기록하고, 원래 기록은 정정 기록과 함께 목록에서 숨겨요.")
+            error?.let { Text(it, color = Palette.Negative, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp)) }
+        }
+        PrimaryButton("시각 고치기", modifier = Modifier.padding(vertical = 10.dp), enabled = problem == null && reason.isNotBlank(), loading = busy) {
+            error = null; confirming = true
+        }
+    }
+    when (picking) {
+        "date" -> DatePick(date, { date = it; picking = null }, { picking = null })
+        "time" -> TimePick(time, { time = it; picking = null }, { picking = null })
+    }
+    if (confirming) AlertDialog(
+        onDismissRequest = { if (!busy) confirming = false },
+        containerColor = Palette.Surface,
+        title = { Text("시각을 고칠까요?", fontWeight = FontWeight.Bold) },
+        text = {
+            Column {
+                Text(retimeLabel(current, thisYear), color = Palette.Text2)
+                Text("→ " + retimeLabel(next, thisYear), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Spacer(Modifier.height(10.dp))
+                Text("원래 기록은 정정 기록과 함께 목록에서 숨기고, 같은 내용을 새 시각에 다시 기록해요.")
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy, onClick = {
+                val text = reason.trim()
+                val at = retimeAt(date, time)
+                // The minute may have become the future while the page was open.
+                retimeProblem(current, date, time, OffsetDateTime.now(seoulZone))?.let { error = it; confirming = false; return@TextButton }
+                val fingerprint = "${row.id}|$at|$text"
+                val id = request?.takeIf { it.first == fingerprint }?.second ?: UUID.randomUUID().toString()
+                request = fingerprint to id
+                busy = true
+                scope.launch {
+                    try {
+                        val result = AssetApp.instance.api.retime(row.id, at, text, id)
+                        val newId = (result["transaction_id"] as? JsonPrimitive)?.content ?: row.id
+                        confirming = false
+                        onDone(newId, "$what 시각을 ${retimeLabel(next, thisYear)}(으)로 고쳤어요.")
+                    } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        error = retimeErrorText(e); confirming = false
+                    } finally { busy = false }
+                }
+            }) { Text(if (busy) "고치는 중" else "고치기", color = Palette.Brand, fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = { confirming = false }) { Text("취소", color = Palette.Text2) } },
+    )
+}
+
+/** The hour and minute typed on the keyboard, in 24-hour time. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimePick(current: LocalTime, onPick: (LocalTime) -> Unit, onDismiss: () -> Unit) {
+    val state = rememberTimePickerState(initialHour = current.hour, initialMinute = current.minute, is24Hour = true)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Palette.Surface,
+        title = { Text("시각", color = Palette.Text2, fontSize = 13.sp) },
+        text = {
+            TimeInput(state, colors = TimePickerDefaults.colors(
+                timeSelectorSelectedContainerColor = Palette.Accent, timeSelectorSelectedContentColor = Palette.Brand,
+                timeSelectorUnselectedContainerColor = Palette.SurfaceMuted, timeSelectorUnselectedContentColor = Palette.Text,
+            ))
+        },
+        confirmButton = {
+            TextButton(onClick = { onPick(LocalTime.of(state.hour, state.minute)) }) { Text("확인", color = Palette.Brand, fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("닫기", color = Palette.Text2) } },
+    )
+}
+
+/** A label and value; with [onClick] the row opens a picker. */
+@Composable
+private fun PickLine(label: String, value: String, enabled: Boolean = true, last: Boolean = false, onClick: (() -> Unit)? = null) {
+    Column {
+        Row(
+            Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
+                .padding(vertical = 13.dp, horizontal = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, color = Palette.Text2, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Text(value, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (onClick != null) Palette.Text else Palette.Text2)
+            if (onClick != null) Icon(Icons.Outlined.ChevronRight, null, tint = Palette.Text3, modifier = Modifier.size(18.dp))
+        }
+        if (!last) HorizontalDivider(color = Palette.Divider)
+    }
+}
+
+private val seoulZone: ZoneId = ZoneId.of("Asia/Seoul")

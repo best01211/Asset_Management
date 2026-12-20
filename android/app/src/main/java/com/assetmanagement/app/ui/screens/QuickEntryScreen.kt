@@ -178,7 +178,7 @@ private fun dayLabel(date: LocalDate): String {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DatePick(current: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
+internal fun DatePick(current: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
     val today = remember { LocalDate.now(seoul) }
     val state = rememberDatePickerState(
         initialSelectedDateMillis = calendarMillis(current.coerceAtMost(today)),

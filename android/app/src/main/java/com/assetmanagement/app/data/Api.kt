@@ -145,6 +145,13 @@ class Api(private val auth: AuthStore) {
     suspend fun reverseTransfer(transferId: String, reason: String) = write("POST", "/api/account-activity", buildJsonObject {
         put("kind", "transfer_reversal"); put("original_transfer_id", transferId); put("reason", reason)
     })
+    /**
+     * Moves a confirmed purchase, transfer or card payment to [at]; the answer names the new transaction. The same
+     * [requestId] with the same values replays the first move.
+     */
+    suspend fun retime(transactionId: String, at: String, reason: String, requestId: String) = write("POST", "/api/mobile/retime", buildJsonObject {
+        put("transaction_id", transactionId); put("at", at); put("reason", reason); put("request_id", requestId)
+    })
     suspend fun moveCategory(transactionId: String, sourceId: String, currentId: String, targetId: String) =
         write("PATCH", "/api/transactions/$transactionId/category", buildJsonObject {
             put("source_id", sourceId); put("current_id", currentId); put("target_id", targetId); put("confirmed", true)

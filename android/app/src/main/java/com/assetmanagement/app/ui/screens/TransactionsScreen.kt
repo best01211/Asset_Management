@@ -327,6 +327,8 @@ private fun HistoryTab() {
     var wantYear by rememberSaveable { mutableStateOf(false) }
     if (filtering) wantYear = true
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    // The transaction whose time was just fixed, and the list it was in, while the list reloads with its replacement.
+    var held by remember { mutableStateOf<Pair<HistoryRow, List<HistoryRow>?>?>(null) }
     val month = rememberLoader { AssetApp.instance.api.history().rows }
     val year = if (wantYear) rememberLoader {
         val today = LocalDate.now(seoul)
@@ -356,8 +358,11 @@ private fun HistoryTab() {
         Spacer(Modifier.height(4.dp))
         val loader = if (filtering) year!! else month
         // The open transaction is looked up in the list as it loads, so the page shows what a save changed.
-        val open = openId?.let { id -> (loader.state as? Load.Ok)?.value?.firstOrNull { it.id == id } }
-        if (open != null) HistoryDetailDialog(open, onClose = { openId = null }, onChanged = { month.reload(); year?.reload() })
+        val rows = (loader.state as? Load.Ok)?.value
+        // After a time fix the page follows the new transaction; until the list reloads it keeps showing the old one.
+        val open = openId?.let { id -> rows?.firstOrNull { it.id == id } } ?: held?.takeIf { it.second === rows }?.first
+        if (open != null) HistoryDetailDialog(open, onClose = { openId = null; held = null }, onChanged = { month.reload(); year?.reload() },
+            onRetimed = { newId -> held = open to rows; openId = newId })
         when (val state = loader.state) {
             Load.Loading -> Loading()
             is Load.Failed -> ErrorBox(state.message, loader.reload)

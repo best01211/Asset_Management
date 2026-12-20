@@ -21,7 +21,7 @@ import com.assetmanagement.app.data.NotificationUpload
  * Every event id taken in is remembered in `handled`, because reconnecting reads the notifications still shown again
  * and one that was already sent must not go out a second time.
  */
-class EventQueue(context: Context) : SQLiteOpenHelper(context, "capture.db", null, 4) {
+class EventQueue(context: Context) : SQLiteOpenHelper(context, "capture.db", null, 5) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """create table events (
@@ -40,7 +40,8 @@ class EventQueue(context: Context) : SQLiteOpenHelper(context, "capture.db", nul
                 card_digits text,
                 direction text,
                 counterparty text,
-                account_id text
+                account_id text,
+                balance_minor integer
             )""",
         )
         createHandled(db)
@@ -60,6 +61,7 @@ class EventQueue(context: Context) : SQLiteOpenHelper(context, "capture.db", nul
             db.execSQL("alter table events add column account_id text")
         }
         if (oldVersion < 4) createHandled(db)
+        if (oldVersion < 5) db.execSQL("alter table events add column balance_minor integer")
     }
 
     private fun values(event: NotificationUpload) = ContentValues().apply {
@@ -71,6 +73,7 @@ class EventQueue(context: Context) : SQLiteOpenHelper(context, "capture.db", nul
         put("direction", event.movement?.direction)
         put("counterparty", event.movement?.counterparty)
         put("account_id", event.movement?.account_id)
+        put("balance_minor", event.movement?.balance_minor)
     }
 
     /** Queues an event to send now. Returns false when the same event was taken in before. */
@@ -143,6 +146,7 @@ class EventQueue(context: Context) : SQLiteOpenHelper(context, "capture.db", nul
         val merchant = s("merchant")
         val direction = s("direction")
         val amountIndex = c.getColumnIndexOrThrow("amount_minor")
+        val balanceIndex = c.getColumnIndexOrThrow("balance_minor")
         return NotificationUpload(
             device_event_id = s("device_event_id"),
             source_package = s("source_package"),
@@ -153,7 +157,10 @@ class EventQueue(context: Context) : SQLiteOpenHelper(context, "capture.db", nul
             } else null,
             failure = s("failure"),
             movement = if (direction != null && !c.isNull(amountIndex)) {
-                NotificationUpload.Movement(s("account_id"), direction, c.getLong(amountIndex), s("occurred_at"), s("counterparty"))
+                NotificationUpload.Movement(
+                    s("account_id"), direction, c.getLong(amountIndex), s("occurred_at"), s("counterparty"),
+                    if (c.isNull(balanceIndex)) null else c.getLong(balanceIndex),
+                )
             } else null,
         )
     }

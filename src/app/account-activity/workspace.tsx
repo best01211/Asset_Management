@@ -276,6 +276,23 @@ export default function AccountActivityWorkspace({ purchaseId }: { purchaseId: s
         </div>
       </div>}
       <p role="status" className="recovery-message">{adjustmentNotice}</p>
+      {activity && activity.bank_checks.length > 0 && <>
+        <h3>은행 알림 잔액</h3>
+        <p className="recovery-message">은행 앱 알림에 나온 마지막 잔액과 그때의 원장 잔액이에요.</p>
+        <div className="table-scroll"><table>
+          <thead><tr><th scope="col">계좌 · 시각</th><th scope="col" className="numeric">은행</th>
+            <th scope="col" className="numeric">원장</th><th scope="col" className="numeric">차이</th><th scope="col">상태</th></tr></thead>
+          <tbody>{activity.bank_checks.map((item) => <tr key={item.account_id}>
+            <th scope="row">{item.account_name}<br /><small>{formatSeoulTime(item.observed_at)}</small></th>
+            <td className="numeric">{formatWon(item.reported_minor)}</td>
+            <td className="numeric">{item.ledger_minor === null ? '-' : formatWon(item.ledger_minor)}</td>
+            <td className="numeric">{item.difference_minor === null ? '-' : formatWon(item.difference_minor)}</td>
+            <td>{item.ledger_minor === null ? '초기 잔액 필요'
+              : item.waiting_count > 0 ? '입출금 확인 ' + item.waiting_count + '건 대기'
+              : item.difference_minor === '0' ? '일치' : '차이 있음'}</td>
+          </tr>)}</tbody>
+        </table></div>
+      </>}
     </section>
   </div>
 }

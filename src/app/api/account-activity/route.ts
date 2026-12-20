@@ -24,16 +24,21 @@ export async function GET(request: NextRequest) {
   const { supabase, userId, response } = await authorize()
   if (!supabase) return response
 
-  const [accounts, checks, purchase, options] = await Promise.all([
+  const [accounts, checks, bankChecks, purchase, options] = await Promise.all([
     supabase.rpc('list_account_balances'),
     supabase.rpc('list_account_balance_checks', { p_limit: 30 }),
+    supabase.rpc('list_bank_balance_checks'),
     purchaseId === null ? { data: null, error: null }
       : supabase.rpc('get_purchase_refund_details', { p_transaction_id: purchaseId }),
     purchaseOptions(supabase, userId),
   ])
   if (accounts.error || checks.error || purchase.error || !options) return reply({ error: 'ACCOUNT_ACTIVITY_LIST_FAILED' }, 500)
   if (purchaseId !== null && !purchase.data) return reply({ error: 'ORIGINAL_PURCHASE_NOT_FOUND' }, 404)
-  return reply({ accounts: accounts.data, checks: checks.data, purchase: purchase.data, categories: options.categories })
+  // Bank-reported balances are extra: without them the page still works, so a failure there leaves the list empty.
+  return reply({
+    accounts: accounts.data, checks: checks.data, bank_checks: bankChecks.error ? [] : bankChecks.data ?? [],
+    purchase: purchase.data, categories: options.categories,
+  })
 }
 
 const errors: Record<string, number> = {
@@ -51,6 +56,7 @@ const errors: Record<string, number> = {
   TRANSFER_ALREADY_REVERSED: 409,
   TRANSFER_HAS_FEE: 409,
   TRANSFER_LINKED_TO_GOAL: 409,
+  CARD_PAYMENT_ON_STATEMENT: 409,
   MOVEMENT_ACCOUNT_MISMATCH: 422,
   FEE_CATEGORY_INVALID: 422,
   BALANCE_CHECK_NOT_FOUND: 404,

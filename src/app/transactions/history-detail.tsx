@@ -26,6 +26,7 @@ const transferErrors: Record<string, string> = {
   TRANSFER_HAS_FEE: '수수료가 붙은 이체는 여기서 정정할 수 없어요.',
   TRANSFER_LINKED_TO_GOAL: '목표 저축으로 옮긴 이체예요. 목표 저축 화면에서 정리해 주세요.',
   ORIGINAL_TRANSFER_NOT_FOUND: '정정할 이체를 찾지 못했어요.',
+  CARD_PAYMENT_ON_STATEMENT: '카드 명세서에 반영한 대금이에요. 카드 명세서 화면에서 먼저 빼 주세요.',
 }
 const displayDate = (date: string) => date.length === 10 ? date : formatSeoulTime(date)
 
@@ -159,6 +160,7 @@ export default function HistoryDetail({ row, annotation, annotations, revision, 
     if (saving || !text || text.length > 200) return
     setSaving(true)
     setMessage('')
+    const what = row.kind === 'card_payment' ? '카드 대금' : '이체'
     try {
       const response = await fetch('/api/account-activity', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -166,16 +168,16 @@ export default function HistoryDetail({ row, annotation, annotations, revision, 
       })
       const body = await response.json().catch(() => ({}))
       if (!response.ok) {
-        setMessage(transferErrors[body.error] ?? '이체를 정정하지 못했습니다.')
+        setMessage(transferErrors[body.error] ?? what + '를 정정하지 못했습니다.')
         return
       }
       setReversing(false)
       setMessage(body.attached_movements > 0
-        ? '이체를 정정했어요. 은행 알림은 이미 기록된 다른 이체에 연결했어요.'
-        : body.returned_movements > 0 ? '이체를 정정했어요. 은행 알림은 승인 대기의 입출금 확인으로 돌아갔어요.' : '이체를 정정했어요.')
+        ? what + '를 정정했어요. 은행 알림은 이미 기록된 다른 이체에 연결했어요.'
+        : body.returned_movements > 0 ? what + '를 정정했어요. 은행 알림은 승인 대기의 입출금 확인으로 돌아갔어요.' : what + '를 정정했어요.')
       onCategoryChange()
     } catch {
-      setMessage('이체를 정정하지 못했습니다.')
+      setMessage(what + '를 정정하지 못했습니다.')
     } finally { setSaving(false) }
   }
 
@@ -234,7 +236,7 @@ export default function HistoryDetail({ row, annotation, annotations, revision, 
       onClose={() => setMoving(false)} onSaved={() => {
         setMoving(false); setMessage('카테고리를 이동했습니다.'); onCategoryChange()
       }} /> : reversing ? <form className="transaction-annotation" onSubmit={(event) => void reverseTransfer(event)}>
-      <p>원래 이체는 그대로 남기고, 같은 날짜에 같은 금액을 되돌리는 정정 기록을 남겨요. 두 계좌의 잔액이 이 이체 전으로 돌아가요. 한 번만 할 수 있어요.</p>
+      <p>원래 {row.kind === 'card_payment' ? '카드 대금 납부' : '이체'}는 그대로 남기고, 같은 날짜에 같은 금액을 되돌리는 정정 기록을 남겨요. 두 계좌의 잔액이 이 기록 전으로 돌아가요. 한 번만 할 수 있어요.</p>
       <label>정정 사유<input value={reason} maxLength={200} required disabled={saving} onChange={(event) => setReason(event.target.value)} /></label>
       <div className="row-actions"><button type="submit" disabled={saving || !reason.trim()}>{saving ? '정정 중' : '정정하기'}</button>
         <button type="button" className="outline" disabled={saving} onClick={() => setReversing(false)}>취소</button></div>
@@ -271,7 +273,7 @@ export default function HistoryDetail({ row, annotation, annotations, revision, 
       }}>메모·태그 수정</button>}
       {!demo && isPurchase(row.kind) && row.currency === 'KRW' && !row.reversed &&
         <a className="button outline" href={'/account-activity?purchase_id=' + encodeURIComponent(row.id)}>환불·정정</a>}
-      {!demo && row.kind === 'own_transfer' && row.currency === 'KRW' && !row.reversed &&
+      {!demo && (row.kind === 'own_transfer' || row.kind === 'card_payment') && row.currency === 'KRW' && !row.reversed &&
         <button type="button" className="outline" onClick={() => { setMessage(''); setReversing(true) }}>정정</button>}
       {!demo && row.kind === 'purchase_credit' && row.currency === 'KRW' && !row.reversed &&
         <a className="button outline" href={'/card-installments?purchase_id=' + encodeURIComponent(row.id)}>할부 계획</a>}

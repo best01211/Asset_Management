@@ -98,14 +98,14 @@ class NotificationParserTest {
     @Test fun bankDepositNamesItsAccountEnding() {
         // 입출금 is the kind of notice; the title says which way the money went.
         assertEquals(
-            NotificationParser.Movement("in", 50000, "홍길동", "2026-12-08T09:30:00+09:00", "7298"),
+            NotificationParser.Movement("in", 50000, "홍길동", "2026-12-08T09:30:00+09:00", "7298", 110627),
             movement("입금", "50,000원 홍길동 입출금(7298) 12.08 09:30 잔액 110,627원"),
         )
     }
 
     @Test fun bankWithdrawalWithMaskedAccountNumber() {
         assertEquals(
-            NotificationParser.Movement("out", 50000, "토스 홍길동", "2026-12-08T09:30:00+09:00", "1002343325"),
+            NotificationParser.Movement("out", 50000, "토스 홍길동", "2026-12-08T09:30:00+09:00", "1002343325", 3000),
             movement("우리WON뱅킹 입출금알림", "[출금] 토스 홍길동 50,000원 1002-343-325***계좌 12/08 09:30:12 잔액 3,000원"),
         )
         // Cut short on the lock screen, it still has what is needed.
@@ -115,10 +115,25 @@ class NotificationParserTest {
     @Test fun bankWithdrawalToACardCompanyIsAMovement() {
         // The bank's own account tag shows it is an account notice, even when the other party's name has 카드 in it.
         assertEquals(
-            NotificationParser.Movement("out", 50000, "신한카드", "2026-12-08T09:30:00+09:00", "7298"),
+            NotificationParser.Movement("out", 50000, "신한카드", "2026-12-08T09:30:00+09:00", "7298", 110627),
             movement("출금", "50,000원 신한카드 입출금(7298) 12.08 09:30 잔액 110,627원"),
         )
         assertEquals(null, movement("출금", "50,000원 신한체크카드 입출금(7298) 12.08 09:30 잔액 110,627원"))
+    }
+
+    @Test fun shinhanCardBillAsTheSolAppShowsIt() {
+        // The 신한 SOL notice of a card bill paid on 2026-12-14, as the phone showed it: title 출금, two lines, two spaces.
+        val shown = LocalDateTime.of(2026, 12, 14, 18, 3, 20).atZone(ZoneId.of("Asia/Seoul")).toInstant().toEpochMilli()
+        assertEquals(
+            NotificationParser.Movement("out", 69000, "신한카드", "2026-12-14T18:03:00+09:00", "7298", 66920),
+            NotificationParser.movement("출금", "69,000원 신한카드 입출금(7298)\n12.14 18:03 잔액  66,920원", shown),
+        )
+    }
+
+    @Test fun balanceIsReadWhenShownAndOnlyThen() {
+        assertEquals(null, movement("우리WON뱅킹 입출금알림", "[출금] 토스 홍길동 50,000원 1002-343-325***계좌 12/08 09:30:…")?.balance)
+        assertEquals(-12000L, movement("출금", "5,000원 홍길동 입출금(7298) 12.08 09:30 잔액 -12,000원")?.balance)
+        assertEquals(0L, movement("출금", "5,000원 홍길동 입출금(7298) 12.08 09:30 잔액: 0원")?.balance)
     }
 
     @Test fun plainBankWithdrawalHasNoMerchantButIsAMovement() {

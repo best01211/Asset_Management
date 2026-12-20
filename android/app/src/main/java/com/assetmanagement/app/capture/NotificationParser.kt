@@ -53,6 +53,8 @@ object NotificationParser {
         val occurredAt: String,
         /** Digits of the account number the notification shows, to tell one app's accounts apart. */
         val accountDigits: String?,
+        /** The account balance after this movement, "잔액 66,920원", when the notification shows it. */
+        val balance: Long? = null,
     )
 
     // A bank notice names the account: its balance, the word 입출금 or 계좌, or a [입금]/[출금] tag.
@@ -63,6 +65,7 @@ object NotificationParser {
     private val accountTag = Regex("""입출금\s*\(\s*\d{3,4}\s*\)""")
     private val accountNumber = Regex("""\d{2,6}(?:-[\d*]{2,8}){1,4}\**""")
     private val accountEnding = Regex("""\(\s*(\d{3,4})\s*\)""")
+    private val balancePattern = Regex("""잔액\s*[::]?\s*(-?)\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\s*원""")
     private val movementNoise = Regex(
         """(\[[^]]*]|입출금|입금|출금|알림|계좌|님|\d{1,2}[/.-]\d{1,2}|\d{1,2}:\d{2}(?::\d{2})?|[:·|…])""",
     )
@@ -87,6 +90,9 @@ object NotificationParser {
             occurredAt = occurredAt(full, postedAt),
             accountDigits = accountEnding.find(full)?.groupValues?.get(1)
                 ?: accountNumber.find(full)?.value?.filter(Char::isDigit)?.takeIf { it.length >= 3 },
+            balance = balancePattern.find(full)?.let { match ->
+                match.groupValues[2].replace(",", "").toLongOrNull()?.let { if (match.groupValues[1] == "-") -it else it }
+            },
         )
     }
 

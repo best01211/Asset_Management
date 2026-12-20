@@ -68,7 +68,7 @@ class PaymentNotificationService : NotificationListenerService() {
         NotificationParser.movement(title, text, sbn.postTime)?.let { m ->
             val event = NotificationUpload(
                 device_event_id = eventId(sbn), source_package = sbn.packageName, received_at = receivedAt,
-                movement = NotificationUpload.Movement(null, m.direction, m.amount, m.occurredAt, m.counterparty),
+                movement = NotificationUpload.Movement(null, m.direction, m.amount, m.occurredAt, m.counterparty, m.balance),
             )
             val accounts = app.settings.accountLinks[sbn.packageName].orEmpty()
             if (accounts.isEmpty()) { hold(event, m.accountDigits); return false }

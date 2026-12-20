@@ -179,6 +179,8 @@ data class NotificationUpload(
         val amount_minor: Long,
         val occurred_at: String,
         val counterparty: String? = null,
+        /** The account balance the bank reported after this movement, to compare with the ledger. */
+        val balance_minor: Long? = null,
     )
 }
 

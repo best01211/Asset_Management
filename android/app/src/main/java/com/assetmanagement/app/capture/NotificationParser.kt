@@ -29,9 +29,12 @@ object NotificationParser {
     private val paymentWords = listOf("승인", "결제", "사용", "출금", "이용")
     private val skipWords = listOf("취소", "거절", "입금", "환불", "충전")
     private val notAmountBefore = listOf("누적", "잔액", "한도", "잔여", "포인트", "적립")
+    // A masked account or card number (942002-**-***045, 9420**045) and an amount without 원 (15,000), as the
+    // KB스타뱅킹 app writes them on the merchant's line, are not part of the name either.
     private val noise = Regex(
-        """(\[[^]]*]|\([^)]*\)|승인|일시불|할부|\d+개월|체크카드|신용카드|체크|신용|카드|결제|사용|이용|출금|님|""" +
-            """[가-힣]\*[가-힣*]*|\d{1,2}[/.-]\d{1,2}|\d{1,2}:\d{2}|[0-9,]+\s*원|\d{3,})""",
+        """(\d{2,6}(?:-[\d*]{2,8}){1,4}\**|\d*\*+\d+|\d+\*+|""" +
+            """\[[^]]*]|\([^)]*\)|승인|일시불|할부|\d+개월|체크카드|신용카드|체크|신용|카드|결제|사용|이용|출금|님|""" +
+            """[가-힣]\*[가-힣*]*|\d{1,2}[/.-]\d{1,2}|\d{1,2}:\d{2}|[0-9,]+\s*원|\d{1,3}(?:,\d{3})+|\d{3,})""",
     )
 
     fun parse(title: String?, text: String?, postedAt: Long): Result {

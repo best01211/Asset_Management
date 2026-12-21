@@ -17,7 +17,7 @@ begin
 
  begin perform public.dismiss_pending_transaction(a,9); raise exception 'stale version accepted';
  exception when raise_exception then if sqlerrm<>'STALE_OR_NOT_REVIEWABLE' then raise; end if; end;
- begin perform public.dismiss_pending_transaction(b,2); raise exception 'duplicate_suspected accepted';
+ begin perform public.dismiss_pending_transaction(b,1); raise exception 'duplicate_suspected accepted';
  exception when raise_exception then if sqlerrm<>'STALE_OR_NOT_REVIEWABLE' then raise; end if; end;
  begin perform public.dismiss_pending_transaction(null,1); raise exception 'null accepted';
  exception when invalid_parameter_value then null; end;
@@ -26,7 +26,7 @@ begin
  if r<>'{"status":"dismissed","version":2}'::jsonb then raise exception 'dismiss result %',r; end if;
  if (select status from public.pending_transactions where id=a)<>'dismissed' then raise exception 'not dismissed'; end if;
  if not exists (select 1 from public.pending_transactions where id=b and status='pending_review'
-  and duplicate_of_pending_id is null and version=3) then raise exception 'duplicate not released'; end if;
+  and duplicate_of_pending_id is null and version=2) then raise exception 'duplicate not released'; end if;
  if exists (select 1 from public.transactions) then raise exception 'ledger posted'; end if;
  begin perform public.approve_pending_expense(a,2,gen_random_uuid()); raise exception 'dismissed approved';
  exception when raise_exception then if sqlerrm='dismissed approved' then raise; end if; end;
@@ -44,7 +44,7 @@ begin
  perform set_config('request.jwt.claim.sub','52525252-0000-4000-8000-000000000002',true);
  begin perform public.dismiss_notification_event(ev); raise exception 'other user event accepted';
  exception when no_data_found then null; end;
- begin perform public.dismiss_pending_transaction(b,3); raise exception 'other user payment accepted';
+ begin perform public.dismiss_pending_transaction(b,2); raise exception 'other user payment accepted';
  exception when no_data_found then null; end;
  perform set_config('request.jwt.claim.sub','52525252-0000-4000-8000-000000000001',true);
 

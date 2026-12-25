@@ -3,6 +3,8 @@ package com.assetmanagement.app.data
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.OffsetDateTime
+import java.time.YearMonth
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
@@ -35,6 +37,24 @@ fun retimeProblem(current: OffsetDateTime, date: LocalDate, time: LocalTime, now
 /** "12월 14일 18:03", with the year when it is not [thisYear]. */
 fun retimeLabel(time: OffsetDateTime, thisYear: Int): String =
     (if (time.year != thisYear) "${time.year}년 " else "") + "${time.monthValue}월 ${time.dayOfMonth}일 " + "%02d:%02d".format(time.hour, time.minute)
+
+/** The Seoul month a time falls in. */
+fun seoulMonth(iso: String): YearMonth = YearMonth.from(OffsetDateTime.parse(iso).atZoneSameInstant(ZoneId.of("Asia/Seoul")))
+
+/** The first and last day of [month], as the history API takes them. */
+fun monthRange(month: YearMonth): Pair<String, String> = month.atDay(1).toString() to month.atEndOfMonth().toString()
+
+/**
+ * What the list says after a transaction moved to [at], when that is outside [shown], the month the list shows:
+ * the new time and that it left the list. Null when the move stays in [shown].
+ */
+fun movedNotice(what: String, at: String, shown: YearMonth): String? {
+    val month = seoulMonth(at)
+    if (month == shown) return null
+    val time = OffsetDateTime.parse(at).atZoneSameInstant(ZoneId.of("Asia/Seoul")).toOffsetDateTime()
+    val name = (if (month.year != shown.year) "${month.year}년 " else "") + "${month.monthValue}월"
+    return "$what 시각을 ${retimeLabel(time, shown.year)}(으)로 고쳤어요. $name 거래라 이번 달 목록에서 빠졌어요."
+}
 
 /** A sentence for a refusal of the move; other errors read as everywhere else in the app. */
 fun retimeErrorText(error: Throwable): String = when ((error as? ApiException)?.code) {

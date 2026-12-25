@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -28,9 +29,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,7 +45,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,13 +54,16 @@ import com.assetmanagement.app.AssetApp
 import com.assetmanagement.app.data.ApiException
 import com.assetmanagement.app.data.ApprovalItem
 import com.assetmanagement.app.data.BankMovements
-import com.assetmanagement.app.data.movementUnits
 import com.assetmanagement.app.data.HistoryRow
 import com.assetmanagement.app.data.PendingItem
-import com.assetmanagement.app.data.errorText
 import com.assetmanagement.app.data.categoryTags
+import com.assetmanagement.app.data.errorText
 import com.assetmanagement.app.data.matchesCategory
 import com.assetmanagement.app.data.matchesSearch
+import com.assetmanagement.app.data.monthRange
+import com.assetmanagement.app.data.movedNotice
+import com.assetmanagement.app.data.movementUnits
+import com.assetmanagement.app.data.seoulMonth
 import com.assetmanagement.app.ui.AppCard
 import com.assetmanagement.app.ui.Chip
 import com.assetmanagement.app.ui.ErrorBox
@@ -78,6 +81,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.time.YearMonth
 import java.time.ZoneId
 import java.util.UUID
 
@@ -329,6 +333,12 @@ private fun HistoryTab() {
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     // The transaction whose time was just fixed, and the list it was in, while the list reloads with its replacement.
     var held by remember { mutableStateOf<Pair<HistoryRow, List<HistoryRow>?>?>(null) }
+    // A transaction whose time moved out of this month: the notice, and its month once the owner asks to see it.
+    var moved by remember { mutableStateOf<MovedOut?>(null) }
+    var viewingMoved by remember { mutableStateOf(false) }
+    val movedMonth = moved?.takeIf { viewingMoved }?.let { m ->
+        rememberLoader(m.id) { monthRange(m.month).let { (from, to) -> AssetApp.instance.api.history(from, to).rows } }
+    }
     val month = rememberLoader { AssetApp.instance.api.history().rows }
     val year = if (wantYear) rememberLoader {
         val today = LocalDate.now(seoul)
@@ -360,9 +370,28 @@ private fun HistoryTab() {
         // The open transaction is looked up in the list as it loads, so the page shows what a save changed.
         val rows = (loader.state as? Load.Ok)?.value
         // After a time fix the page follows the new transaction; until the list reloads it keeps showing the old one.
-        val open = openId?.let { id -> rows?.firstOrNull { it.id == id } } ?: held?.takeIf { it.second === rows }?.first
-        if (open != null) HistoryDetailDialog(open, onClose = { openId = null; held = null }, onChanged = { month.reload(); year?.reload() },
-            onRetimed = { newId -> held = open to rows; openId = newId })
+        val movedRows = (movedMonth?.state as? Load.Ok)?.value
+        val open = openId?.let { id -> rows?.firstOrNull { it.id == id } ?: movedRows?.firstOrNull { it.id == id } }
+            ?: held?.takeIf { it.second === rows }?.first
+        if (open != null) HistoryDetailDialog(open, onClose = { openId = null; held = null },
+            onChanged = { month.reload(); year?.reload(); movedMonth?.reload() },
+            onRetimed = { newId, at, what ->
+                // This month's list cannot show a transaction moved to another month, so the page closes and the list says
+                // where it went. A move within the month, or while searching 12 months, keeps the page on the new one.
+                val notice = if (filtering) null else movedNotice(what, at, YearMonth.now(seoul))
+                if (notice == null) { held = open to rows; openId = newId }
+                else { openId = null; held = null; viewingMoved = false; moved = MovedOut(newId, seoulMonth(at), notice) }
+            })
+        moved?.takeIf { !filtering }?.let { m ->
+            MovedNotice(m.text, loading = viewingMoved && movedMonth?.state is Load.Loading,
+                error = when (val state = movedMonth?.state) {
+                    is Load.Failed -> state.message
+                    is Load.Ok -> if (state.value.none { it.id == m.id }) "옮긴 거래를 찾지 못했어요." else null
+                    else -> null
+                },
+                onOpen = { if (viewingMoved) movedMonth?.reload(); viewingMoved = true; openId = m.id },
+                onDismiss = { moved = null; viewingMoved = false })
+        }
         when (val state = loader.state) {
             Load.Loading -> Loading()
             is Load.Failed -> ErrorBox(state.message, loader.reload)
@@ -381,6 +410,24 @@ private fun HistoryTab() {
                     }
                 } else HistoryList(found, header = listOfNotNull("최근 12개월", category, "${found.size}건").joinToString(" · ")) { openId = it.id }
             }
+        }
+    }
+}
+
+/** A fixed transaction now in [month], outside the month the list shows. */
+private data class MovedOut(val id: String, val month: YearMonth, val text: String)
+
+/** Says a fixed transaction left this month's list, with a button that opens it from its own month. */
+@Composable
+private fun MovedNotice(text: String, loading: Boolean, error: String?, onOpen: () -> Unit, onDismiss: () -> Unit) {
+    AppCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), padding = PaddingValues(start = 14.dp, top = 10.dp, end = 4.dp, bottom = 4.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            Text(text, color = Palette.Positive, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(top = 4.dp))
+            IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) { Icon(Icons.Outlined.Close, "안내 닫기", tint = Palette.Text3, modifier = Modifier.size(18.dp)) }
+        }
+        error?.let { Text(it, color = Palette.Negative, fontSize = 12.5.sp, modifier = Modifier.padding(top = 4.dp)) }
+        TextButton(onClick = onOpen, enabled = !loading, modifier = Modifier.align(Alignment.End)) {
+            Text(if (loading) "불러오는 중" else "옮긴 거래 보기 ›", color = Palette.Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
         }
     }
 }

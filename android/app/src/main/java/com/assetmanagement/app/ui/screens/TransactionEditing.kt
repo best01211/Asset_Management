@@ -119,7 +119,7 @@ private class HalfCorrected(val reason: Throwable) : Exception(reason)
  * by a correction that reverses it and the right expense entered again; the category and memo change in place.
  */
 @Composable
-fun HistoryDetailDialog(row: HistoryRow, onClose: () -> Unit, onChanged: () -> Unit, onRetimed: (String) -> Unit = {}) {
+fun HistoryDetailDialog(row: HistoryRow, onClose: () -> Unit, onChanged: () -> Unit, onRetimed: (newId: String, at: String, what: String) -> Unit = { _, _, _ -> }) {
     var mode by remember { mutableStateOf("detail") }
     var message by remember { mutableStateOf<String?>(null) }
     when (mode) {
@@ -156,7 +156,7 @@ fun HistoryDetailDialog(row: HistoryRow, onClose: () -> Unit, onChanged: () -> U
         }
         "retime" -> EditPage("시각 고치기", onClose = { mode = "detail" }) {
             // The detail page then shows the new transaction once the list has it.
-            RetimeForm(row) { newId, text -> message = text; mode = "detail"; onRetimed(newId); onChanged() }
+            RetimeForm(row) { newId, at, text -> message = text; mode = "detail"; onRetimed(newId, at, kindNames[row.kind] ?: "거래"); onChanged() }
         }
         else -> EditPage("거래 상세", onClose) {
             Detail(row, message, onCorrect = { message = null; mode = "correct" }, onMemo = { message = null; mode = "memo" },
@@ -373,7 +373,7 @@ private fun AnnotationForm(row: HistoryRow, onSaved: (String) -> Unit) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RetimeForm(row: HistoryRow, onDone: (String, String) -> Unit) {
+private fun RetimeForm(row: HistoryRow, onDone: (newId: String, at: String, message: String) -> Unit) {
     val current = remember(row.id) { seoulTime(row.date) }
     var date by remember { mutableStateOf(current.toLocalDate()) }
     var time by remember { mutableStateOf(current.toLocalTime().withSecond(0).withNano(0)) }
@@ -453,7 +453,7 @@ private fun RetimeForm(row: HistoryRow, onDone: (String, String) -> Unit) {
                         val result = AssetApp.instance.api.retime(row.id, at, text, id)
                         val newId = (result["transaction_id"] as? JsonPrimitive)?.content ?: row.id
                         confirming = false
-                        onDone(newId, "$what 시각을 ${retimeLabel(next, thisYear)}(으)로 고쳤어요.")
+                        onDone(newId, at, "$what 시각을 ${retimeLabel(next, thisYear)}(으)로 고쳤어요.")
                     } catch (e: Exception) {
                         if (e is kotlinx.coroutines.CancellationException) throw e
                         error = retimeErrorText(e); confirming = false

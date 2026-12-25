@@ -93,6 +93,26 @@ class NotificationParserTest {
         assertEquals(Result.Ignore, NotificationParser.parse("", solPay.replace("체크승인]", "체크승인취소]"), solPayPosted))
     }
 
+    // The KB스타뱅킹 app's check card payment, rebuilt from what versions before this read from it on 2026-12-20
+    // ("**-*** 모두의주차장 15,") and the app's receipt of that payment (모두의주차장(구), 15,000원, 20:21).
+    // Its text is written like a bank message: a masked account number and an amount without 원 after the merchant.
+    private val kbPosted = LocalDateTime.of(2026, 12, 20, 20, 21, 39).atZone(ZoneId.of("Asia/Seoul")).toInstant().toEpochMilli()
+    private val kbText = "노*우님 12/20 20:21 942002-**-***045 모두의주차장(구) 체크카드출금 15,000 잔액 123,456"
+
+    @Test fun kbStarBankingCheckCardPayment() {
+        assertEquals(Result.Parsed("모두의주차장", 15000, "2026-12-20T20:21:00+09:00"),
+            NotificationParser.parse("출금 15,000원", kbText, kbPosted))
+        assertEquals(null, NotificationParser.movement("출금 15,000원", kbText, kbPosted))
+        // The app cuts long merchant names short, as it did with 카카오MY구 for 카카오MY구독.
+        assertEquals(Result.Parsed("카카오MY구", 4900, "2026-12-14T09:21:00+09:00"),
+            NotificationParser.parse("출금 4,900원", "노*우님 12/14 09:21 942002-**-***045 카카오MY구 체크카드출금 4,900 잔액 98,765", kbPosted))
+    }
+
+    @Test fun maskedAccountWithoutDashesIsNotPartOfTheName() {
+        assertEquals(Result.Parsed("KB 오픈뱅킹", 29000, "2026-12-18T15:50:00+09:00"),
+            NotificationParser.parse("출금 29,000원", "노*우님 12/18 15:50 9420**045 KB 오픈뱅킹 체크카드출금 29,000 잔액 1,000", kbPosted))
+    }
+
     private fun movement(title: String?, text: String?) = NotificationParser.movement(title, text, posted)
 
     @Test fun bankDepositNamesItsAccountEnding() {

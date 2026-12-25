@@ -15,11 +15,17 @@ export function errorDigest(error: unknown) {
   return typeof error === 'object' && error !== null && 'digest' in error ? String(error.digest) : undefined
 }
 
+/** A page animation the browser dropped because the next one started, as when moving between screens quickly.
+ * React still reports it, but the new screen is shown as usual. Other aborts, such as a stopped request, are kept. */
+export function isSkippedTransition(error: unknown) {
+  return error instanceof Error && error.name === 'AbortError' && /transition/i.test(error.message)
+}
+
 let sent = 0
 
 /** Sends a browser error to the server log. At most 5 per page load, so a loop cannot flood the log. */
 export function reportClientError(source: string, error: unknown) {
-  if (typeof window === 'undefined' || sent >= 5) return
+  if (typeof window === 'undefined' || sent >= 5 || isSkippedTransition(error)) return
   sent += 1
   const report: ErrorReport = {
     source, message: errorMessage(error).slice(0, 500), digest: errorDigest(error), path: pathOnly(window.location.pathname),

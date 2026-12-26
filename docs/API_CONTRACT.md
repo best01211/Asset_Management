@@ -59,6 +59,7 @@
 - 앱의 거래 고치기는 웹과 같은 규칙과 API를 쓴다. 승인 대기 거래는 `PATCH /api/pending-transactions/{pendingId}`로 금액·가게·날짜·결제 수단·카테고리를 바로 고친다. 확정 거래는 금액·가게·날짜를 바꿀 수 없어서, 앱이 `POST /api/account-activity`(`kind: "purchase_reversal"`, 정해진 사유 `앱에서 금액·가게·날짜 고침`)로 정정한 뒤 같은 `request_id`의 `POST /api/mobile/quick-entry`로 고친 거래를 새로 만든다. 새 거래 저장이 실패하면 다시 저장할 때 정정은 같은 사유라 재생되고 새 거래만 다시 시도한다. 카테고리는 `PATCH /api/transactions/{id}/category`, 메모·태그는 `PATCH /api/transactions/{id}`로 바꾼다.
 - `GET /api/mobile/recommend?category_id=&amount=`: 웹 카드 혜택 추천과 같은 계산(`recommend`)으로 보유 카드별 예상 혜택을 혜택 큰 순서로 반환한다. `categories`는 지난 지출이 많은 순서다. 원장에는 아무것도 쓰지 않는다.
 - `POST /api/mobile/notifications`: 앱이 알림에서 읽은 값을 보낸다. 본문은 `device_event_id`, `source_package`, `received_at`, `card_id`(사용자가 그 앱에 연결한 카드. 한 앱에 카드가 여러 장이면 앱이 알림의 카드 끝 4자리로 고르고, 고르지 못하면 `card_id` 없이 `failure: 'ambiguous_payment'`로 보내 웹 복구 목록에서 카드를 고르게 한다. 카드를 연결하기 전에 온 결제 알림은 폰에 30일 보관했다가 연결하면 보낸다), `parsed`(`merchant`, `amount_minor`, `occurred_at`) 또는 `failure`(`unrecognized_format`·`missing_fields`·`ambiguous_payment`). 서버가 카드에서 결제 계좌·결제 방식(신용카드 → `credit_card`, 체크카드 → `debit_card`)을 정하고, 가게 이름 분류 규칙(`match_merchant_category`), 없으면 `미분류`·`기타`·`기타 지출` 카테고리를 쓴다. 카드나 카테고리를 정하지 못하면 실패 이벤트로 저장해 웹 복구 목록에 보인다. 저장은 `POST /api/notification-events`와 같은 `ingest_notification_event`라 재전송·충돌 규칙이 같다. 알림 원문은 보내지 않는다.
+- 체크카드 출금 묶기: 카드 앱의 신용카드 대기 거래와 은행 앱의 출금이 같은 금액이고 1분 안이며, 그 계좌의 하나뿐인 체크카드가 신용카드와 같은 카드사(카드 이름의 괄호 속 이름)이면, 어느 알림이 먼저 와도 거래를 그 체크카드와 계좌로 바꾸고 출금을 묶는다. 후보가 둘 이상이거나 사용자가 카드를 직접 고친 거래는 바꾸지 않는다. 확정된 신용카드 거래도 바꾸지 않고, `GET /api/bank-movements`의 `credit_purchase_id`, `credit_purchase_status`, `credit_purchase_transaction_id`로 알려만 준다. 묶인 거래를 제외하거나 금액·계좌를 고치거나 확정 뒤 정정하면 출금은 확인 목록으로 돌아간다.
 
 `전체` 메뉴 앱 화면은 아래 읽기 API를 쓴다. 모두 웹 화면과 같은 RPC와 `src/lib` 계산을 서버에서 돌려 화면에 바로 쓸 값을 돌려준다. 금액은 원 단위 정수 문자열이고, 알 수 없는 값은 null이다.
 
@@ -103,7 +104,7 @@
 
 `GET /api/pending-transactions`는 인증된 웹 세션에 속한 거래를 반환한다. `status`는 `pending_review`(기본), `duplicate_suspected`, `confirmed`, `dismissed` 중 하나다. 거래 시각과 ID의 내림차순이며 `limit` 기본값은 25, 범위는 1~100이다. 다음 페이지가 있으면 반환된 `next_cursor.before_occurred_at`과 `next_cursor.before_id`를 함께 보낸다.
 
-`transactions`의 각 항목에는 가맹점, 결제 수단, 거래 시각과 통화, 계좌·카테고리 ID 및 이름, 상태와 버전이 포함된다. `amount_minor`는 큰 정수의 정확도를 유지하기 위해 문자열로 반환한다. 세션이 없으면 `401 UNAUTHORIZED`, 목록 조회에 실패하면 `500 TRANSACTION_LIST_FAILED`를 반환한다.
+`transactions`의 각 항목에는 가맹점, 결제 수단, 거래 시각과 통화, 계좌·카테고리 ID 및 이름, 상태와 버전이 포함된다. `bank_withdrawal`은 은행 앱이 알린 출금이 이 거래에 묶여 있으면 `true`이며, 그 출금은 거래와 함께 확정된다. `amount_minor`는 큰 정수의 정확도를 유지하기 위해 문자열로 반환한다. 세션이 없으면 `401 UNAUTHORIZED`, 목록 조회에 실패하면 `500 TRANSACTION_LIST_FAILED`를 반환한다.
 
 ## 미승인 거래 수정 API
 

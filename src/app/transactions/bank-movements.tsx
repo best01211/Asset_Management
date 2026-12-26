@@ -7,6 +7,8 @@ import type { CategoryOption } from '@/lib/category-catalog'
 type Movement = {
   id: string; account_id: string; account_name: string; direction: 'in' | 'out'; amount_minor: number | string
   occurred_at: string; counterparty: string | null; pair_id: string | null; version: number; card_purchase_id: string | null
+  /** A purchase on a credit card of the same issuer that this withdrawal probably paid: its status, and its transaction once confirmed. */
+  credit_purchase_status?: 'pending_review' | 'confirmed' | null; credit_purchase_transaction_id?: string | null
 }
 type Data = { movements: Movement[]; accounts: { id: string; name: string }[]; expense_categories: CategoryOption[]; income_categories: CategoryOption[] }
 /** A paired withdrawal and deposit are one row and one transfer; any other movement is a row on its own. */
@@ -99,6 +101,7 @@ export default function BankMovements() {
         const key = main.id
         const paired = !!(u.out && u.in)
         const overlap = !paired && u.out?.card_purchase_id
+        const onCredit = !paired && !overlap ? u.out?.credit_purchase_status : null
         const isOpen = open === key
         const others = data.accounts.filter((a) => a.id !== main.account_id)
         return <li key={key} data-open={isOpen || undefined} ref={isOpen ? (el) => { el?.scrollIntoView({ block: 'nearest' }) } : undefined}>
@@ -106,13 +109,18 @@ export default function BankMovements() {
             <span className="bm-when">{when(main.occurred_at)}</span>
             <span className="bm-what">
               <b>{paired ? `${u.out!.account_name} → ${u.in!.account_name}` : main.account_name}</b>
-              <small>{paired ? '내 계좌 이체' : main.direction === 'out' ? '출금' : '입금'}{main.counterparty && ' · ' + main.counterparty}</small>
+              <small>{paired ? '내 계좌 이체' : main.direction === 'out' ? '출금' : '입금'}{main.counterparty && ' · ' + main.counterparty}
+                {onCredit === 'confirmed' && <em>신용카드로 확정한 결제와 같은 출금 같아요. 정정하고 체크카드로 다시 넣으면 묶입니다.</em>}
+                {onCredit === 'pending_review' && <em>승인 대기 중인 신용카드 결제와 같은 출금 같아요. 체크카드로 수정해 승인하면 묶입니다.</em>}
+              </small>
               {overlap && <em>체크카드 결제로 이미 들어온 출금 같아요</em>}
             </span>
             <strong className="bm-amount" data-dir={paired ? 'transfer' : main.direction}>{main.direction === 'out' && !paired ? '−' : ''}{won(main.amount_minor)}</strong>
             <span className="bm-actions">
               {paired && <button type="button" disabled={saving} onClick={() => run('이체로 기록했습니다.', () => decide(main, 'transfer'))}>이체로 기록</button>}
               {overlap && <button type="button" disabled={saving} onClick={() => run('겹친 출금을 뺐습니다.', () => decide(main, 'dismiss'))}>겹친 출금 빼기</button>}
+              {onCredit === 'confirmed' && u.out?.credit_purchase_transaction_id && <a className="button"
+                href={'/account-activity?purchase_id=' + encodeURIComponent(u.out.credit_purchase_transaction_id)}>거래 정정</a>}
               <button type="button" className="outline" aria-expanded={isOpen} disabled={saving} onClick={() => toggle(key)}>{paired || overlap ? '다른 방법' : '정하기'}</button>
             </span>
           </div>

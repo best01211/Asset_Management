@@ -60,8 +60,13 @@ export async function GET(request: NextRequest) {
   if (error || !data) return NextResponse.json({ error: 'TRANSACTION_LIST_FAILED' }, { status: 500, headers })
 
   const last = data.length > limit ? data[limit - 1] : null
+  const page = data.slice(0, limit)
+  // Only a label on the row, so the list still loads when this cannot be read.
+  const joined = page.length ? await supabase.from('bank_movements').select('purchase_pending_id').eq('user_id', user.id)
+    .in('purchase_pending_id', page.map((row) => row.id)).returns<{ purchase_pending_id: string }[]>() : null
+  const withdrawals = new Set(joined?.data?.map((row) => row.purchase_pending_id))
   return NextResponse.json({
-    transactions: data.slice(0, limit),
+    transactions: page.map((row) => ({ ...row, bank_withdrawal: withdrawals.has(row.id) })),
     next_cursor: last ? { before_occurred_at: last.occurred_at, before_id: last.id } : null,
   }, { headers })
 }

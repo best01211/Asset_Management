@@ -346,7 +346,7 @@ export default function AccountActivityWorkspace({ purchaseId }: { purchaseId: s
             <td className="numeric">{item.ledger_minor === null ? '-' : formatWon(item.ledger_minor)}</td>
             <td className="numeric">{item.difference_minor === null ? '-' : formatWon(item.difference_minor)}</td>
             <td>{item.ledger_minor === null ? '초기 잔액 필요'
-              : item.waiting_count > 0 ? <a href="/transactions?tab=review">입출금 확인 {item.waiting_count}건 대기</a>
+              : item.waiting_count > 0 ? <a href="/transactions?tab=review">거래 검토 {item.waiting_count}건 대기</a>
               : item.difference_minor === '0' ? '일치' : <div className="reconcile-actions">
                 <button type="button" disabled={saving} onClick={() => { setBankNotice(''); setBankAdjustment(null); setMissing(item) }}>빠진 거래 추가</button>
                 <button type="button" className="outline" disabled={saving}

@@ -25,6 +25,8 @@ export type ReviewTransaction = {
   allocations?: { category_id: string }[]
   /** Who the payment is for; empty means the default target. */
   target?: { target_id: string } | null
+  /** The withdrawal a bank app reported for this payment is joined to it, and is confirmed with it. */
+  bank_withdrawal?: boolean
 }
 
 export type ReviewCursor = { before_occurred_at: string; before_id: string }

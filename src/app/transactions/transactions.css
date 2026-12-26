@@ -171,7 +171,9 @@
 .bm-amount { font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bm-amount[data-dir="in"] { color: var(--brand-primary); }
 .bm-actions { display: flex; gap: 6px; }
-.bm-actions button { padding: 6px 12px; font-size: 13px; white-space: nowrap; }
+.bm-actions button, .bm-actions .button { padding: 6px 12px; font-size: 13px; white-space: nowrap; }
+.bm-what small em { margin-left: 8px; }
+.review-joined { margin-left: 6px; color: var(--text-secondary); font-size: 12px; white-space: nowrap; }
 .bm-form { padding: 2px 0 12px 106px; }
 .bm-form fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; }
 .bm-choice { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }

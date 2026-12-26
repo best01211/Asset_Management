@@ -365,7 +365,8 @@ export default function ReviewWorkspace({ initialId, openOnly = false, startNew 
                   <th scope="row">{row.merchant}</th>
                   <td>{formatSeoulTime(row.occurred_at)}</td>
                   <td>{row.card?.name ?? row.account?.name ?? '계좌'} · {row.allocations?.length
-                    ? '분할 ' + row.allocations.length + '개' : row.category?.name ?? '미분류'}</td>
+                    ? '분할 ' + row.allocations.length + '개' : row.category?.name ?? '미분류'}
+                    {row.bank_withdrawal && <small className="review-joined">은행 출금과 묶음</small>}</td>
                   <td className="numeric">{formatAmount(row)}</td>
                   {canReview && <td><button type="button" className="outline"
                     aria-label={row.merchant + ' 검토'} disabled={busy || loading}
@@ -416,6 +417,7 @@ export default function ReviewWorkspace({ initialId, openOnly = false, startNew 
               <dt>결제 수단</dt><dd>{paymentLabels[selected.payment_method]}</dd>
               {selected.card && <><dt>카드</dt><dd>{selected.card.name}</dd></>}
               <dt>계좌</dt><dd>{selected.account?.name ?? '계좌'}</dd>
+              {selected.bank_withdrawal && <><dt>은행 출금</dt><dd>묶음 · 이 거래와 함께 확정됩니다</dd></>}
               <dt>카테고리</dt><dd>{selected.allocations?.length
                 ? '분할 ' + selected.allocations.length + '개' : selected.category?.name ?? '미분류'}</dd>
             </dl>

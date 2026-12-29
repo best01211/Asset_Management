@@ -1,6 +1,7 @@
 package com.assetmanagement.app.data
 
 import com.assetmanagement.app.BuildConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -106,7 +107,16 @@ class Api(private val auth: AuthStore) {
     suspend inline fun <reified B, reified T> post(path: String, body: B): T =
         json.decodeFromString(call("POST", path, json.encodeToString(body)))
 
-    suspend fun home(): Home = get("/api/mobile/home")
+    /** The home summary with this month's budget figures, including unpaid recurring payments when the budget loads. */
+    suspend fun home(): Home {
+        val home: Home = get("/api/mobile/home")
+        val budget = try { budget(home.month) } catch (error: CancellationException) { throw error } catch (_: Exception) { null }
+        return home.copy(
+            spent_minor = budget?.spent_minor ?: home.spent_minor,
+            budget_minor = budget?.total_minor ?: home.budget_minor,
+            scheduled_minor = budget?.scheduled_minor,
+        )
+    }
     suspend fun pending(status: String): List<PendingItem> =
         get<PendingPage>("/api/pending-transactions", mapOf("status" to status, "limit" to "100")).transactions
     suspend fun approve(items: List<ApprovalItem>): ApprovalResults = post("/api/pending-transactions/batch-approve", ApprovalRequest(items))

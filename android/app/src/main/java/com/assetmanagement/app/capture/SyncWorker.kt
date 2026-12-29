@@ -26,8 +26,11 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 queue.remove(item.event.device_event_id)
             } catch (error: ApiException) {
                 when {
-                    // A conflict or invalid event will not change by sending it again; the web recovery list shows it.
-                    error.status == 409 || error.status == 400 -> queue.remove(item.event.device_event_id)
+                    // The server already has this event, so nothing is lost by dropping the copy here.
+                    error.status == 409 -> queue.remove(item.event.device_event_id)
+                    // Refused and not stored on the server: this is the only copy, so it stays here and goes out again
+                    // with the next one, without retrying on a timer.
+                    error.status == 400 -> queue.failed(item.event.device_event_id, error.code)
                     else -> { queue.failed(item.event.device_event_id, error.code); retry = true }
                 }
                 if (error.status == 401 || error.status == 0) break

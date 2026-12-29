@@ -165,8 +165,9 @@ class EventQueue(context: Context) : SQLiteOpenHelper(context, "capture.db", nul
         )
     }
 
+    /** Events to send now, least tried first, so ones the server keeps refusing do not hold up the rest. */
     fun waiting(limit: Int = 50): List<Queued> = readableDatabase.query(
-        "events", null, "awaiting_link = 0", null, null, null, "created_ms", limit.toString(),
+        "events", null, "awaiting_link = 0", null, null, null, "attempts, created_ms", limit.toString(),
     ).use { c ->
         buildList {
             while (c.moveToNext()) {

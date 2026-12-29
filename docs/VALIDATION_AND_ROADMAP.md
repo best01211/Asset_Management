@@ -80,6 +80,7 @@ having sum(case when side='debit' then amount_minor else 0 end)
 ## 알려진 한계
 - `npm run db:verify`는 마이그레이션과 SQL 테스트를 실행하고, 가상 사용자의 원장·결산·잔액을 논리 백업에서 별도 PGlite 인스턴스로 복원한다. 원본 값과 복원 값을 비교하고 다른 사용자에게 자료가 노출되지 않는지 확인한다. 가상 Storage 테이블에서 접근 정책을 검증한다.
 - 새 Supabase 프로젝트에서 마이그레이션 23개와 구매 승인·사용자별 DB 접근·Storage 정책을 검증했다. 브라우저 인증 세션과 실제 파일 업로드의 통합 검증은 남아 있다. PostgreSQL 백업은 Storage에 저장된 영수증 파일 본체까지 가져오지 않으므로 파일 객체도 별도 백업·복원 검증 대상이다.
+- `node scripts/test-database-backup.mjs --docker`는 실제 PostgreSQL 17에서 운영 백업 스크립트(`backup/`)의 백업·암호화·복원을 가상 데이터로 확인한다. 새 Supabase 프로젝트로 복구하는 과정은 아직 검증하지 않았다.
 - Next.js 예제는 현재 버전의 쿠키 기반 `@supabase/ssr` 패턴을 가정한다. 기존 앱의 인증 Proxy 및 클라이언트 헬퍼와 통합이 필요하다.
 - 고객 카드앱 알림 원본 텍스트를 서버에 장기 저장하는 것은 개인정보상 적절하지 않을 수 있다. 필요한 최소 데이터만 업로드하고 원문은 기기 내 암호화 보관 및 보존 기간 별도 결정 필요.
 - Supabase Free/Vercel Hobby 가용량과 일정 실행 제약은 변경될 수 있으므로 배포 직전 재검증해야 한다.

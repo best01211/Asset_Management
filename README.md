@@ -129,6 +129,8 @@ npm run dev
 
 서버 API에서 투자 거래·배당·환전과 입력한 시세 기준 평가, 카드 명세서 정산, 비공개 영수증 첨부·OCR, 월간 CSV·XLSX·PDF 보고서를 사용할 수 있다. `npm run db:verify`는 가상 데이터로 마이그레이션을 적용하고 논리 백업을 새 격리 DB에 복원한다. [API 계약](docs/API_CONTRACT.md) · [검증 안내](docs/VALIDATION_AND_ROADMAP.md)
 
+운영 DB는 이 PC가 매주 암호화해 저장하고 임시 DB에 되살려 확인한다. `backup/setup.ps1`을 한 번 실행해야 시작된다. [백업 쓰는 법](backup/README.md) · [작업 기록](Work_Update/2026-12-29_운영-DB-자동-백업.md)
+
 [투자·외화](Work_Update/2026-11-25_투자-및-외화-기록.md) · [카드 정산](Work_Update/2026-11-25_카드-실제-청구-정산.md) · [영수증 첨부·OCR](Work_Update/2026-11-25_영수증-원본-및-OCR.md) · [월간 보고서](Work_Update/2026-11-25_월간-보고서-내보내기.md) · [백업·복원 검증](Work_Update/2026-11-25_로컬-백업-복원-검증.md)
 
 | 순서 | 점검서 항목 | 작업과 완료 기준 |

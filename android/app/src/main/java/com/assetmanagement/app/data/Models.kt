@@ -19,6 +19,14 @@ data class Home(
     val recurring: List<Upcoming>? = null,
     val recent: List<Recent>? = null,
 ) {
+    /** What is left to spend this month: budget less spending and unpaid recurring payments; null until all three are known. */
+    val availableMinor: Long? get() {
+        val budget = budget_minor?.toLongOrNull() ?: return null
+        val spent = spent_minor?.toLongOrNull() ?: return null
+        val scheduled = scheduled_minor?.toLongOrNull() ?: return null
+        return budget - spent - scheduled
+    }
+
     @Serializable
     data class Review(val count: Int, val duplicate_count: Int, val won_minor: String)
 

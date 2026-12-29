@@ -18,11 +18,25 @@ import androidx.work.WorkerParameters
 import com.assetmanagement.app.AssetApp
 import com.assetmanagement.app.MainActivity
 import com.assetmanagement.app.R
+import com.assetmanagement.app.data.Home
 import com.assetmanagement.app.ui.won
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
+
+/**
+ * The notification's sentence, or null when nothing waits for approval. The budget left is the home screen's
+ * figure, after unpaid recurring payments; when it could not be worked out, the sentence leaves it out.
+ */
+internal fun summaryText(home: Home): String? {
+    val review = home.review?.takeIf { it.count > 0 } ?: return null
+    val left = home.availableMinor
+    return listOfNotNull(
+        "결제 ${review.count}건 · ${won(review.won_minor)}이 승인을 기다려요.",
+        left?.let { if (it >= 0) "이번 달 예산은 ${won(it)} 남았어요." else "이번 달 예산을 ${won(-it)} 넘었어요." },
+    ).joinToString(" ")
+}
 
 /** Once a day: how many captured payments wait for approval, and how much budget is left. */
 class DailySummaryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -32,22 +46,13 @@ class DailySummaryWorker(context: Context, params: WorkerParameters) : Coroutine
         if (ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED) return Result.success()
         val home = runCatching { app.api.home() }.getOrElse { return Result.retry() }
-        val review = home.review
-        val left = if (home.budget_minor != null && home.spent_minor != null) {
-            home.budget_minor.toLong() - home.spent_minor.toLong()
-        } else null
-        val parts = buildList {
-            if (review != null && review.count > 0) add("결제 ${review.count}건 · ${won(review.won_minor)}이 승인을 기다려요.")
-            if (left != null) add(if (left >= 0) "이번 달 예산은 ${won(left)} 남았어요." else "이번 달 예산을 ${won(-left)} 넘었어요.")
-        }
-        if (parts.isEmpty() || review == null || review.count == 0) return Result.success()
+        val text = summaryText(home) ?: return Result.success()
 
         val open = PendingIntent.getActivity(
             applicationContext, 0,
             Intent(applicationContext, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, "transactions"),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val text = parts.joinToString(" ")
         val notification = NotificationCompat.Builder(applicationContext, AssetApp.SUMMARY_CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher)
             .setContentTitle("오늘의 거래 확인")

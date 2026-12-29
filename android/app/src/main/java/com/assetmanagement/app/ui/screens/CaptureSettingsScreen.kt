@@ -264,7 +264,7 @@ fun CaptureSettingsScreen(onBack: () -> Unit) {
 
             AppCard {
                 ListRow(Icons.Outlined.CloudUpload, "보내지 못한 알림 ${waiting}건",
-                    if (waiting == 0) "모두 서버에 보냈어요" else "인터넷에 연결되면 자동으로 다시 보내요")
+                    if (waiting == 0) "모두 서버에 보냈어요" else "폰에 보관했다가 자동으로 다시 보내요")
                 if (waiting > 0) Text("지금 보내기", color = Palette.Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
                     modifier = Modifier.fillMaxWidth().clickable { SyncWorker.enqueue(context); refresh++ }.padding(vertical = 6.dp))
             }

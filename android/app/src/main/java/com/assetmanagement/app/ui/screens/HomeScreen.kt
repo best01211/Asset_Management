@@ -73,16 +73,7 @@ import java.time.temporal.ChronoUnit
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(onReview: () -> Unit, onWeb: (String, String) -> Unit, onCapture: () -> Unit, onPendingCount: (Int) -> Unit) {
-    val loader = rememberLoader {
-        val api = AssetApp.instance.api
-        val home = api.home()
-        val budget = runCatching { api.budget(home.month) }.getOrNull()
-        home.copy(
-            spent_minor = budget?.spent_minor ?: home.spent_minor,
-            budget_minor = budget?.total_minor ?: home.budget_minor,
-            scheduled_minor = budget?.scheduled_minor,
-        )
-    }
+    val loader = rememberLoader { AssetApp.instance.api.home() }
     when (val state = loader.state) {
         Load.Loading -> Loading()
         is Load.Failed -> ErrorBox(state.message, loader.reload)
@@ -208,7 +199,7 @@ private fun SpendingHero(home: Home, today: LocalDate) {
     val spent = home.spent_minor?.toLongOrNull()
     val budget = home.budget_minor?.toLongOrNull()
     val scheduled = home.scheduled_minor?.toLongOrNull()
-    val left = if (budget != null && spent != null && scheduled != null) budget - spent - scheduled else null
+    val left = home.availableMinor
     val daysLeft = today.lengthOfMonth() - today.dayOfMonth + 1
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))

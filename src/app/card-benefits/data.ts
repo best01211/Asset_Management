@@ -39,8 +39,8 @@ export function demoBenefitTerms(date: string): BenefitTerms[] {
         { min_prior: '600000', cap: '20000' },
       ],
       rules: [
-        { label: '식비 할인', category_ids: ['food'], rate_bps: 500, min_purchase: '10000', cap: '6000' },
-        { label: '교통 할인', category_ids: ['transport'], rate_bps: 1000, min_purchase: '0', cap: '5000' },
+        { label: '식비 할인', category_ids: ['food-1'], rate_bps: 500, min_purchase: '10000', cap: '6000' },
+        { label: '교통 할인', category_ids: ['transport-1'], rate_bps: 1000, min_purchase: '0', cap: '5000' },
         { label: '기본 적립', category_ids: [], rate_bps: 50, min_purchase: '0', cap: null },
       ],
     },
@@ -51,7 +51,12 @@ export function demoBenefitTerms(date: string): BenefitTerms[] {
       annual_fee: '15000',
       fee_month: 6,
       tiers: [{ min_prior: '0', cap: '15000' }],
-      rules: [{ label: '생활용품 할인', category_ids: ['life'], rate_bps: 700, min_purchase: '20000', cap: null }],
+      rules: [
+        { label: '생활용품 할인', category_ids: ['living-1'], rate_bps: 700, min_purchase: '20000', cap: null },
+        { label: '편의점', category_ids: [], merchants: ['CU', 'GS25', '이마트24'], rate_bps: 0, flat: '1000', min_purchase: '10000', cap: null, per_day: 1, per_month: 5 },
+        { label: '카페', category_ids: [], merchants: ['스타벅스', '이디야'], rate_bps: 2000, max_benefit: '4000', min_purchase: '10000', cap: null },
+      ],
+      notes: ['간편결제 추가 적립은 결제 수단을 알 수 없어 뺐어요.'],
     },
     {
       ...base,

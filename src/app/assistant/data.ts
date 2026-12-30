@@ -1,5 +1,5 @@
 import { addMonths, cleanCards, type Card, type Snapshot, type Txn } from '@/lib/assistant'
-import { rate, reasonText, recommend } from '@/lib/card-benefits'
+import { reasonText, recommend } from '@/lib/card-benefits'
 import { goalProgress } from '@/lib/goals'
 import { averageIncome, recurringStatus, seoulDay } from '@/lib/income'
 import { demoGroupBudgets, demoMonthlyPayments, postedIncomes, readDemoFinance, today as seoulToday } from '@/lib/local-finance'
@@ -39,7 +39,7 @@ function incomeOf(data: IncomeData | null, today: string): Snapshot['income'] {
 function recommender(ws: Awaited<ReturnType<typeof loadCards>> | null, today: string): Snapshot['recommend'] {
   if (!ws || !ws.cards.length) return null
   return (category, amount, date) => recommend(ws, { category_id: category, amount, date }, today)
-    .map((r) => ({ card: r.card.name, benefit: r.benefit, rate: rate(r.rate_bps), note: r.reason === 'eligible' ? r.rule : reasonText[r.reason] }))
+    .map((r) => ({ card: r.card.name, benefit: r.benefit, rate: r.how, note: r.reason === 'eligible' ? r.rule : reasonText[r.reason] }))
 }
 
 async function demoSnapshot(today: string): Promise<Snapshot> {

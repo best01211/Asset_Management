@@ -1,6 +1,6 @@
 'use client'
 import { useRef, useState, type FormEvent } from 'react'
-import { validateTerms, type BenefitRule, type BenefitTerms, type BenefitTier, type BenefitWorkspace } from '@/lib/card-benefits'
+import { maxRules, ruleConditions, ruleHow, ruleWhere, validateTerms, type BenefitRule, type BenefitTerms, type BenefitTier, type BenefitWorkspace } from '@/lib/card-benefits'
 import type { TermsInput } from './data'
 import MoneyInput from '../money-input'
 import type { TermsSeed } from './gorilla-draft'
@@ -9,7 +9,20 @@ type Draft = Omit<TermsInput, 'request_id'>
 const emptyRule = (): BenefitRule => ({ label: '', category_ids: [], rate_bps: 100, min_purchase: '0', cap: null })
 const percent = (bps: number) => String(bps / 100)
 const toBps = (v: string) => Math.round(Number(v) * 100)
+const list = (v: string) => v.split(/[,\n]/).map((x) => x.trim()).filter(Boolean)
+const count = (v: string) => (v.trim() === '' ? null : Number(v))
 const optional = (v: string) => (v.trim() === '' ? null : v.trim())
+
+// Names typed with commas; kept as text while typing, so a trailing comma is not eaten.
+function Names({ label, value, placeholder, onChange }: { label: string; value: string[]; placeholder: string; onChange: (names: string[]) => void }) {
+  const [text, setText] = useState(value.join(', '))
+  return (
+    <label className="cb-wide">
+      {label}
+      <input value={text} placeholder={placeholder} onChange={(e) => { setText(e.target.value); onChange(list(e.target.value)) }} />
+    </label>
+  )
+}
 
 function CategoryChoice({
   label,
@@ -75,17 +88,22 @@ export function TermsEditor({
     excluded: base?.excluded ?? [],
     tiers: seed?.tiers ?? base?.tiers ?? [{ min_prior: '0', cap: null }],
     rules: seed?.rules ?? base?.rules ?? [emptyRule()],
+    notes: seed?.notes ?? base?.notes ?? [],
   }))
   const [error, fail] = useState('')
   const [busy, setBusy] = useState(false)
   const request = useRef<{ key: string; id: string } | null>(null)
+  // Long terms open folded: one line per rule, opened to change it.
+  const [folded] = useState(() => draft.rules.length > 3)
+  const [ids, setIds] = useState(() => draft.rules.map((_, i) => i))
+  const categoryName = (id: string) => data.categories.find((c) => c.id === id)?.name ?? '미분류'
   const patch = (p: Partial<Draft>) => set((d) => ({ ...d, ...p }))
   const tier = (i: number, p: Partial<BenefitTier>) => patch({ tiers: draft.tiers.map((t, j) => (j === i ? { ...t, ...p } : t)) })
   const rule = (i: number, p: Partial<BenefitRule>) => patch({ rules: draft.rules.map((r, j) => (j === i ? { ...r, ...p } : r)) })
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    const clean: Draft = { ...draft, source: draft.source.trim(), rules: draft.rules.map((r) => ({ ...r, label: r.label.trim() })) }
+    const clean: Draft = { ...draft, source: draft.source.trim(), rules: draft.rules.map((r) => ({ ...r, label: r.label.trim() })), notes: (draft.notes ?? []).map((n) => n.trim()).filter(Boolean) }
     const message = validateTerms(clean, new Set(data.categories.map((c) => c.id)))
     if (message) return fail(message)
     const key = JSON.stringify(clean)
@@ -108,13 +126,7 @@ export function TermsEditor({
       </p>
       {seed && (
         <div className="cb-seed" role="note">
-          <b>카드고릴라에서 채운 초안이에요. 아래 내용을 확인하고 고친 뒤 저장해 주세요.</b>
-          {seed.notes.length > 0 && (
-            <details>
-              <summary>규칙으로 옮기지 않은 혜택 {seed.notes.length}개 (원문)</summary>
-              <ul>{seed.notes.map((n) => <li key={n}>{n}</li>)}</ul>
-            </details>
-          )}
+          <b>미리 채운 초안이에요. 아래 내용을 확인하고 고친 뒤 저장해 주세요.</b>
         </div>
       )}
       <fieldset className="cs-fields" disabled={busy}>
@@ -201,9 +213,14 @@ export function TermsEditor({
 
       <fieldset className="cb-rows" disabled={busy}>
         <legend>혜택 규칙</legend>
-        <small>한 결제에는 대상 업종이 맞는 규칙 중 혜택이 가장 큰 규칙 하나만 적용합니다. 업종을 비우면 전 가맹점입니다. 할부·해외 제외 규칙이 빠지면 다음으로 큰 규칙을 씁니다.</small>
+        <small>한 결제에는 가맹점이나 업종이 맞는 규칙 중 혜택이 가장 큰 규칙 하나만 적용합니다. 둘 다 비우면 모든 가맹점입니다. 조건이 안 맞거나 횟수를 다 쓰면 다음으로 큰 규칙을 씁니다.</small>
         {draft.rules.map((r, i) => (
-          <div key={i} className="cb-row cb-rule">
+          <details key={ids[i]} className="cb-rule-fold" open={!folded || !r.label || undefined}>
+            <summary>
+              <b>{r.label || '새 혜택'}</b> {ruleHow(r)}
+              <small>{ruleWhere(r, categoryName)}{ruleConditions({ ...r, min_purchase: /^\d+$/.test(r.min_purchase) ? r.min_purchase : '0' }).map((c) => ' · ' + c)}</small>
+            </summary>
+          <div className="cb-row cb-rule">
             <label>
               혜택 이름
               <input value={r.label} maxLength={40} required onChange={(e) => rule(i, { label: e.target.value })} />
@@ -211,14 +228,20 @@ export function TermsEditor({
             <label>
               혜택 방식
               <select
-                value={r.flat ? 'flat' : 'rate'}
-                onChange={(e) => rule(i, e.target.value === 'flat' ? { rate_bps: 0, flat: '1000' } : { rate_bps: 100, flat: null })}
+                value={r.unit ? 'unit' : r.flat ? 'flat' : 'rate'}
+                onChange={(e) => rule(i, e.target.value === 'flat' ? { rate_bps: 0, flat: '1000', unit: null } : e.target.value === 'unit' ? { rate_bps: 0, flat: null, unit: '1000' } : { rate_bps: 100, flat: null, unit: null })}
               >
                 <option value="rate">결제액의 %</option>
                 <option value="flat">건당 정액</option>
+                <option value="unit">잔돈 할인</option>
               </select>
             </label>
-            {r.flat ? (
+            {r.unit ? (
+              <label>
+                잔돈 기준 (원 미만)
+                <MoneyInput required value={r.unit} onChange={(e) => rule(i, { unit: e.target.value.trim() || '0' })} />
+              </label>
+            ) : r.flat ? (
               <label>
                 건당 할인액 (원)
                 <MoneyInput required value={r.flat} onChange={(e) => rule(i, { flat: e.target.value.trim() })} />
@@ -269,20 +292,59 @@ export function TermsEditor({
                 <input type="checkbox" checked={!!r.exclude_overseas} onChange={(e) => rule(i, { exclude_overseas: e.target.checked })} />
                 해외 결제 제외
               </label>
+              <label>
+                <input type="checkbox" checked={!!r.overseas_only} onChange={(e) => rule(i, { overseas_only: e.target.checked })} />
+                해외 결제만
+              </label>
+              <label>
+                <input type="checkbox" checked={!!r.outside_cap} onChange={(e) => rule(i, { outside_cap: e.target.checked })} />
+                통합 한도와 별도
+              </label>
+              <label>
+                <input type="checkbox" checked={!!r.first} onChange={(e) => rule(i, { first: e.target.checked })} />
+                다른 규칙보다 먼저
+              </label>
             </div>
+            <label>
+              하루 횟수
+              <input type="number" min="1" max="999" placeholder="제한 없음" value={r.per_day ?? ''} onChange={(e) => rule(i, { per_day: count(e.target.value) })} />
+            </label>
+            <label>
+              월 횟수
+              <input type="number" min="1" max="999" placeholder="제한 없음" value={r.per_month ?? ''} onChange={(e) => rule(i, { per_month: count(e.target.value) })} />
+            </label>
+            <label>
+              연 횟수
+              <input type="number" min="1" max="999" placeholder="제한 없음" value={r.per_year ?? ''} onChange={(e) => rule(i, { per_year: count(e.target.value) })} />
+            </label>
+            <label>
+              함께 세는 묶음
+              <input value={r.group ?? ''} maxLength={40} placeholder="없음" onChange={(e) => rule(i, { group: e.target.value || null })} />
+            </label>
+            <label>
+              건당 최대 혜택 (원)
+              <MoneyInput value={r.max_benefit ?? ''} placeholder="제한 없음" onChange={(e) => rule(i, { max_benefit: optional(e.target.value) })} />
+            </label>
+            <label>
+              이 규칙만의 전월 실적 (원)
+              <MoneyInput value={r.min_prior ?? ''} placeholder="카드 구간을 따름" onChange={(e) => rule(i, { min_prior: optional(e.target.value) })} />
+            </label>
+            <Names label="대상 가맹점 (쉼표로 구분, 다른 이름은 / 로)" value={r.merchants ?? []} placeholder="예: GS25, CU/씨유" onChange={(merchants) => rule(i, { merchants })} />
+            <Names label="빼는 가맹점" value={r.except ?? []} placeholder="예: 매점, 핫트랙스" onChange={(except) => rule(i, { except })} />
             <div className="cb-wide">
               <span>대상 업종</span>
-              <CategoryChoice label={'혜택 ' + (i + 1) + ' 대상 업종'} value={r.category_ids} categories={data.categories} empty="전 가맹점" onChange={(ids) => rule(i, { category_ids: ids })} />
+              <CategoryChoice label={'혜택 ' + (i + 1) + ' 대상 업종'} value={r.category_ids} categories={data.categories} empty={r.merchants?.length ? '위 가맹점만' : '전 가맹점'} onChange={(ids) => rule(i, { category_ids: ids })} />
             </div>
             {draft.rules.length > 1 && (
-              <button type="button" className="outline" onClick={() => patch({ rules: draft.rules.filter((_, j) => j !== i) })}>
+              <button type="button" className="outline" onClick={() => { patch({ rules: draft.rules.filter((_, j) => j !== i) }); setIds(ids.filter((_, j) => j !== i)) }}>
                 규칙 삭제
               </button>
             )}
           </div>
+          </details>
         ))}
-        {draft.rules.length < 10 && (
-          <button type="button" className="outline" onClick={() => patch({ rules: [...draft.rules, emptyRule()] })}>
+        {draft.rules.length < maxRules && (
+          <button type="button" className="outline" onClick={() => { patch({ rules: [...draft.rules, emptyRule()] }); setIds([...ids, Math.max(-1, ...ids) + 1]) }}>
             규칙 추가
           </button>
         )}
@@ -293,6 +355,10 @@ export function TermsEditor({
         <small>제외 업종 결제는 전월 실적에 넣지 않고 혜택도 계산하지 않습니다.</small>
         <CategoryChoice label="제외 업종" value={draft.excluded} categories={data.categories} empty="제외 없음" onChange={(ids) => patch({ excluded: ids })} />
       </fieldset>
+      <label className="cb-notes-edit">
+        계산에 넣지 않은 조건과 혜택 (한 줄에 하나)
+        <textarea rows={3} disabled={busy} value={(draft.notes ?? []).join('\n')} onChange={(e) => patch({ notes: e.target.value ? e.target.value.split('\n') : [] })} />
+      </label>
       {error && <p role="alert">{error}</p>}
       <button type="submit" disabled={busy}>
         {busy ? '저장 중' : submitLabel}

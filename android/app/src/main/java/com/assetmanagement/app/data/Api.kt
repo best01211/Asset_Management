@@ -125,8 +125,8 @@ class Api(private val auth: AuthStore) {
     /** Confirmed transactions between two days (YYYY-MM-DD), at most a year apart. */
     suspend fun history(from: String, to: String): History = get("/api/transactions", mapOf("from" to from, "to" to to))
     suspend fun quickEntry(entry: QuickEntry): JsonObject = post("/api/mobile/quick-entry", entry)
-    suspend fun recommend(categoryId: String?, amount: Long): Recommendations =
-        get("/api/mobile/recommend", mapOf("category_id" to categoryId, "amount" to amount.toString()))
+    suspend fun recommend(categoryId: String?, merchant: String, amount: Long): Recommendations =
+        get("/api/mobile/recommend", mapOf("category_id" to categoryId, "merchant" to merchant.ifBlank { null }, "amount" to amount.toString()))
     suspend fun uploadNotification(event: NotificationUpload): JsonObject = post("/api/mobile/notifications", event)
     /** Says this phone is still collecting; the answer is the collection status. */
     suspend fun heartbeat(beat: HeartbeatUpload): CollectionStatus = post("/api/mobile/heartbeat", beat)

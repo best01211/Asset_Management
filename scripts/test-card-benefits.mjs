@@ -176,7 +176,7 @@ const detail = {
 const dm = benefitBook(detail, today).month('c', '2026-12')
 const byTx = Object.fromEntries(dm.lines.map((e) => [e.line.tx, e]))
 assert.equal(byTx.c1.benefit, 1000n)
-assert.equal(byTx.c1.flat, '1000')
+assert.equal(byTx.c1.how, '건당 1,000원')
 // 800원 is under the flat rule's minimum, so the 1% basic rule (8원) is worth more than nothing.
 assert.equal(byTx.c2.rule, '기본')
 assert.equal(byTx.c2.benefit, 8n)

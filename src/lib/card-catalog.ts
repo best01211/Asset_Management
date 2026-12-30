@@ -148,9 +148,7 @@ export function buildReport(ws: BenefitWorkspace, rw: Pick<ReportWorkspace, 'cat
     let missed = 0n
     for (const e of r.lines) {
       if (!e.capped) continue
-      const amount = BigInt(e.line.amount)
-      const raw = e.flat ? (BigInt(e.flat) < amount ? BigInt(e.flat) : amount) : (amount * BigInt(e.rate_bps)) / 10000n
-      missed += raw - e.benefit
+      missed += e.raw - e.benefit
     }
     const note = !r.terms ? '약관 미등록' : r.tier < 0 ? '전월 실적 미달' : r.cap !== null && r.used >= r.cap ? '월 한도 ' + won(r.cap) + ' 다 씀' : ''
     return { name: card.name, spend, benefit: r.total, missed, note }
@@ -180,7 +178,7 @@ export function buildReport(ws: BenefitWorkspace, rw: Pick<ReportWorkspace, 'cat
       const byRule = new Map<string, { spend: bigint; benefit: bigint; rate: number | null }>()
       for (const e of r.lines) {
         const key = e.rule || '혜택 없음'
-        const v = byRule.get(key) ?? { spend: 0n, benefit: 0n, rate: e.flat ? null : e.rate_bps || null }
+        const v = byRule.get(key) ?? { spend: 0n, benefit: 0n, rate: terms.rules.find((x) => x.label === e.rule)?.rate_bps || null }
         v.spend += BigInt(e.line.amount)
         v.benefit += e.benefit
         byRule.set(key, v)

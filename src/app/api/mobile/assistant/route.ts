@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server'
 import { financeJson, requireFinanceUser } from '@/lib/finance-api'
 import { addMonths, parseArguments, runTool, systemPrompt, type Card, type Snapshot, type Txn } from '@/lib/assistant'
 import { assistantConfigured, chatRound, maxRounds, UpstreamError, type ChatMessage } from '@/lib/assistant-gpt'
-import { rate, reasonText, recommend, type BenefitWorkspace } from '@/lib/card-benefits'
+import { reasonText, recommend, type BenefitWorkspace } from '@/lib/card-benefits'
 import { goalProgress, type Contribution, type Goal } from '@/lib/goals'
 import { averageIncome, recurringStatus, seoulDay, type IncomeRecord, type RecurringIncome } from '@/lib/income'
 import { today } from '@/lib/local-finance'
@@ -57,7 +57,7 @@ async function snapshot(supabase: SupabaseClient, userId: string, date: string):
     }) : null,
     cardCategories: c?.categories ?? [],
     recommend: c && c.cards.length ? (category, amount, on) => recommend(c, { category_id: category, amount, date: on }, date)
-      .map((r) => ({ card: r.card.name, benefit: r.benefit, rate: rate(r.rate_bps), note: r.reason === 'eligible' ? r.rule : reasonText[r.reason] })) : null,
+      .map((r) => ({ card: r.card.name, benefit: r.benefit, rate: r.how, note: r.reason === 'eligible' ? r.rule : reasonText[r.reason] })) : null,
   }
 }
 

@@ -154,7 +154,17 @@ data class HistoryRow(
 data class History(val rows: List<HistoryRow>)
 
 @Serializable
-data class Recommendations(val today: String, val categories: List<Option>, val results: List<CardResult>) {
+data class Recommendations(
+    val today: String, val categories: List<Option>, val results: List<CardResult>,
+    val places: List<PlaceRow> = emptyList(), val waiting: List<PlaceRow> = emptyList(), val rest: PlaceRow? = null,
+) {
+    /** One place (or a group of places sharing a benefit) and the card worth using there today. */
+    @Serializable
+    data class PlaceRow(
+        val title: String, val names: String, val how: String, val condition: String, val left: String,
+        val card_id: String, val card_name: String, val visits: Int = 0,
+    )
+
     @Serializable
     data class CardResult(
         val card_id: String,
@@ -164,6 +174,9 @@ data class Recommendations(val today: String, val categories: List<Option>, val 
         val benefit_minor: String,
         val rate_bps: Int,
         val flat_minor: String? = null,
+        val how: String = "",
+        val times_text: String? = null,
+        val min_purchase_minor: String? = null,
         val rule: String,
         val remaining_minor: String? = null,
         val gap_minor: String? = null,

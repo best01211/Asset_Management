@@ -260,7 +260,7 @@ export default function HistoryWorkspace({ demo, range, category: initialCategor
           {result && <small>{checked.length ? checked.length + '건 선택 · ' : ''}{filtered.length}건</small>}
         </div>
         {!demo && checkedRows.length > 0 && <div className="transaction-bulk" aria-label="선택한 거래 작업">
-          {!bulkAccount ? <p>카드는 같은 통장의 체크카드 결제끼리만 함께 바꿀 수 있습니다.</p>
+          {!bulkAccount ? <p>카드는 같은 통장에서 나간 결제끼리만 함께 바꿀 수 있습니다.</p>
             : bulkCard ? <CardChangeForm key={bulkAccount} ids={checkedRows.map((row) => row.id)} accountId={bulkAccount}
               onClose={() => setBulkCard(false)} onSaved={(text) => {
                 setBulkCard(false); setChecked([]); setBulkNotice(text)

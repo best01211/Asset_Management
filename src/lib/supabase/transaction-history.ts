@@ -52,9 +52,10 @@ const shown = (row: LedgerRow) => !one(row.retimedTo) && !one(row.retimeReversal
 const cardLink = (row: LedgerRow) => one(row.card)
 const cardName = (row: LedgerRow) => cardLink(row)?.card?.name
 
-// A check-card purchase pays from the asset account on its credit side.
+// A check-card purchase pays from the asset account on its credit side. One recorded without a card, such as a transit
+// card's monthly bill read from the bank app, can be given a card later.
 function checkCard(row: LedgerRow) {
-  if (row.kind !== 'purchase_debit') return undefined
+  if (row.kind !== 'purchase_debit' && row.kind !== 'purchase_cash') return undefined
   const account = row.entries.find((entry) => entry.side === 'credit' && entry.account.kind === 'asset')?.account
   return account ? { id: cardLink(row)?.card_id ?? null, accountId: account.id } : undefined
 }

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { PaymentCard } from '@/lib/payment-cards'
 
-/** Moves confirmed check-card purchases of one account to another card of that account, or to no card. */
+/** Moves confirmed purchases paid from one account to a check card of that account, or to no card. */
 export default function CardChangeForm({ ids, accountId, currentId, onClose, onSaved }: {
   ids: string[]; accountId: string; currentId?: string | null; onClose: () => void; onSaved: (message: string) => void
 }) {
@@ -55,6 +55,7 @@ export default function CardChangeForm({ ids, accountId, currentId, onClose, onS
           <option value="none">카드 없음 (계좌에서 바로 결제)</option>
         </>}
       </select></label>
+    {cards && !cards.length && <p>이 통장에 연결된 체크카드가 없습니다.</p>}
     <p>같은 통장에 연결된 체크카드로만 바꿀 수 있습니다. 금액과 통장 잔액은 그대로이고, 카드 혜택·전월 실적 계산에 반영됩니다.</p>
     <div className="row-actions">
       <button type="submit" disabled={saving || !target || (currentId !== undefined && target === (currentId ?? 'none'))}>{saving ? '바꾸는 중' : '바꾸기'}</button>

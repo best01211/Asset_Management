@@ -226,7 +226,24 @@ data class BankMovement(
     val version: Int,
     /** A card purchase on the same account that this withdrawal repeats (a debit card payment). */
     val card_purchase_id: String? = null,
+    /** What this most likely was, ready to record in one tap. */
+    val suggestion: MovementSuggestion? = null,
 )
+
+/** A transit card's monthly bill ("transit_bill") or a card's cash back ("payback"), with the values to record it with. */
+@Serializable
+data class MovementSuggestion(
+    val kind: String,
+    val action: String,
+    val category_id: String,
+    val category_name: String,
+    val card_id: String? = null,
+    val card_name: String? = null,
+)
+
+/** A check card and the account it pays from. */
+@Serializable
+data class MovementCard(val id: String, val name: String, val account_id: String)
 
 @Serializable
 data class NamedOption(val id: String, val name: String)
@@ -236,6 +253,7 @@ data class BankMovements(
     val movements: List<BankMovement> = emptyList(),
     val accounts: List<NamedOption> = emptyList(),
     val income_categories: List<NamedOption> = emptyList(),
+    val cards: List<MovementCard> = emptyList(),
 )
 
 @Serializable

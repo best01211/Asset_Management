@@ -47,7 +47,8 @@ private fun time(iso: String) = runCatching { OffsetDateTime.parse(iso).atZoneSa
 /** What the user is choosing for a row: an action first, then a category or the other account when it needs one. */
 private sealed interface Step {
     data class Actions(val unit: MovementUnit) : Step
-    data class Expense(val movement: BankMovement) : Step
+    data class Expense(val movement: BankMovement, val cardId: String? = null) : Step
+    data class PaidCard(val movement: BankMovement) : Step
     data class Income(val movement: BankMovement) : Step
     data class OtherAccount(val movement: BankMovement) : Step
 }
@@ -94,6 +95,7 @@ fun BankMovementsCard(data: BankMovements, onChanged: (String) -> Unit) {
                 unit.paired -> listOfNotNull("내 계좌 이체", time(m.occurred_at), unit.outgoing!!.counterparty).joinToString(" · ")
                 else -> "${m.account_name} ${if (m.direction == "out") "출금" else "입금"} · ${time(m.occurred_at)}"
             }
+            val suggestion = m.suggestion.takeUnless { unit.paired }
             ListRow(null, title, subtitle, modifier = Modifier.clickable(enabled = !busy) { step = Step.Actions(unit) }) {
                 Text(
                     when { unit.paired -> ""; m.direction == "out" -> "-"; else -> "+" } + won(m.amount_minor),
@@ -105,10 +107,22 @@ fun BankMovementsCard(data: BankMovements, onChanged: (String) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically) {
                 val duplicate = !unit.paired && m.card_purchase_id != null
                 if (duplicate) Pill("체크카드 결제로 이미 들어온 출금 같아요", Palette.WarningBg, Palette.Warning)
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
+                suggestion?.let {
+                    Text(if (it.kind == "transit_bill") "교통카드 대금 같아요 · ${it.card_name}" else "카드 페이백 같아요",
+                        fontSize = 12.sp, color = Palette.Text2, modifier = Modifier.weight(1f))
+                }
+                Row(if (suggestion == null) Modifier.weight(1f) else Modifier, horizontalArrangement = Arrangement.End) {
                     when {
                         unit.paired -> Action("이체로 기록") { run("이체로 기록했어요.") { api.resolveMovement(unit.outgoing!!, "transfer") } }
                         duplicate -> Action("무시") { run("겹친 출금을 뺐어요.") { api.resolveMovement(m, "dismiss") } }
+                        suggestion != null -> {
+                            val bill = suggestion.kind == "transit_bill"
+                            Action(if (bill) "교통비로 기록" else "페이백으로 기록") {
+                                run(if (bill) "${suggestion.card_name} 교통비로 기록했어요." else "페이백 수입으로 기록했어요.") {
+                                    api.resolveMovement(m, suggestion.action, categoryId = suggestion.category_id, cardId = suggestion.card_id)
+                                }
+                            }
+                        }
                         else -> Action("정하기") { step = Step.Actions(unit) }
                     }
                 }
@@ -120,8 +134,10 @@ fun BankMovementsCard(data: BankMovements, onChanged: (String) -> Unit) {
         null -> {}
         is Step.Actions -> ActionDialog(s.unit, data, onDismiss = { step = null }, onStep = { step = it }, run = ::run)
         is Step.Expense -> ExpenseCategoryPick(onDismiss = { step = null }) { id ->
-            run("지출로 기록했어요.") { api.resolveMovement(s.movement, "expense", categoryId = id) }
+            run("지출로 기록했어요.") { api.resolveMovement(s.movement, "expense", categoryId = id, cardId = s.cardId) }
         }
+        is Step.PaidCard -> PickDialog("결제한 카드", data.cards.filter { it.account_id == s.movement.account_id }.map { it.id to it.name },
+            onPick = { id -> step = Step.Expense(s.movement, id) }, onDismiss = { step = null }, empty = "이 통장에 연결된 체크카드가 없어요.")
         is Step.Income -> PickDialog("수입 분류", data.income_categories.map { it.id to it.name },
             onPick = { id -> run("수입으로 기록했어요.") { api.resolveMovement(s.movement, "income", categoryId = id) } },
             onDismiss = { step = null }, empty = "수입 분류가 없어요. 웹에서 먼저 만들어 주세요.")
@@ -162,6 +178,7 @@ private fun ActionDialog(
             })
         } else if (out != null) {
             add("지출로 기록" to { onStep(Step.Expense(out)) })
+            if (data.cards.any { it.account_id == out.account_id }) add("체크카드로 낸 지출로 기록" to { onStep(Step.PaidCard(out)) })
             if (data.accounts.size > 1) add("내 다른 계좌로 보낸 이체" to { onStep(Step.OtherAccount(out)) })
             add("기록하지 않기" to { run("기록하지 않았어요.") { api.resolveMovement(out, "dismiss") } })
         } else if (inn != null) {

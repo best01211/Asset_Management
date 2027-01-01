@@ -281,7 +281,7 @@ export default function HistoryDetail({ row, annotation, annotations, revision, 
     </form> : <div className="transaction-actions">
       {row.targetEditable && <button type="button" className="outline" onClick={() => { setMessage(''); setName(row.name); setRenaming(true) }}>이름 고치기</button>}
       {Boolean(row.categoryAssignments?.length) && <button type="button" className="outline" onClick={() => { setMessage(''); setMoving(true) }}>카테고리 이동</button>}
-      {!demo && row.card && <button type="button" className="outline" onClick={() => { setMessage(''); setChangingCard(true) }}>카드 바꾸기</button>}
+      {!demo && row.card && <button type="button" className="outline" onClick={() => { setMessage(''); setChangingCard(true) }}>{row.card.id ? '카드 바꾸기' : '카드 정하기'}</button>}
       {annotations && <button className="outline" type="button" onClick={() => {
         setMemo(annotation?.memo ?? ''); setTags(annotation?.tags.join(', ') ?? ''); setMessage(''); setEditing(true)
       }}>메모·태그 수정</button>}

@@ -56,7 +56,7 @@ begin
  if (select card_id from public.pending_transactions where id=draft) is not null then raise exception 'STALE_CARD'; end if;
 
  -- Benefit workspace lists check cards and their purchases.
- ws := public.card_benefit_workspace(date_trunc('month',now())::date);
+ ws := public.card_benefit_workspace(date_trunc('month',now() at time zone 'Asia/Seoul')::date);
  if (select count(*) from jsonb_array_elements(ws->'cards'))<>3 then raise exception 'WS_CARDS %',ws->'cards'; end if;
  if not exists(select from jsonb_array_elements(ws->'lines') l where l->>'card_id'=check_b::text and l->>'tx'=tx::text) then
   raise exception 'WS_LINES'; end if;

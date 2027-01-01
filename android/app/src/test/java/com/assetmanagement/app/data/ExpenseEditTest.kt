@@ -46,6 +46,14 @@ class ExpenseEditTest {
         assertEquals(Payer("현금", "cash", "cash", null), payerFor(row("purchase_cash", "현금", listOf(Option("cash", "현금"))), options))
     }
 
+    @Test fun accountPaymentGivenACardLaterPaysWithThatCard() {
+        val payer = payerFor(row("purchase_cash", "국민 체크", listOf(Option("bank", "국민 통장")), HistoryRow.CardLink("kb-check", "bank")), options)
+        assertEquals(Payer("국민 체크", "debit_card", "bank", "kb-check"), payer)
+        // Without one it stays a payment from the account.
+        assertEquals(Payer("국민 통장", "cash", "bank", null),
+            payerFor(row("purchase_cash", "현금", listOf(Option("bank", "국민 통장")), HistoryRow.CardLink(null, "bank")), options))
+    }
+
     @Test fun nonPurchaseHasNoPayer() {
         assertNull(payerFor(row("income", null, listOf(Option("bank", "국민 통장"))), options))
     }

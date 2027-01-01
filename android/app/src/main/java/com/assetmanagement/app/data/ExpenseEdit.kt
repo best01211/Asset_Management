@@ -67,6 +67,8 @@ fun payerFor(row: HistoryRow, options: PurchaseOptions): Payer? {
     val card = row.card?.id?.let { id -> cards.firstOrNull { it.id == id } }
         ?: cards.firstOrNull { it.name == row.payment }
         ?: cards.singleOrNull()?.takeIf { method == "credit_card" }
+    // An expense recorded without a card, such as a transit bill, and given one later.
+    if (method == "cash" && row.card?.id != null && card != null) return Payer(card.name, "debit_card", card.account_id, card.id)
     if (method != "cash" && card != null) return Payer(card.name, method, card.account_id, card.id)
     val account = row.card?.accountId?.let { id -> row.accounts.firstOrNull { it.id == id } } ?: row.accounts.singleOrNull() ?: return null
     return Payer(account.name, method, account.id, null)
